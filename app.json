@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "AI Gym Coach Marco",
+    "slug": "ai-gym-coach-marco",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "android": {
+      "package": "com.marcosavini.aigymcoach"
+    }
+  }
+}
