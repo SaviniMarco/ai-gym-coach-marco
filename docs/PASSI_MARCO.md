@@ -1,22 +1,24 @@
-# Passi Marco
+# PASSI RAPIDI
 
-1. Crea repo GitHub privata `ai-gym-coach-marco`.
-2. Carica tutto il contenuto di questa cartella.
-3. Sul PC:
+## Sostituire repo GitHub
 
-```bash
-npm install
-npx expo start
-```
+1. Scarica zip completo.
+2. Decomprimi.
+3. Copia tutto il contenuto dentro la cartella locale della repo `ai-gym-coach-marco`.
+4. GitHub Desktop:
+   - Summary: `Replace with complete Android APK project`
+   - Commit to main
+   - Push origin
 
-4. Su Android installa Expo Go.
-5. Scansiona QR code.
+## Generare APK
 
-Per APK:
-
-```bash
-npm install -g eas-cli
-eas login
-eas build:configure
-eas build -p android --profile preview
-```
+1. Vai su GitHub nel browser.
+2. Apri repo `ai-gym-coach-marco`.
+3. Tab `Actions`.
+4. A sinistra scegli `Build Android APK`.
+5. Premi `Run workflow`.
+6. Aspetta verde.
+7. Apri la run.
+8. Scarica artifact `ai-gym-coach-marco-debug-apk`.
+9. Estrai zip artifact.
+10. Installa `app-debug.apk` su Android.

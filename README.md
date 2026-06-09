@@ -1,37 +1,38 @@
-# AI Gym Coach Marco — Android Ready
+# AI Gym Coach Marco
 
-Versione Expo / React Native per Android.
+App personale Android per schede palestra JSON-driven.
 
-## Test su telefono
+## Cosa fa
 
-```bash
-npm install
-npx expo start
-```
+- Import scheda JSON
+- Demo integrata
+- Multi-scheda
+- Selezione scheda
+- Scheda pesi / corpo libero / CrossFit-style
+- Allenamento live
+- Timer recupero / blocco
+- Log set
+- Salvataggio pesi
+- Progressione base
+- Calendario base
+- Storico
+- Storage locale su smartphone
 
-Apri Expo Go su Android e scansiona il QR.
+## Creare APK con GitHub
 
-## Crea APK
+1. Carica tutti questi file nella repo GitHub.
+2. Vai su `Actions`.
+3. Seleziona `Build Android APK`.
+4. Premi `Run workflow`.
+5. Attendi build verde.
+6. Scarica artifact `ai-gym-coach-marco-debug-apk`.
+7. Dentro trovi `app-debug.apk`.
+8. Installa APK su Android.
 
-```bash
-npm install -g eas-cli
-eas login
-eas build:configure
-eas build -p android --profile preview
-```
+## File principali
 
-## Funzioni già presenti
-
-- import JSON;
-- demo integrata;
-- multi-scheda;
-- selezione scheda;
-- scheda;
-- live workout;
-- timer;
-- log set;
-- salvataggio pesi;
-- progressione base;
-- calendario base;
-- storico;
-- storage locale.
+- `App.tsx` = app mobile
+- `package.json` = dipendenze
+- `app.json` = configurazione Expo
+- `.github/workflows/build-android-apk.yml` = build APK automatica
+- `schemas/ai_gym_bundle_v3.template.json` = esempio scheda JSON
