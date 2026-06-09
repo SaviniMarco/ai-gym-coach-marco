@@ -1,0 +1,1 @@
+Copia la cartella .github nella root della repo ai-gym-coach-marco, fai commit/push, poi vai su GitHub > Actions > Build Android APK > Run workflow.
