@@ -43,6 +43,51 @@ const EMPTY_REQUEST = {
   outputRequired: 'Genera un JSON ai_gym_coach_bundle_v3 compatibile con questa app.'
 };
 
+function normalizeBundle(input:any) {
+  if (!input || input.schema !== 'ai_gym_coach_bundle_v3' || !Array.isArray(input.programs)) {
+    throw new Error('JSON non valido. Serve schema ai_gym_coach_bundle_v3 con programs[].');
+  }
+
+  const clone = JSON.parse(JSON.stringify(input));
+
+  clone.athlete = clone.athlete && typeof clone.athlete === 'object' ? clone.athlete : {};
+  clone.programs = clone.programs.map((p:any, pi:number) => ({
+    id: String(p?.id || `program-${pi + 1}`),
+    title: String(p?.title || `Scheda ${pi + 1}`),
+    durationWeeks: Number(p?.durationWeeks || 4),
+    goal: String(p?.goal || ''),
+    style: String(p?.style || 'custom'),
+    days: Array.isArray(p?.days) ? p.days.map((d:any, di:number) => ({
+      name: String(d?.name || `Giorno ${di + 1}`),
+      blocks: Array.isArray(d?.blocks) ? d.blocks.map((b:any, bi:number) => ({
+        type: String(b?.type || 'strength'),
+        id: String(b?.id || `exercise-${pi + 1}-${di + 1}-${bi + 1}`),
+        exerciseName: String(b?.exerciseName || `Esercizio ${bi + 1}`),
+        equipmentName: String(b?.equipmentName || ''),
+        brand: String(b?.brand || ''),
+        line: String(b?.line || ''),
+        imageUrl: String(b?.imageUrl || ''),
+        localImageUri: String(b?.localImageUri || ''),
+        imageLabel: String(b?.imageLabel || 'EX'),
+        targetMuscles: Array.isArray(b?.targetMuscles) ? b.targetMuscles.map((x:any) => String(x)) : [],
+        sets: Number(b?.sets || 1),
+        reps: String(b?.reps || ''),
+        targetWeight: String(b?.targetWeight || ''),
+        restSeconds: Number(b?.restSeconds || 60),
+        execution: String(b?.execution || ''),
+        notes: String(b?.notes || ''),
+        supersetGroup: String(b?.supersetGroup || ''),
+        circuit: Array.isArray(b?.circuit) ? b.circuit.map((c:any) => ({
+          exerciseName: String(c?.exerciseName || ''),
+          reps: String(c?.reps || '')
+        })) : []
+      })) : []
+    })) : []
+  }));
+
+  return clone;
+}
+
 export default function App() {
   const [screen, setScreen] = useState<Screen>('home');
   const [bundle, setBundle] = useState<any | null>(null);
@@ -63,13 +108,14 @@ export default function App() {
 
   const program = bundle?.programs?.[activeProgramIndex] ?? null;
   const day = program?.days?.[activeDayIndex] ?? null;
-  const allBlocks = program?.days?.flatMap((d:any)=>d.blocks||[]) ?? [];
+  const allBlocks = program?.days?.reduce((acc:any[], d:any) => acc.concat(Array.isArray(d?.blocks) ? d.blocks : []), []) ?? [];
 
   useEffect(() => {
     AsyncStorage.getItem(KEY).then(raw => {
       if (!raw) return;
-      const s = JSON.parse(raw);
-      setBundle(s.bundle ?? null);
+      let s:any = {};
+      try { s = JSON.parse(raw); } catch { s = {}; }
+      setBundle(s.bundle ? normalizeBundle(s.bundle) : null);
       setActiveProgramIndex(s.activeProgramIndex ?? 0);
       setActiveDayIndex(s.activeDayIndex ?? 0);
       setCurrent(s.current ?? null);
@@ -100,7 +146,7 @@ export default function App() {
     blocks: allBlocks.length,
     logs: history.length,
     weights: Object.keys(records).length,
-    planned: Object.values(calendar).flat().length
+    planned: Object.values(calendar).reduce((acc:number, v:any) => acc + (Array.isArray(v) ? v.length : 0), 0)
   }), [bundle, program, allBlocks, history, records, calendar]);
 
   async function importJson() {
@@ -112,7 +158,7 @@ export default function App() {
       const text = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.UTF8 });
       const data = JSON.parse(text);
       if (data.schema === 'ai_gym_backup_v1') {
-        setBundle(data.bundle ?? null);
+        setBundle(data.bundle ? normalizeBundle(data.bundle) : null);
         setActiveProgramIndex(data.activeProgramIndex ?? 0);
         setActiveDayIndex(data.activeDayIndex ?? 0);
         setHistory(data.history ?? []);
@@ -123,10 +169,8 @@ export default function App() {
         Alert.alert('Backup importato', 'Dati ripristinati.');
         return;
       }
-      if (data.schema !== 'ai_gym_coach_bundle_v3' || !Array.isArray(data.programs)) {
-        throw new Error('JSON non valido. Serve schema ai_gym_coach_bundle_v3 con programs[].');
-      }
-      setBundle(data);
+      const normalized = normalizeBundle(data);
+      setBundle(normalized);
       setActiveProgramIndex(0);
       setActiveDayIndex(0);
       setCurrent(null);
@@ -255,7 +299,7 @@ export default function App() {
   }
 
   function openEditor(){ if(!bundle) return Alert.alert('Nessuna scheda','Importa prima un JSON.'); setEditJson(JSON.stringify(bundle,null,2)); setScreen('editor'); }
-  function applyEditor(){ try{ const data=JSON.parse(editJson); if(data.schema!=='ai_gym_coach_bundle_v3'||!Array.isArray(data.programs)) throw new Error('Schema non valido.'); setBundle(data); setActiveProgramIndex(0); setActiveDayIndex(0); setScreen('programs'); Alert.alert('Editor','Modifiche applicate.'); }catch(e:any){Alert.alert('Errore editor',String(e?.message??e));} }
+  function applyEditor(){ try{ const data=normalizeBundle(JSON.parse(editJson)); setBundle(data); setActiveProgramIndex(0); setActiveDayIndex(0); setScreen('programs'); Alert.alert('Editor','Modifiche applicate.'); }catch(e:any){Alert.alert('Errore editor',String(e?.message??e));} }
 
   function dateKey(date:Date){ return date.toISOString().slice(0,10); }
   function planDate(key:string){ if(!program||!day) return Alert.alert('Nessuna scheda','Seleziona scheda e giorno.'); setCalendar((c:any)=>({...c,[key]:[...(c[key]??[]),{programTitle:program.title,dayName:day.name,done:false,createdAt:new Date().toISOString()}]})); }
@@ -335,7 +379,7 @@ function calcPlates(total:number,bar:number){ if(!total||total<=bar)return['Inse
 function round(v:number){return Math.round(v/2.5)*2.5}
 function calcPR(history:any[]){ const map:any={}; history.forEach(h=>{ const k=h.exercise; const vol=h.log.reduce((a:number,s:any)=>a+(parseWeight(s.kg)||0)*(parseWeight(s.repsDone)||0),0); const max=Math.max(...h.log.map((s:any)=>parseWeight(s.kg)||0)); if(!map[k])map[k]={exercise:k,bestWeight:0,bestVolume:0}; map[k].bestWeight=Math.max(map[k].bestWeight,max); map[k].bestVolume=Math.max(map[k].bestVolume,Math.round(vol));}); return Object.values(map).slice(0,20); }
 function calcRecovery(history:any[]){ const now=Date.now(); const m:any={}; history.forEach(h=>(h.muscles||[]).forEach((mus:string)=>{ const age=(now-new Date(h.date).getTime())/36e5; const rec=Math.min(100,Math.round(age/48*100)); m[mus]=Math.min(m[mus]??100,rec);})); return m; }
-function calcAnalytics(history:any[],calendar:any){ const planned=Object.values(calendar).flat().length; const done=history.length; const volume=history.reduce((a,h)=>a+h.log.reduce((x:any,s:any)=>x+(parseWeight(s.kg)||0)*(parseWeight(s.repsDone)||0),0),0); const muscles:any={}; history.forEach(h=>(h.muscles||[]).forEach((m:string)=>muscles[m]=(muscles[m]||0)+1)); const top=Object.entries(muscles).sort((a:any,b:any)=>b[1]-a[1])[0]?.[0]??'-'; return {adherence: planned?Math.min(100,Math.round(done/planned*100)):0, volume:Math.round(volume), topMuscle:top}; }
+function calcAnalytics(history:any[],calendar:any){ const planned=Object.values(calendar).reduce((acc:number, v:any)=>acc+(Array.isArray(v)?v.length:0),0); const done=history.length; const volume=history.reduce((a,h)=>a+h.log.reduce((x:any,s:any)=>x+(parseWeight(s.kg)||0)*(parseWeight(s.repsDone)||0),0),0); const muscles:any={}; history.forEach(h=>(h.muscles||[]).forEach((m:string)=>muscles[m]=(muscles[m]||0)+1)); const top=Object.entries(muscles).sort((a:any,b:any)=>b[1]-a[1])[0]?.[0]??'-'; return {adherence: planned?Math.min(100,Math.round(done/planned*100)):0, volume:Math.round(volume), topMuscle:top}; }
 
 function Card({title,children}:any){return <View style={styles.card}><Text style={styles.sectionTitle}>{title}</Text>{children}</View>}
 function Btn({text,onPress,secondary,danger}:any){return <TouchableOpacity onPress={onPress} style={[styles.btn,secondary&&styles.btn2,danger&&styles.btnDanger]}><Text style={[styles.btnText,(secondary||danger)&&styles.btnText2]}>{text}</Text></TouchableOpacity>}

@@ -35,3 +35,11 @@ Versione personale senza schede precaricate.
 
 ## v5.1
 Fix import/export per Expo SDK 54: uso `expo-file-system/legacy`.
+
+
+## v5.2
+Fix stabilità import JSON: normalizzazione schema, rimozione flat/flatMap, load storage protetto.
+
+
+## v5.3
+Fix definitivo crash import Android release: rimosso anche l'ultimo `.flat()` da Analytics e normalizzato anche il bundle da backup.
