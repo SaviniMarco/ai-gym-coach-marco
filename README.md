@@ -31,3 +31,7 @@ Versione personale senza schede precaricate.
 - Warm-up calculator
 - Plate calculator
 - APK release via GitHub Actions
+
+
+## v5.1
+Fix import/export per Expo SDK 54: uso `expo-file-system/legacy`.
