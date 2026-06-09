@@ -1,12 +1,11 @@
 {
   "name": "ai-gym-coach-marco",
-  "version": "0.1.0",
+  "version": "0.5.0",
   "private": true,
   "main": "node_modules/expo/AppEntry.js",
   "scripts": {
     "start": "expo start",
-    "android": "expo start --android",
-    "build:android": "eas build -p android --profile preview"
+    "android": "expo start --android"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "latest",
@@ -14,6 +13,8 @@
     "expo-document-picker": "latest",
     "expo-file-system": "latest",
     "expo-haptics": "latest",
+    "expo-image-picker": "latest",
+    "expo-sharing": "latest",
     "expo-status-bar": "latest",
     "react": "latest",
     "react-native": "latest"
