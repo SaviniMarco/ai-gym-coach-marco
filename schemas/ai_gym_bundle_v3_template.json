@@ -1,34 +1,24 @@
 {
   "schema": "ai_gym_coach_bundle_v3",
-  "createdAt": "2026-06-09T00:00:00.000Z",
-  "athlete": {
-    "name": "Marco",
-    "goal": "",
-    "level": "",
-    "gym": "",
-    "notes": ""
-  },
   "programs": [
     {
-      "id": "program-id",
-      "title": "Titolo scheda",
+      "id": "program-1",
+      "title": "Scheda esempio",
       "durationWeeks": 6,
-      "goal": "",
       "style": "strength_mixed",
+      "goal": "Obiettivo",
       "days": [
         {
           "name": "Giorno 1",
           "blocks": [
             {
               "type": "strength",
-              "id": "exercise-id",
-              "exerciseName": "Nome esercizio",
-              "equipmentName": "Attrezzo",
-              "brand": "",
-              "line": "",
+              "id": "exercise-1",
+              "exerciseName": "Chest Press",
+              "equipmentName": "Chest Press Machine",
               "imageUrl": "",
               "localImageUri": "",
-              "imageLabel": "EX",
+              "imageLabel": "CP",
               "targetMuscles": [
                 "Petto"
               ],
@@ -36,9 +26,8 @@
               "reps": "8-12",
               "targetWeight": "da impostare",
               "restSeconds": 90,
-              "execution": "Istruzioni esecuzione.",
-              "notes": "Note.",
-              "supersetGroup": "",
+              "execution": "Istruzioni esercizio",
+              "notes": "",
               "circuit": []
             }
           ]

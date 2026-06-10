@@ -2,14 +2,15 @@
   "expo": {
     "name": "AI Gym Coach Marco",
     "slug": "ai-gym-coach-marco",
-    "version": "0.5.3",
+    "version": "0.6.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "android": {
       "package": "com.marcosavini.aigymcoach",
       "permissions": [
         "CAMERA",
-        "READ_MEDIA_IMAGES"
+        "READ_MEDIA_IMAGES",
+        "READ_EXTERNAL_STORAGE"
       ]
     },
     "plugins": [
@@ -17,7 +18,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Serve accesso alla galleria per associare foto agli esercizi.",
-          "cameraPermission": "Serve accesso alla fotocamera per fotografare attrezzi/esercizi."
+          "cameraPermission": "Serve accesso alla fotocamera per fotografare attrezzi ed esercizi."
         }
       ]
     ]

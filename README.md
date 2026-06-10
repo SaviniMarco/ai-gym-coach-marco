@@ -1,45 +1,34 @@
-# AI Gym Coach Marco v5
+# AI Gym Coach Marco v6 Rebuild
 
-Versione personale senza schede precaricate.
+Versione rifatta da zero, non patchata dalla v5.
 
-## Funzioni principali
+## Principi
+- Nessuna demo e nessuna scheda precaricata.
+- JSON importato trasformato in vista leggibile.
+- Niente schermata JSON come esperienza principale.
+- Layout mobile con barra inferiore non coperta dai comandi Android.
+- Flusso palestra: Scheda > Giorno > Inizia allenamento > Set > Salva progressi.
 
-- Nessuna scheda demo/precaricata
-- Import JSON scheda
-- Import backup
-- Export richiesta per ChatGPT
-- Export scheda
-- Export storico
-- Export backup
-- Setup dati utente / palestra / attrezzi
-- Multi-scheda
-- Selezione giorno
-- Live workout
-- Timer
-- Log kg / reps / score / fatica
-- Progressione base
-- Salvataggio pesi
-- Calendario mensile
-- Editor esercizi in app
-- Editor JSON completo
-- Foto esercizio/attrezzo da galleria
-- Foto esercizio/attrezzo da fotocamera
-- Immagini tramite URL
-- PR personali
-- Recovery muscolare
-- Analytics volume / aderenza
-- Warm-up calculator
-- Plate calculator
-- APK release via GitHub Actions
-
-
-## v5.1
-Fix import/export per Expo SDK 54: uso `expo-file-system/legacy`.
-
-
-## v5.2
-Fix stabilità import JSON: normalizzazione schema, rimozione flat/flatMap, load storage protetto.
-
-
-## v5.3
-Fix definitivo crash import Android release: rimosso anche l'ultimo `.flat()` da Analytics e normalizzato anche il bundle da backup.
+## Funzioni
+- Import JSON scheda.
+- Import backup.
+- Export richiesta per ChatGPT.
+- Export backup.
+- Export storico.
+- Multi-scheda.
+- Selezione giorno.
+- Allenamento live esercizio per esercizio.
+- Timer recupero.
+- Log kg/reps/score/fatica.
+- Salvataggio progressi e pesi.
+- Progressione base.
+- Calendario.
+- Foto esercizio da galleria.
+- Foto esercizio da fotocamera.
+- Immagini via URL.
+- Editor esercizi leggibile.
+- Aggiunta/eliminazione esercizio.
+- Warm-up calculator.
+- Plate calculator.
+- Storico e grafico volume semplice.
+- Build APK release via GitHub Actions.
