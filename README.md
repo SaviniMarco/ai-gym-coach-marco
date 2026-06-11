@@ -32,3 +32,7 @@ Versione rifatta da zero, non patchata dalla v5.
 - Plate calculator.
 - Storico e grafico volume semplice.
 - Build APK release via GitHub Actions.
+
+
+## v6.1
+Fix Android bottom navigation: menu alzato sopra i comandi di sistema, padding fondo aumentato e versione visibile aggiornata.

@@ -10,7 +10,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 
 type Tab = 'home' | 'schede' | 'live' | 'calendar' | 'progress' | 'tools';
-const VERSION = 'v6.0 rebuild';
+const VERSION = 'v6.1 bottom fix';
 const STORE_KEY = 'AI_GYM_COACH_MARCO_V6';
 
 const EMPTY_REQUEST = {
@@ -688,7 +688,7 @@ const styles = StyleSheet.create({
   logoText:{fontSize:22,fontWeight:'900',color:'#03141c'},
   title:{fontSize:23,fontWeight:'900',color:'#f8fbff'},
   sub:{fontSize:12,color:'#9ca9c2',marginTop:2},
-  content:{padding:14,paddingBottom:22},
+  content:{padding:14,paddingBottom:110},
   card:{backgroundColor:'#101827',borderWidth:1,borderColor:'#2d3a58',borderRadius:22,padding:16,marginBottom:12},
   cardTitle:{fontSize:22,fontWeight:'900',color:'#f8fbff',marginBottom:10},
   hero:{fontSize:15,lineHeight:22,color:'#cbd5e1'},
@@ -740,8 +740,8 @@ const styles = StyleSheet.create({
   barRow:{height:28,backgroundColor:'#0b1222',borderRadius:10,overflow:'hidden',marginBottom:8,borderWidth:1,borderColor:'#2d3a58'},
   bar:{height:'100%',backgroundColor:'#5eead4'},
   barText:{position:'absolute',right:8,top:5,color:'#f8fbff',fontSize:12,fontWeight:'800'},
-  nav:{backgroundColor:'#07101e',borderTopWidth:1,borderTopColor:'#23314f',paddingTop:8,paddingBottom:26,paddingHorizontal:6,flexDirection:'row'},
-  tab:{flex:1,alignItems:'center',paddingVertical:10,borderRadius:14},
+  nav:{backgroundColor:'#07101e',borderTopWidth:1,borderTopColor:'#23314f',paddingTop:8,paddingBottom:64,paddingHorizontal:6,flexDirection:'row',minHeight:116},
+  tab:{flex:1,alignItems:'center',justifyContent:'center',paddingVertical:12,borderRadius:14,minHeight:46},
   tabActive:{backgroundColor:'#5eead4'},
   tabText:{fontSize:10,color:'#9ca9c2',fontWeight:'900'},
   tabTextActive:{color:'#03141c'}
