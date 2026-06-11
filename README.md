@@ -40,3 +40,11 @@ Fix Android bottom navigation: menu alzato sopra i comandi di sistema, padding f
 
 ## v6.2
 Live allenamento precompilato: kg e reps partono da target/suggerimento, modificabili e salvati nello storico/progressi.
+
+
+## v6.3
+Export richiesta rifatto come brief per ChatGPT Coach: domande utente, dati personali, attrezzi, obiettivi e schema esatto ai_gym_coach_bundle_v3 leggibile dall’app.
+
+
+## v6.4
+Editor completo: modifica scheda, giorno, esercizi, circuito, tipo, serie, reps, peso, recupero, muscoli, istruzioni, note, foto; aggiunta/duplicazione/eliminazione/spostamento esercizi; aggiunta/duplicazione/eliminazione giorni e schede.

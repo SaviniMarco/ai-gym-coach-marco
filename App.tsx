@@ -10,12 +10,31 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 
 type Tab = 'home' | 'schede' | 'live' | 'calendar' | 'progress' | 'tools';
-const VERSION = 'v6.2 live prefill';
+const VERSION = 'v6.4 full editor';
 const STORE_KEY = 'AI_GYM_COACH_MARCO_V6';
 
 const EMPTY_REQUEST = {
-  schema: 'ai_gym_coach_request_v1',
+  schema: 'ai_gym_coach_request_v2',
   createdAt: '',
+  purpose: 'Brief per ChatGPT Coach. Prima fai domande se mancano dati, poi genera una scheda JSON importabile in AI Gym Coach Marco v6.',
+  coachInstructions: {
+    role: 'Agisci come coach palestra personale.',
+    firstStep: 'Fai domande su obiettivo, peso, altezza, età, livello, giorni disponibili, tempo seduta, problemi fisici, attrezzi, preferenze, esercizi da evitare.',
+    secondStep: 'Quando hai abbastanza dati, genera SOLO un JSON valido ai_gym_coach_bundle_v3, senza testo fuori dal JSON.',
+    safety: 'Evita carichi massimali e tecniche complesse non supervisionate. Progressione graduale.'
+  },
+  athleteQuestions: [
+    'Qual è il tuo obiettivo principale?',
+    'Età, altezza e peso attuale?',
+    'Livello reale in palestra?',
+    'Quanti giorni a settimana puoi allenarti?',
+    'Quanto tempo hai per ogni seduta?',
+    'Hai dolori, infortuni, operazioni recenti, limitazioni o esercizi da evitare?',
+    'Preferisci macchine guidate, pesi liberi, corpo libero o mix?',
+    'Che attrezzi sono presenti nella palestra?',
+    'Vuoi anche una scheda tipo CrossFit/corpo libero oltre alla sala attrezzi?',
+    'Vuoi progressione carichi automatica prudente?'
+  ],
   athlete: {
     name: 'Marco',
     age: '',
@@ -33,9 +52,74 @@ const EMPTY_REQUEST = {
     name: '',
     availableEquipment: '',
     equipmentBrands: '',
+    missingEquipment: '',
     notes: ''
   },
-  outputRequired: 'Genera un JSON ai_gym_coach_bundle_v3 compatibile con AI Gym Coach Marco v6.'
+  requestedPrograms: {
+    strengthRoom: true,
+    crossfitStyle: true,
+    bodyweight: true,
+    mobility: true,
+    warmup: true,
+    cooldown: true
+  },
+  appReadableSchema: {
+    schema: 'ai_gym_coach_bundle_v3',
+    rootFields: ['schema', 'createdAt', 'athlete', 'programs'],
+    programFields: ['id', 'title', 'durationWeeks', 'goal', 'style', 'days'],
+    dayFields: ['name', 'blocks'],
+    exerciseBlockFields: ['type','id','exerciseName','equipmentName','brand','line','imageUrl','localImageUri','imageLabel','targetMuscles','sets','reps','targetWeight','restSeconds','execution','notes','supersetGroup','circuit'],
+    supportedTypes: ['strength','bodyweight','amrap','emom','for_time','mobility','warmup','cooldown','circuit'],
+    rules: [
+      'programs deve essere un array',
+      'days deve essere un array',
+      'blocks deve essere un array di esercizi',
+      'ogni esercizio deve avere id univoco',
+      'sets deve essere numero',
+      'restSeconds deve essere numero in secondi',
+      'targetMuscles deve essere array di stringhe',
+      'circuit deve essere array, anche vuoto',
+      'imageUrl e localImageUri possono restare vuoti',
+      'targetWeight può essere “da impostare”, “corpo libero” o “40 kg”',
+      'reps deve essere testo leggibile tipo “8-10”, “12-15”, “30 sec”, “14 min”, “4 round”'
+    ],
+    importableExample: {
+      schema: 'ai_gym_coach_bundle_v3',
+      createdAt: '2026-06-11T00:00:00.000Z',
+      athlete: { name: 'Marco', goal: 'ricomposizione corporea', level: 'base/intermedio', notes: '' },
+      programs: [{
+        id: 'sala-attrezzi-3g',
+        title: 'Sala attrezzi — 3 giorni',
+        durationWeeks: 6,
+        goal: 'dimagrimento progressivo, forza generale, tono muscolare',
+        style: 'strength_machines',
+        days: [{
+          name: 'Giorno 1 — Push',
+          blocks: [{
+            type: 'strength',
+            id: 'push-chest-press',
+            exerciseName: 'Chest Press Machine',
+            equipmentName: 'macchina chest press',
+            brand: '',
+            line: '',
+            imageUrl: '',
+            localImageUri: '',
+            imageLabel: 'CP',
+            targetMuscles: ['Petto','Tricipiti','Spalle'],
+            sets: 4,
+            reps: '8-10',
+            targetWeight: 'da impostare',
+            restSeconds: 90,
+            execution: 'Schiena aderente, scapole stabili, spingi senza bloccare completamente i gomiti.',
+            notes: 'RPE 7, lascia 2 ripetizioni di margine.',
+            supersetGroup: '',
+            circuit: []
+          }]
+        }]
+      }]
+    }
+  },
+  outputRequired: 'Dopo le domande e le risposte, genera SOLO JSON valido ai_gym_coach_bundle_v3 importabile nell’app. Nessun markdown, nessun commento fuori dal JSON.'
 };
 
 function toArray(v:any) { return Array.isArray(v) ? v : []; }
@@ -287,7 +371,7 @@ export default function App() {
     } catch(e:any) { Alert.alert('Errore export', String(e?.message || e)); }
   }
 
-  function exportRequest() { shareJson('richiesta_scheda_per_chatgpt.json', { ...request, createdAt: new Date().toISOString() }); }
+  function exportRequest() { shareJson('richiesta_scheda_per_chatgpt_coach_v2.json', { ...request, createdAt: new Date().toISOString() }); }
   function exportBackup() { shareJson('backup_ai_gym_marco.json', { schema:'ai_gym_backup_v1', bundle, history, records, calendar, request, exportedAt:new Date().toISOString() }); }
   function exportHistory() { shareJson('storico_ai_gym_marco.json', { schema:'ai_gym_history_v1', history, records, calendar }); }
 
@@ -386,6 +470,133 @@ export default function App() {
     if (!bundle) return;
     const copy = JSON.parse(JSON.stringify(bundle));
     copy.programs[programIndex].days[dayIndex].blocks.splice(index,1);
+    setBundle(copy);
+  }
+
+  function updateProgramField(key:string, value:any) {
+    if (!bundle) return;
+    const copy = JSON.parse(JSON.stringify(bundle));
+    copy.programs[programIndex][key] = key === 'durationWeeks' ? num(value, 4) : value;
+    setBundle(copy);
+  }
+
+  function updateDayName(value:string) {
+    if (!bundle) return;
+    const copy = JSON.parse(JSON.stringify(bundle));
+    copy.programs[programIndex].days[dayIndex].name = value;
+    setBundle(copy);
+  }
+
+  function addProgram() {
+    const copy = bundle ? JSON.parse(JSON.stringify(bundle)) : { schema:'ai_gym_coach_bundle_v3', createdAt:new Date().toISOString(), athlete:{name:'Marco'}, programs:[] };
+    copy.programs.push({
+      id:`program-${Date.now()}`,
+      title:'Nuova scheda',
+      durationWeeks:4,
+      goal:'',
+      style:'custom',
+      days:[{name:'Giorno 1', blocks:[]}]
+    });
+    setBundle(copy);
+    setProgramIndex(copy.programs.length - 1);
+    setDayIndex(0);
+  }
+
+  function duplicateProgram() {
+    if (!bundle || !program) return;
+    const copy = JSON.parse(JSON.stringify(bundle));
+    const p = JSON.parse(JSON.stringify(program));
+    p.id = `program-${Date.now()}`;
+    p.title = `${p.title} - copia`;
+    copy.programs.push(p);
+    setBundle(copy);
+    setProgramIndex(copy.programs.length - 1);
+    setDayIndex(0);
+  }
+
+  function deleteProgram() {
+    if (!bundle || !bundle.programs?.length) return;
+    const copy = JSON.parse(JSON.stringify(bundle));
+    copy.programs.splice(programIndex, 1);
+    if (!copy.programs.length) copy.programs.push({id:`program-${Date.now()}`, title:'Nuova scheda', durationWeeks:4, goal:'', style:'custom', days:[{name:'Giorno 1', blocks:[]}]});
+    setBundle(copy);
+    setProgramIndex(0);
+    setDayIndex(0);
+  }
+
+  function addDay() {
+    if (!bundle) return;
+    const copy = JSON.parse(JSON.stringify(bundle));
+    copy.programs[programIndex].days.push({ name:`Giorno ${copy.programs[programIndex].days.length + 1}`, blocks:[] });
+    setBundle(copy);
+    setDayIndex(copy.programs[programIndex].days.length - 1);
+  }
+
+  function duplicateDay() {
+    if (!bundle || !day) return;
+    const copy = JSON.parse(JSON.stringify(bundle));
+    const d = JSON.parse(JSON.stringify(day));
+    d.name = `${d.name} - copia`;
+    d.blocks = toArray(d.blocks).map((b:any, i:number)=>({...b, id:`${b.id}-copy-${Date.now()}-${i}`}));
+    copy.programs[programIndex].days.push(d);
+    setBundle(copy);
+    setDayIndex(copy.programs[programIndex].days.length - 1);
+  }
+
+  function deleteDay() {
+    if (!bundle || !program?.days?.length) return;
+    const copy = JSON.parse(JSON.stringify(bundle));
+    copy.programs[programIndex].days.splice(dayIndex, 1);
+    if (!copy.programs[programIndex].days.length) copy.programs[programIndex].days.push({name:'Giorno 1', blocks:[]});
+    setBundle(copy);
+    setDayIndex(0);
+  }
+
+  function duplicateExercise(index:number) {
+    if (!bundle || !day?.blocks?.[index]) return;
+    const copy = JSON.parse(JSON.stringify(bundle));
+    const b = JSON.parse(JSON.stringify(copy.programs[programIndex].days[dayIndex].blocks[index]));
+    b.id = `${b.id}-copy-${Date.now()}`;
+    b.exerciseName = `${b.exerciseName} - copia`;
+    copy.programs[programIndex].days[dayIndex].blocks.splice(index + 1, 0, b);
+    setBundle(copy);
+  }
+
+  function moveExercise(index:number, direction:number) {
+    if (!bundle) return;
+    const copy = JSON.parse(JSON.stringify(bundle));
+    const list = copy.programs[programIndex].days[dayIndex].blocks;
+    const target = index + direction;
+    if (target < 0 || target >= list.length) return;
+    const item = list.splice(index, 1)[0];
+    list.splice(target, 0, item);
+    setBundle(copy);
+  }
+
+  function updateCircuitItem(exIndex:number, circuitIndex:number, key:string, value:string) {
+    if (!bundle) return;
+    const copy = JSON.parse(JSON.stringify(bundle));
+    const b = copy.programs[programIndex].days[dayIndex].blocks[exIndex];
+    if (!Array.isArray(b.circuit)) b.circuit = [];
+    b.circuit[circuitIndex] = { ...b.circuit[circuitIndex], [key]: value };
+    setBundle(copy);
+  }
+
+  function addCircuitItem(exIndex:number) {
+    if (!bundle) return;
+    const copy = JSON.parse(JSON.stringify(bundle));
+    const b = copy.programs[programIndex].days[dayIndex].blocks[exIndex];
+    if (!Array.isArray(b.circuit)) b.circuit = [];
+    b.circuit.push({exerciseName:'Nuovo esercizio circuito', reps:'10'});
+    setBundle(copy);
+  }
+
+  function deleteCircuitItem(exIndex:number, circuitIndex:number) {
+    if (!bundle) return;
+    const copy = JSON.parse(JSON.stringify(bundle));
+    const b = copy.programs[programIndex].days[dayIndex].blocks[exIndex];
+    if (!Array.isArray(b.circuit)) b.circuit = [];
+    b.circuit.splice(circuitIndex, 1);
     setBundle(copy);
   }
 
@@ -513,15 +724,35 @@ export default function App() {
                   ))}
                 </ScrollView>
                 <Text style={styles.sectionSub}>{day?.name || 'Nessun giorno'} · {blocks.length} esercizi</Text>
+
+                {editMode && (
+                  <View style={styles.editPanel}>
+                    <Text style={styles.itemTitle}>Modifica scheda</Text>
+                    <Field label="Titolo scheda" value={program.title} onChange={(v:string)=>updateProgramField('title', v)} />
+                    <Field label="Obiettivo scheda" value={program.goal} onChange={(v:string)=>updateProgramField('goal', v)} multi />
+                    <Field label="Stile" value={program.style} onChange={(v:string)=>updateProgramField('style', v)} />
+                    <Field label="Durata settimane" value={String(program.durationWeeks)} onChange={(v:string)=>updateProgramField('durationWeeks', v)} />
+                    <Field label="Nome giorno" value={day?.name || ''} onChange={updateDayName} />
+                    <View style={styles.rowSmall}>
+                      <Small text="Nuova scheda" onPress={addProgram} />
+                      <Small text="Duplica scheda" onPress={duplicateProgram} />
+                      <Small text="Elimina scheda" danger onPress={()=>Alert.alert('Eliminare scheda?', 'Confermi?', [{text:'No'}, {text:'Sì', onPress:deleteProgram}])} />
+                      <Small text="Nuovo giorno" onPress={addDay} />
+                      <Small text="Duplica giorno" onPress={duplicateDay} />
+                      <Small text="Elimina giorno" danger onPress={()=>Alert.alert('Eliminare giorno?', 'Confermi?', [{text:'No'}, {text:'Sì', onPress:deleteDay}])} />
+                    </View>
+                  </View>
+                )}
+
                 <View style={styles.row}>
                   <Btn text="Inizia allenamento" onPress={startWorkout} />
                   <Btn text="Pianifica oggi" secondary onPress={planToday} />
-                  <Btn text={editMode ? 'Chiudi modifica' : 'Modifica'} secondary onPress={()=>setEditMode(!editMode)} />
+                  <Btn text={editMode ? 'Chiudi modifica' : 'Modifica tutto'} secondary onPress={()=>setEditMode(!editMode)} />
                   <Btn text="Aggiungi esercizio" secondary onPress={addExercise} />
                 </View>
-                {!blocks.length && <Warn text="La scheda è caricata, ma questo giorno non ha esercizi leggibili. Il JSON ha una struttura non standard oppure il giorno è vuoto." />}
+                {!blocks.length && <Warn text="La scheda è caricata, ma questo giorno non ha esercizi leggibili. Puoi aggiungere esercizi manualmente." />}
                 {blocks.map((b:any, i:number)=>(
-                  <ExerciseCard key={b.id} block={b} index={i} edit={editMode} record={records[b.id]} onUpdate={updateExercise} onDelete={deleteExercise} onGallery={()=>setExercisePhoto(i,false)} onCamera={()=>setExercisePhoto(i,true)} />
+                  <ExerciseCard key={b.id} block={b} index={i} edit={editMode} record={records[b.id]} onUpdate={updateExercise} onDelete={deleteExercise} onDuplicate={duplicateExercise} onMove={moveExercise} onGallery={()=>setExercisePhoto(i,false)} onCamera={()=>setExercisePhoto(i,true)} onCircuitUpdate={updateCircuitItem} onCircuitAdd={addCircuitItem} onCircuitDelete={deleteCircuitItem} />
                 ))}
               </Card>
             )}
@@ -612,13 +843,20 @@ export default function App() {
 
         {tab === 'tools' && (
           <View>
-            <Card title="Setup richiesta">
-              <Field label="Obiettivo" value={request.athlete.goal} onChange={(v:string)=>setReq('athlete.goal', v)} />
+            <Card title="Setup richiesta Coach">
+              <Text style={styles.hero}>Compila quello che sai. L’export dice a ChatGPT quali domande fare e quale JSON deve generare per essere letto dall’app.</Text>
+              <Field label="Età" value={request.athlete.age} onChange={(v:string)=>setReq('athlete.age', v)} />
+              <Field label="Altezza cm" value={request.athlete.heightCm} onChange={(v:string)=>setReq('athlete.heightCm', v)} />
+              <Field label="Peso kg" value={request.athlete.weightKg} onChange={(v:string)=>setReq('athlete.weightKg', v)} />
+              <Field label="Obiettivo personale" value={request.athlete.goal} onChange={(v:string)=>setReq('athlete.goal', v)} />
+              <Field label="Livello" value={request.athlete.level} onChange={(v:string)=>setReq('athlete.level', v)} />
               <Field label="Giorni disponibili" value={request.athlete.availableDaysPerWeek} onChange={(v:string)=>setReq('athlete.availableDaysPerWeek', v)} />
               <Field label="Minuti seduta" value={request.athlete.sessionMinutes} onChange={(v:string)=>setReq('athlete.sessionMinutes', v)} />
+              <Field label="Problemi fisici / esercizi da evitare" value={request.athlete.constraints} onChange={(v:string)=>setReq('athlete.constraints', v)} multi />
+              <Field label="Preferenze allenamento" value={request.athlete.preferences} onChange={(v:string)=>setReq('athlete.preferences', v)} multi />
               <Field label="Attrezzi disponibili" value={request.gym.availableEquipment} onChange={(v:string)=>setReq('gym.availableEquipment', v)} multi />
-              <Field label="Vincoli / preferenze" value={request.athlete.constraints} onChange={(v:string)=>setReq('athlete.constraints', v)} multi />
-              <Btn text="Export richiesta per ChatGPT" onPress={exportRequest} />
+              <Field label="Brand / note palestra" value={request.gym.equipmentBrands} onChange={(v:string)=>setReq('gym.equipmentBrands', v)} multi />
+              <Btn text="Export richiesta per ChatGPT Coach" onPress={exportRequest} />
             </Card>
             <Card title="Calcolatori">
               <Field label="Peso lavoro / totale kg" value={workWeight} onChange={setWorkWeight} />
@@ -669,7 +907,7 @@ function BigExercise({block}:any) {
   return <View><ExerciseImage block={block} big /></View>;
 }
 
-function ExerciseCard({block,index,edit,record,onUpdate,onDelete,onGallery,onCamera}:any) {
+function ExerciseCard({block,index,edit,record,onUpdate,onDelete,onDuplicate,onMove,onGallery,onCamera,onCircuitUpdate,onCircuitAdd,onCircuitDelete}:any) {
   return (
     <View style={styles.exerciseCard}>
       <ExerciseImage block={block} />
@@ -682,15 +920,34 @@ function ExerciseCard({block,index,edit,record,onUpdate,onDelete,onGallery,onCam
         {!!block.execution && <Text style={styles.execSmall}>{block.execution}</Text>}
         {edit && (
           <View style={styles.editBox}>
+            <Field label="Tipo" value={block.type} onChange={(v:string)=>onUpdate(index,'type',v)} />
             <Field label="Nome" value={block.exerciseName} onChange={(v:string)=>onUpdate(index,'exerciseName',v)} />
             <Field label="Attrezzo" value={block.equipmentName} onChange={(v:string)=>onUpdate(index,'equipmentName',v)} />
+            <Field label="Brand" value={block.brand} onChange={(v:string)=>onUpdate(index,'brand',v)} />
+            <Field label="Linea / zona palestra" value={block.line} onChange={(v:string)=>onUpdate(index,'line',v)} />
             <Field label="Serie" value={String(block.sets)} onChange={(v:string)=>onUpdate(index,'sets',v)} />
-            <Field label="Reps" value={block.reps} onChange={(v:string)=>onUpdate(index,'reps',v)} />
+            <Field label="Reps / durata / round" value={block.reps} onChange={(v:string)=>onUpdate(index,'reps',v)} />
             <Field label="Peso target" value={block.targetWeight} onChange={(v:string)=>onUpdate(index,'targetWeight',v)} />
             <Field label="Recupero sec" value={String(block.restSeconds)} onChange={(v:string)=>onUpdate(index,'restSeconds',v)} />
             <Field label="Muscoli" value={toArray(block.targetMuscles).join(', ')} onChange={(v:string)=>onUpdate(index,'targetMuscles',v)} />
+            <Field label="Istruzioni esecuzione" value={block.execution} onChange={(v:string)=>onUpdate(index,'execution',v)} multi />
+            <Field label="Note" value={block.notes} onChange={(v:string)=>onUpdate(index,'notes',v)} multi />
+            <Field label="Gruppo superset" value={block.supersetGroup} onChange={(v:string)=>onUpdate(index,'supersetGroup',v)} />
             <Field label="URL immagine" value={block.imageUrl} onChange={(v:string)=>onUpdate(index,'imageUrl',v)} />
+
+            <Text style={styles.itemTitle}>Circuito / blocco interno</Text>
+            {toArray(block.circuit).map((c:any, ci:number)=>(
+              <View key={ci} style={styles.circuitEdit}>
+                <Field label="Esercizio circuito" value={c.exerciseName} onChange={(v:string)=>onCircuitUpdate(index, ci, 'exerciseName', v)} />
+                <Field label="Reps / durata" value={c.reps} onChange={(v:string)=>onCircuitUpdate(index, ci, 'reps', v)} />
+                <Small text="Elimina riga circuito" danger onPress={()=>onCircuitDelete(index, ci)} />
+              </View>
+            ))}
             <View style={styles.rowSmall}>
+              <Small text="Aggiungi circuito" onPress={()=>onCircuitAdd(index)} />
+              <Small text="↑" onPress={()=>onMove(index, -1)} />
+              <Small text="↓" onPress={()=>onMove(index, 1)} />
+              <Small text="Duplica" onPress={()=>onDuplicate(index)} />
               <Small text="Galleria" onPress={onGallery} />
               <Small text="Camera" onPress={onCamera} />
               <Small text="Elimina" danger onPress={()=>onDelete(index)} />
@@ -751,7 +1008,7 @@ const styles = StyleSheet.create({
   chips:{flexDirection:'row',flexWrap:'wrap',gap:5,marginTop:6},
   chip:{fontSize:10,color:'#dbeafe',backgroundColor:'#21304d',paddingVertical:3,paddingHorizontal:7,borderRadius:999},
   execSmall:{fontSize:12,lineHeight:17,color:'#cbd5e1',marginTop:7},
-  editBox:{borderTopWidth:1,borderTopColor:'#2d3a58',marginTop:10,paddingTop:8},
+  editBox:{borderTopWidth:1,borderTopColor:'#2d3a58',marginTop:10,paddingTop:8},editPanel:{backgroundColor:'#0b1222',borderWidth:1,borderColor:'#2d3a58',borderRadius:18,padding:12,marginTop:10,marginBottom:10},circuitEdit:{backgroundColor:'#111b2f',borderWidth:1,borderColor:'#2d3a58',borderRadius:14,padding:10,marginTop:8},
   input:{borderWidth:1,borderColor:'#2d3a58',borderRadius:14,padding:10,color:'#f8fbff',backgroundColor:'#0b1222'},
   multi:{minHeight:80,textAlignVertical:'top'},
   bigPlaceholder:{height:230,borderRadius:24,backgroundColor:'#17233a',borderWidth:1,borderColor:'#2d3a58',alignItems:'center',justifyContent:'center',marginBottom:12},
