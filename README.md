@@ -36,3 +36,7 @@ Versione rifatta da zero, non patchata dalla v5.
 
 ## v6.1
 Fix Android bottom navigation: menu alzato sopra i comandi di sistema, padding fondo aumentato e versione visibile aggiornata.
+
+
+## v6.2
+Live allenamento precompilato: kg e reps partono da target/suggerimento, modificabili e salvati nello storico/progressi.

@@ -10,7 +10,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 
 type Tab = 'home' | 'schede' | 'live' | 'calendar' | 'progress' | 'tools';
-const VERSION = 'v6.1 bottom fix';
+const VERSION = 'v6.2 live prefill';
 const STORE_KEY = 'AI_GYM_COACH_MARCO_V6';
 
 const EMPTY_REQUEST = {
@@ -166,6 +166,23 @@ function computeRecord(ex:any) {
   return { lastWeight: weights.length ? `${weights[weights.length-1]} kg` : '-', lastReps: reps.length ? String(reps[reps.length-1]) : '-', nextSuggestedWeight: next, reason, updatedAt: new Date().toISOString() };
 }
 
+function suggestedWeightFor(block:any, records:any) {
+  const rec = records?.[block.id];
+  return txt(rec?.nextSuggestedWeight || rec?.lastWeight || block?.targetWeight || '');
+}
+
+function defaultLogFor(block:any, records:any) {
+  const kg = suggestedWeightFor(block, records);
+  const reps = txt(block?.reps || '');
+  return Array.from({length: Number(block?.sets)||1}, (_,i)=>({
+    set:i+1,
+    kg,
+    repsDone: reps,
+    fatigue:'',
+    done:false
+  }));
+}
+
 function flattenBlocks(program:any) {
   return toArray(program?.days).reduce((acc:any[], d:any)=>acc.concat(toArray(d.blocks)), []);
 }
@@ -286,7 +303,13 @@ export default function App() {
     if (!program) return Alert.alert('Nessuna scheda', 'Importa prima un JSON.');
     if (!day || !blocks.length) return Alert.alert('Giorno vuoto', 'Questo giorno non ha esercizi leggibili.');
     setCurrentIndex(0);
-    setActiveWorkout({ programTitle: program.title, dayName: day.name, startedAt: new Date().toISOString(), blocks: JSON.parse(JSON.stringify(blocks)), done: [] });
+    setActiveWorkout({
+      programTitle: program.title,
+      dayName: day.name,
+      startedAt: new Date().toISOString(),
+      blocks: JSON.parse(JSON.stringify(blocks)).map((b:any)=>({...b, log: defaultLogFor(b, records)})),
+      done: []
+    });
     setTab('live');
   }
 
@@ -303,7 +326,7 @@ export default function App() {
   function updateWorkoutSet(setIndex:number, key:string, value:string) {
     const ex = activeExercise();
     if (!activeWorkout || !ex) return;
-    if (!ex.log) ex.log = Array.from({length: Number(ex.sets)||1}, (_,i)=>({set:i+1, kg: txt(records[ex.id]?.nextSuggestedWeight || records[ex.id]?.lastWeight || ''), repsDone:'', fatigue:'', done:false}));
+    if (!ex.log) ex.log = defaultLogFor(ex, records);
     ex.log[setIndex] = { ...ex.log[setIndex], [key]: value };
     const copy = {...activeWorkout};
     copy.blocks[currentIndex] = ex;
@@ -313,7 +336,7 @@ export default function App() {
   function completeSet(setIndex:number) {
     const ex = activeExercise();
     if (!activeWorkout || !ex) return;
-    if (!ex.log) ex.log = Array.from({length: Number(ex.sets)||1}, (_,i)=>({set:i+1, kg:'', repsDone:'', fatigue:'', done:false}));
+    if (!ex.log) ex.log = defaultLogFor(ex, records);
     ex.log[setIndex] = { ...ex.log[setIndex], done:true };
     const copy = {...activeWorkout};
     copy.blocks[currentIndex] = ex;
@@ -514,10 +537,14 @@ export default function App() {
                 <BigExercise block={activeExercise()} />
                 <Text style={styles.liveTitle}>{activeExercise().exerciseName}</Text>
                 <Text style={styles.muted}>{activeExercise().equipmentName}</Text>
+                <View style={styles.targetBox}>
+                  <Text style={styles.targetText}>Target: {activeExercise().sets} x {activeExercise().reps} · Peso previsto: {activeExercise().targetWeight}</Text>
+                  <Text style={styles.targetText}>Suggerito oggi: {suggestedWeightFor(activeExercise(), records) || 'da impostare'} · Recupero: {activeExercise().restSeconds}s</Text>
+                </View>
                 <Text style={styles.exec}>{activeExercise().execution}</Text>
                 {!!activeExercise().circuit?.length && <View style={styles.circuit}>{activeExercise().circuit.map((c:any, i:number)=><Text key={i} style={styles.muted}>• {c.exerciseName}: {c.reps}</Text>)}</View>}
                 {Array.from({length: Number(activeExercise().sets)||1}, (_,i)=> {
-                  const log = activeExercise().log?.[i] || {set:i+1,kg:'',repsDone:'',fatigue:'',done:false};
+                  const log = activeExercise().log?.[i] || defaultLogFor(activeExercise(), records)[i];
                   return (
                     <View key={i} style={styles.setBox}>
                       <Text style={styles.itemTitle}>Set/Round {i+1}</Text>
@@ -649,7 +676,8 @@ function ExerciseCard({block,index,edit,record,onUpdate,onDelete,onGallery,onCam
       <View style={{flex:1}}>
         <Text style={styles.itemTitle}>{block.exerciseName}</Text>
         <Text style={styles.muted}>{block.equipmentName || 'Attrezzo non indicato'}</Text>
-        <Text style={styles.muted}>{block.sets} x {block.reps} · {record?.nextSuggestedWeight || block.targetWeight} · {block.restSeconds}s</Text>
+        <Text style={styles.muted}>{block.sets} x {block.reps} · target {block.targetWeight} · {block.restSeconds}s</Text>
+        <Text style={styles.muted}>Ultimo: {record?.lastWeight || '-'} · Suggerito: {record?.nextSuggestedWeight || block.targetWeight}</Text>
         {!!block.targetMuscles?.length && <View style={styles.chips}>{block.targetMuscles.map((m:string)=><Text key={m} style={styles.chip}>{m}</Text>)}</View>}
         {!!block.execution && <Text style={styles.execSmall}>{block.execution}</Text>}
         {edit && (
@@ -734,6 +762,8 @@ const styles = StyleSheet.create({
   circuit:{backgroundColor:'#0b1222',borderWidth:1,borderColor:'#2d3a58',borderRadius:14,padding:10,marginVertical:8},
   setBox:{backgroundColor:'#0b1222',borderWidth:1,borderColor:'#2d3a58',borderRadius:18,padding:10,marginTop:10,gap:8},
   timer:{fontSize:58,fontWeight:'900',color:'#5eead4',textAlign:'center',marginVertical:12},
+  targetBox:{backgroundColor:'#0b1222',borderWidth:1,borderColor:'#2d3a58',borderRadius:14,padding:10,marginTop:8,marginBottom:6},
+  targetText:{fontSize:13,lineHeight:19,color:'#dbeafe',fontWeight:'800'},
   calendarRow:{borderTopWidth:1,borderTopColor:'#2d3a58',paddingTop:8,marginTop:8},
   warn:{backgroundColor:'#3b2412',borderWidth:1,borderColor:'#9a5b12',borderRadius:14,padding:10,marginVertical:10},
   warnText:{color:'#fed7aa',fontSize:13,lineHeight:18},
