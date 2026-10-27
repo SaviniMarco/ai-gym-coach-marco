@@ -17,6 +17,10 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: Align Expo dependencies
+        run: npx expo install --fix
+      - name: Check Expo dependencies
+        run: npx expo-doctor
       - name: Prebuild Android project
         run: npx expo prebuild --platform android --clean --non-interactive
       - name: Setup Java
