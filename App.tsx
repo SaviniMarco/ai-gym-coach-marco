@@ -587,7 +587,13 @@ export default function App() {
           remaining.forEach((x:any)=>{
             if (x.kind === 'exercise' && x.exerciseId && x.record && !rebuilt[x.exerciseId]) rebuilt[x.exerciseId] = x.record;
           });
-          setRecords((current:any)=>Object.keys(rebuilt).length ? rebuilt : current);
+          const removedIds = new Set(toArray(item?.exercises).map((e:any)=>e?.id).filter(Boolean));
+          setRecords((current:any)=>{
+            const next = {...current};
+            removedIds.forEach((id:any)=>delete next[id]);
+            Object.assign(next, rebuilt);
+            return next;
+          });
           return remaining;
         });
       }}
