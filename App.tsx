@@ -122,6 +122,24 @@ const EMPTY_REQUEST = {
   outputRequired: 'Dopo le domande e le risposte, genera SOLO JSON valido ai_gym_coach_bundle_v3 importabile nell’app. Nessun markdown, nessun commento fuori dal JSON.'
 };
 
+const BUILTIN_EXERCISES = [
+  {type:'bodyweight',id:'builtin-squat',exerciseName:'Squat a corpo libero',equipmentName:'Corpo libero',imageLabel:'SQ',targetMuscles:['Gambe','Glutei'],sets:3,reps:'12-15',targetWeight:'corpo libero',restSeconds:60,execution:'Piedi stabili, ginocchia in linea, scendi controllato.',notes:'',supersetGroup:'',circuit:[]},
+  {type:'bodyweight',id:'builtin-lunge',exerciseName:'Affondi alternati',equipmentName:'Corpo libero',imageLabel:'AF',targetMuscles:['Gambe','Glutei'],sets:3,reps:'10 per lato',targetWeight:'corpo libero',restSeconds:60,execution:'Passo stabile e busto controllato.',notes:'',supersetGroup:'',circuit:[]},
+  {type:'bodyweight',id:'builtin-pushup',exerciseName:'Push-up',equipmentName:'Corpo libero',imageLabel:'PU',targetMuscles:['Petto','Tricipiti','Spalle'],sets:3,reps:'8-15',targetWeight:'corpo libero',restSeconds:60,execution:'Corpo in linea e discesa controllata.',notes:'',supersetGroup:'',circuit:[]},
+  {type:'bodyweight',id:'builtin-plank',exerciseName:'Plank',equipmentName:'Corpo libero',imageLabel:'PL',targetMuscles:['Core'],sets:3,reps:'30-45 sec',targetWeight:'corpo libero',restSeconds:45,execution:'Bacino neutro e addome attivo.',notes:'',supersetGroup:'',circuit:[]},
+  {type:'bodyweight',id:'builtin-bridge',exerciseName:'Glute bridge',equipmentName:'Corpo libero',imageLabel:'GB',targetMuscles:['Glutei','Core'],sets:3,reps:'12-15',targetWeight:'corpo libero',restSeconds:45,execution:'Spingi dai talloni e contrai i glutei.',notes:'',supersetGroup:'',circuit:[]},
+  {type:'bodyweight',id:'builtin-mountain',exerciseName:'Mountain climber',equipmentName:'Corpo libero',imageLabel:'MC',targetMuscles:['Core','Cardio'],sets:3,reps:'30 sec',targetWeight:'corpo libero',restSeconds:45,execution:'Spalle sopra i polsi e ritmo controllato.',notes:'',supersetGroup:'',circuit:[]},
+  {type:'strength',id:'builtin-chestpress',exerciseName:'Chest Press Machine',equipmentName:'Macchina Chest Press',imageLabel:'CP',targetMuscles:['Petto','Tricipiti'],sets:3,reps:'8-12',targetWeight:'da impostare',restSeconds:90,execution:'Scapole stabili e movimento controllato.',notes:'',supersetGroup:'',circuit:[]},
+  {type:'strength',id:'builtin-lat',exerciseName:'Lat Machine',equipmentName:'Macchina Lat Machine',imageLabel:'LAT',targetMuscles:['Dorso','Bicipiti'],sets:3,reps:'8-12',targetWeight:'da impostare',restSeconds:90,execution:'Tira al petto senza slanci.',notes:'',supersetGroup:'',circuit:[]},
+  {type:'strength',id:'builtin-row',exerciseName:'Row Machine',equipmentName:'Macchina Row',imageLabel:'ROW',targetMuscles:['Dorso','Bicipiti'],sets:3,reps:'10-12',targetWeight:'da impostare',restSeconds:90,execution:'Petto stabile e gomiti indietro.',notes:'',supersetGroup:'',circuit:[]},
+  {type:'strength',id:'builtin-legpress',exerciseName:'Leg Press',equipmentName:'Macchina Leg Press',imageLabel:'LP',targetMuscles:['Gambe','Glutei'],sets:3,reps:'10-12',targetWeight:'da impostare',restSeconds:90,execution:'Schiena aderente e ginocchia controllate.',notes:'',supersetGroup:'',circuit:[]},
+  {type:'strength',id:'builtin-legcurl',exerciseName:'Leg Curl',equipmentName:'Macchina Leg Curl',imageLabel:'LC',targetMuscles:['Femorali'],sets:3,reps:'10-15',targetWeight:'da impostare',restSeconds:75,execution:'Movimento completo senza slancio.',notes:'',supersetGroup:'',circuit:[]},
+  {type:'strength',id:'builtin-legext',exerciseName:'Leg Extension',equipmentName:'Macchina Leg Extension',imageLabel:'LE',targetMuscles:['Quadricipiti'],sets:3,reps:'10-15',targetWeight:'da impostare',restSeconds:75,execution:'Estendi controllando il ritorno.',notes:'',supersetGroup:'',circuit:[]},
+  {type:'strength',id:'builtin-shoulder',exerciseName:'Shoulder Press Machine',equipmentName:'Macchina Shoulder Press',imageLabel:'SP',targetMuscles:['Spalle','Tricipiti'],sets:3,reps:'8-12',targetWeight:'da impostare',restSeconds:90,execution:'Schiena aderente e traiettoria controllata.',notes:'',supersetGroup:'',circuit:[]},
+  {type:'strength',id:'builtin-curl',exerciseName:'Curl manubri',equipmentName:'Manubri',imageLabel:'CU',targetMuscles:['Bicipiti'],sets:3,reps:'10-12',targetWeight:'da impostare',restSeconds:60,execution:'Gomiti fermi e niente slanci.',notes:'',supersetGroup:'',circuit:[]},
+  {type:'strength',id:'builtin-rdl',exerciseName:'Stacco rumeno con manubri',equipmentName:'Manubri',imageLabel:'RDL',targetMuscles:['Femorali','Glutei'],sets:3,reps:'8-12',targetWeight:'da impostare',restSeconds:90,execution:'Schiena neutra e anca indietro.',notes:'',supersetGroup:'',circuit:[]}
+];
+
 function toArray(v:any) { return Array.isArray(v) ? v : []; }
 function txt(v:any, fallback='') { return String(v ?? fallback); }
 function num(v:any, fallback=0) { const n = Number(v); return Number.isFinite(n) ? n : fallback; }
@@ -294,10 +312,14 @@ export default function App() {
   const day = program?.days?.[dayIndex] ?? null;
   const blocks = toArray(day?.blocks);
   const allBlocks = flattenBlocks(program);
+  const allLibraryBlocks = useMemo(() => {
+    const fromPrograms = toArray(bundle?.programs).reduce((acc:any[], p:any)=>acc.concat(flattenBlocks(p)), []);
+    return [...fromPrograms, ...BUILTIN_EXERCISES.map((x:any)=>normalizeExercise(x, x.id))];
+  }, [bundle]);
   const liveReplacementCandidates = useMemo(() => {
     if (!activeWorkout) return [];
     const seen = new Set<string>();
-    return allBlocks.filter((b:any)=>{
+    return allLibraryBlocks.filter((b:any)=>{
       const key = txt(b.exerciseName).toLowerCase();
       if (!key || seen.has(key)) return false;
       seen.add(key);
@@ -309,7 +331,7 @@ export default function App() {
       if (liveTypeFilter === 'Pesi liberi') return equipment.includes('manub') || equipment.includes('bilanc') || equipment.includes('kettlebell');
       return true;
     });
-  }, [allBlocks, activeWorkout, liveTypeFilter]);
+  }, [allLibraryBlocks, activeWorkout, liveTypeFilter]);
 
   useEffect(() => {
     AsyncStorage.getItem(STORE_KEY).then(raw => {
@@ -531,6 +553,7 @@ export default function App() {
       programTitle:activeWorkout.programTitle,
       dayName:activeWorkout.dayName,
       exercise:e.exerciseName,
+      exerciseId:e.id,
       equipment:e.equipmentName,
       type:e.type,
       muscles:e.targetMuscles,
@@ -554,11 +577,19 @@ export default function App() {
     Alert.alert('Eliminare allenamento?', 'Verranno eliminati anche i relativi dettagli dallo storico.', [
       {text:'Annulla', style:'cancel'},
       {text:'Elimina', style:'destructive', onPress:()=>{
-        setHistory((h:any[])=>h.filter((x:any)=>{
-          if (workoutId) return x.id !== workoutId && x.workoutId !== workoutId;
-          const sameLegacy = x.date === item.date && x.programTitle === item.programTitle && x.dayName === item.dayName;
-          return !sameLegacy;
-        }));
+        setHistory((h:any[])=>{
+          const remaining = h.filter((x:any)=>{
+            if (workoutId) return x.id !== workoutId && x.workoutId !== workoutId;
+            const sameLegacy = x.date === item.date && x.programTitle === item.programTitle && x.dayName === item.dayName;
+            return !sameLegacy;
+          });
+          const rebuilt:any = {};
+          remaining.forEach((x:any)=>{
+            if (x.kind === 'exercise' && x.exerciseId && x.record && !rebuilt[x.exerciseId]) rebuilt[x.exerciseId] = x.record;
+          });
+          setRecords((current:any)=>Object.keys(rebuilt).length ? rebuilt : current);
+          return remaining;
+        });
       }}
     ]);
   }
@@ -939,7 +970,10 @@ export default function App() {
                       <Text style={styles.itemTitle}>Set/Round {i+1}</Text>
                       <TextInput style={styles.input} value={log.kg} placeholder="kg / score" placeholderTextColor="#7f8da8" onChangeText={v=>updateWorkoutSet(i,'kg',v)} />
                       <TextInput style={styles.input} value={log.repsDone} placeholder="reps / sec / round" placeholderTextColor="#7f8da8" onChangeText={v=>updateWorkoutSet(i,'repsDone',v)} />
-                      <TextInput style={styles.input} value={log.fatigue} placeholder="fatica: facile / giusto / difficile / fallito" placeholderTextColor="#7f8da8" onChangeText={v=>updateWorkoutSet(i,'fatigue',v)} />
+                      <TextInput style={styles.input} value={log.fatigue} placeholder="fatica / note set" placeholderTextColor="#7f8da8" onChangeText={v=>updateWorkoutSet(i,'fatigue',v)} />
+                      <View style={styles.rowSmall}>
+                        {['Facile','Giusto','Difficile','Fallito'].map(f=><Small key={f} text={f} onPress={()=>updateWorkoutSet(i,'fatigue',f)} />)}
+                      </View>
                       <Btn text={log.done ? 'Annulla set fatto' : 'Completa set'} secondary={log.done} onPress={()=>toggleSet(i)} />
                     </View>
                   );
