@@ -1,6 +1,6 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Image, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, Vibration, View } from 'react-native';
+import { Alert, AppState, Image, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, Vibration, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as DocumentPicker from 'expo-document-picker';
@@ -10,7 +10,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 
 type Tab = 'home' | 'schede' | 'live' | 'calendar' | 'progress' | 'tools';
-const VERSION = 'v7.0 live navigation';
+const VERSION = 'v7.1 background timer';
 const STORE_KEY = 'AI_GYM_COACH_MARCO_V6';
 
 const EMPTY_REQUEST = {
@@ -301,12 +301,14 @@ export default function App() {
   const [calendar, setCalendar] = useState<any>({});
   const [request, setRequest] = useState<any>(EMPTY_REQUEST);
   const [rest, setRest] = useState(0);
+  const [restEndAt, setRestEndAt] = useState<number | null>(null);
   const [workWeight, setWorkWeight] = useState('100');
   const [barWeight, setBarWeight] = useState('20');
   const [editMode, setEditMode] = useState(false);
   const [livePickerOpen, setLivePickerOpen] = useState(false);
   const [liveTypeFilter, setLiveTypeFilter] = useState('Tutti');
   const timerRef = useRef<any>(null);
+  const timerNotifiedRef = useRef(false);
 
   const program = bundle?.programs?.[programIndex] ?? null;
   const day = program?.days?.[dayIndex] ?? null;
@@ -347,23 +349,70 @@ export default function App() {
         setRequest(s.request || EMPTY_REQUEST);
         setActiveWorkout(s.activeWorkout || null);
         setCurrentIndex(Number.isFinite(s.currentIndex) ? s.currentIndex : 0);
+        if (Number.isFinite(s.restEndAt)) {
+          const remaining = Math.max(0, Math.ceil((s.restEndAt - Date.now()) / 1000));
+          setRestEndAt(remaining > 0 ? s.restEndAt : null);
+          setRest(remaining);
+        }
       } catch {}
     });
   }, []);
 
   useEffect(() => {
-    AsyncStorage.setItem(STORE_KEY, JSON.stringify({ bundle, programIndex, dayIndex, history, records, calendar, request, activeWorkout, currentIndex })).catch(()=>null);
-  }, [bundle, programIndex, dayIndex, history, records, calendar, request, activeWorkout, currentIndex]);
+    AsyncStorage.setItem(STORE_KEY, JSON.stringify({ bundle, programIndex, dayIndex, history, records, calendar, request, activeWorkout, currentIndex, restEndAt })).catch(()=>null);
+  }, [bundle, programIndex, dayIndex, history, records, calendar, request, activeWorkout, currentIndex, restEndAt]);
 
   useEffect(() => {
-    if (rest <= 0 && timerRef.current) {
+    if (timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
-      Vibration.vibrate([250, 100, 250]);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(()=>null);
-      Alert.alert('Timer finito', 'Recupero terminato.');
     }
-  }, [rest]);
+    if (!restEndAt) return;
+
+    const syncTimer = () => {
+      const remaining = Math.max(0, Math.ceil((restEndAt - Date.now()) / 1000));
+      setRest(remaining);
+      if (remaining <= 0) {
+        if (timerRef.current) {
+          clearInterval(timerRef.current);
+          timerRef.current = null;
+        }
+        setRestEndAt(null);
+        if (!timerNotifiedRef.current) {
+          timerNotifiedRef.current = true;
+          Vibration.vibrate([250, 100, 250]);
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(()=>null);
+          Alert.alert('Timer finito', 'Recupero terminato.');
+        }
+      }
+    };
+
+    syncTimer();
+    timerRef.current = setInterval(syncTimer, 250);
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+      timerRef.current = null;
+    };
+  }, [restEndAt]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active' && restEndAt) {
+        const remaining = Math.max(0, Math.ceil((restEndAt - Date.now()) / 1000));
+        setRest(remaining);
+        if (remaining <= 0) {
+          setRestEndAt(null);
+          if (!timerNotifiedRef.current) {
+            timerNotifiedRef.current = true;
+            Vibration.vibrate([250, 100, 250]);
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(()=>null);
+            Alert.alert('Timer finito', 'Recupero terminato.');
+          }
+        }
+      }
+    });
+    return () => sub.remove();
+  }, [restEndAt]);
 
   const stats = useMemo(() => {
     const programs = bundle?.programs?.length || 0;
@@ -446,9 +495,30 @@ export default function App() {
   }
 
   function startTimer(seconds:number) {
-    if (timerRef.current) clearInterval(timerRef.current);
-    setRest(seconds || 60);
-    timerRef.current = setInterval(()=>setRest(v=>Math.max(0, v-1)), 1000);
+    const duration = Math.max(0, num(seconds, 60));
+    timerNotifiedRef.current = false;
+    if (duration <= 0) {
+      setRest(0);
+      setRestEndAt(null);
+      return;
+    }
+    const endAt = Date.now() + duration * 1000;
+    setRest(duration);
+    setRestEndAt(endAt);
+  }
+
+  function addRestTime(seconds:number) {
+    const base = restEndAt && restEndAt > Date.now() ? restEndAt : Date.now();
+    const endAt = base + seconds * 1000;
+    timerNotifiedRef.current = false;
+    setRestEndAt(endAt);
+    setRest(Math.max(0, Math.ceil((endAt - Date.now()) / 1000)));
+  }
+
+  function clearRestTimer() {
+    timerNotifiedRef.current = false;
+    setRest(0);
+    setRestEndAt(null);
   }
 
   function updateWorkoutSet(setIndex:number, key:string, value:string) {
@@ -477,7 +547,7 @@ export default function App() {
     if (!activeWorkout?.blocks?.length) return;
     const safe = Math.max(0, Math.min(index, activeWorkout.blocks.length - 1));
     setCurrentIndex(safe);
-    setRest(0);
+    clearRestTimer();
     setLivePickerOpen(false);
   }
 
@@ -523,7 +593,7 @@ export default function App() {
     copy.blocks[currentIndex] = replacement;
     setActiveWorkout(copy);
     setLivePickerOpen(false);
-    setRest(0);
+    clearRestTimer();
   }
 
   function finishWorkout() {
@@ -566,7 +636,7 @@ export default function App() {
     setHistory(h=>[workoutLog, ...exerciseLogs, ...h]);
     setActiveWorkout(null);
     setCurrentIndex(0);
-    setRest(0);
+    clearRestTimer();
     setLivePickerOpen(false);
     setTab('progress');
     Alert.alert('Allenamento salvato', workoutLog.summary);
@@ -604,7 +674,7 @@ export default function App() {
     if (!activeWorkout) return;
     Alert.alert('Abbandonare allenamento?', 'I dati non ancora salvati verranno persi.', [
       {text:'Annulla', style:'cancel'},
-      {text:'Abbandona', style:'destructive', onPress:()=>{ setActiveWorkout(null); setCurrentIndex(0); setRest(0); setLivePickerOpen(false); setTab('schede'); }}
+      {text:'Abbandona', style:'destructive', onPress:()=>{ setActiveWorkout(null); setCurrentIndex(0); clearRestTimer(); setLivePickerOpen(false); setTab('schede'); }}
     ]);
   }
 
@@ -988,8 +1058,8 @@ export default function App() {
                 <Text style={styles.timer}>{fmt(rest)}</Text>
                 <View style={styles.rowSmall}>
                   <Small text="Timer" onPress={()=>startTimer(num(activeExercise().restSeconds,60))} />
-                  <Small text="+30 sec" onPress={()=>setRest(r=>r+30)} />
-                  <Small text="Azzera timer" onPress={()=>setRest(0)} />
+                  <Small text="+30 sec" onPress={()=>addRestTime(30)} />
+                  <Small text="Azzera timer" onPress={clearRestTimer} />
                 </View>
 
                 <View style={styles.row}>
