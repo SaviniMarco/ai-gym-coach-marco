@@ -10,7 +10,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 
 type Tab = 'home' | 'schede' | 'live' | 'calendar' | 'progress' | 'tools';
-const VERSION = 'v6.4 full editor';
+const VERSION = 'v7.0 live navigation';
 const STORE_KEY = 'AI_GYM_COACH_MARCO_V6';
 
 const EMPTY_REQUEST = {
@@ -286,12 +286,30 @@ export default function App() {
   const [workWeight, setWorkWeight] = useState('100');
   const [barWeight, setBarWeight] = useState('20');
   const [editMode, setEditMode] = useState(false);
+  const [livePickerOpen, setLivePickerOpen] = useState(false);
+  const [liveTypeFilter, setLiveTypeFilter] = useState('Tutti');
   const timerRef = useRef<any>(null);
 
   const program = bundle?.programs?.[programIndex] ?? null;
   const day = program?.days?.[dayIndex] ?? null;
   const blocks = toArray(day?.blocks);
   const allBlocks = flattenBlocks(program);
+  const liveReplacementCandidates = useMemo(() => {
+    if (!activeWorkout) return [];
+    const seen = new Set<string>();
+    return allBlocks.filter((b:any)=>{
+      const key = txt(b.exerciseName).toLowerCase();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      if (liveTypeFilter === 'Tutti') return true;
+      const type = txt(b.type).toLowerCase();
+      const equipment = txt(b.equipmentName).toLowerCase();
+      if (liveTypeFilter === 'Corpo libero') return type.includes('body') || equipment.includes('corpo libero') || equipment === '';
+      if (liveTypeFilter === 'Macchine') return equipment.includes('machine') || equipment.includes('macchina') || equipment.includes('press') || equipment.includes('lat') || equipment.includes('leg');
+      if (liveTypeFilter === 'Pesi liberi') return equipment.includes('manub') || equipment.includes('bilanc') || equipment.includes('kettlebell');
+      return true;
+    });
+  }, [allBlocks, activeWorkout, liveTypeFilter]);
 
   useEffect(() => {
     AsyncStorage.getItem(STORE_KEY).then(raw => {
@@ -305,13 +323,15 @@ export default function App() {
         setRecords(s.records || {});
         setCalendar(s.calendar || {});
         setRequest(s.request || EMPTY_REQUEST);
+        setActiveWorkout(s.activeWorkout || null);
+        setCurrentIndex(Number.isFinite(s.currentIndex) ? s.currentIndex : 0);
       } catch {}
     });
   }, []);
 
   useEffect(() => {
-    AsyncStorage.setItem(STORE_KEY, JSON.stringify({ bundle, programIndex, dayIndex, history, records, calendar, request })).catch(()=>null);
-  }, [bundle, programIndex, dayIndex, history, records, calendar, request]);
+    AsyncStorage.setItem(STORE_KEY, JSON.stringify({ bundle, programIndex, dayIndex, history, records, calendar, request, activeWorkout, currentIndex })).catch(()=>null);
+  }, [bundle, programIndex, dayIndex, history, records, calendar, request, activeWorkout, currentIndex]);
 
   useEffect(() => {
     if (rest <= 0 && timerRef.current) {
@@ -386,14 +406,16 @@ export default function App() {
   function startWorkout() {
     if (!program) return Alert.alert('Nessuna scheda', 'Importa prima un JSON.');
     if (!day || !blocks.length) return Alert.alert('Giorno vuoto', 'Questo giorno non ha esercizi leggibili.');
+    const sessionId = `workout-${Date.now()}`;
     setCurrentIndex(0);
     setActiveWorkout({
+      id: sessionId,
       programTitle: program.title,
       dayName: day.name,
       startedAt: new Date().toISOString(),
-      blocks: JSON.parse(JSON.stringify(blocks)).map((b:any)=>({...b, log: defaultLogFor(b, records)})),
-      done: []
+      blocks: JSON.parse(JSON.stringify(blocks)).map((b:any)=>({...b, log: defaultLogFor(b, records)}))
     });
+    setLivePickerOpen(false);
     setTab('live');
   }
 
@@ -408,45 +430,145 @@ export default function App() {
   }
 
   function updateWorkoutSet(setIndex:number, key:string, value:string) {
-    const ex = activeExercise();
-    if (!activeWorkout || !ex) return;
+    if (!activeWorkout) return;
+    const copy = JSON.parse(JSON.stringify(activeWorkout));
+    const ex = copy.blocks?.[currentIndex];
+    if (!ex) return;
     if (!ex.log) ex.log = defaultLogFor(ex, records);
     ex.log[setIndex] = { ...ex.log[setIndex], [key]: value };
-    const copy = {...activeWorkout};
-    copy.blocks[currentIndex] = ex;
     setActiveWorkout(copy);
   }
 
-  function completeSet(setIndex:number) {
-    const ex = activeExercise();
-    if (!activeWorkout || !ex) return;
+  function toggleSet(setIndex:number) {
+    if (!activeWorkout) return;
+    const copy = JSON.parse(JSON.stringify(activeWorkout));
+    const ex = copy.blocks?.[currentIndex];
+    if (!ex) return;
     if (!ex.log) ex.log = defaultLogFor(ex, records);
-    ex.log[setIndex] = { ...ex.log[setIndex], done:true };
-    const copy = {...activeWorkout};
-    copy.blocks[currentIndex] = ex;
+    const nextDone = !ex.log[setIndex]?.done;
+    ex.log[setIndex] = { ...ex.log[setIndex], done: nextDone };
     setActiveWorkout(copy);
-    startTimer(num(ex.restSeconds, 60));
+    if (nextDone) startTimer(num(ex.restSeconds, 60));
+  }
+
+  function goToExercise(index:number) {
+    if (!activeWorkout?.blocks?.length) return;
+    const safe = Math.max(0, Math.min(index, activeWorkout.blocks.length - 1));
+    setCurrentIndex(safe);
+    setRest(0);
+    setLivePickerOpen(false);
+  }
+
+  function previousExercise() {
+    if (currentIndex > 0) goToExercise(currentIndex - 1);
   }
 
   function nextExercise() {
-    const ex = activeExercise();
-    if (!activeWorkout || !ex) return;
-    const rec = computeRecord(ex);
-    setRecords((r:any)=>({...r, [ex.id]: rec}));
-    const doneEntry = { ...ex, record: rec, completedAt: new Date().toISOString() };
-    const copy = { ...activeWorkout, done: [...toArray(activeWorkout.done), doneEntry] };
-    if (currentIndex + 1 < activeWorkout.blocks.length) {
-      setActiveWorkout(copy);
-      setCurrentIndex(currentIndex + 1);
-      setRest(0);
-    } else {
-      const workoutLog = { date:new Date().toISOString(), programTitle: copy.programTitle, dayName: copy.dayName, exercises: copy.done, summary: `${copy.done.length} esercizi` };
-      const exerciseLogs = copy.done.map((e:any)=>({ date:workoutLog.date, programTitle:copy.programTitle, dayName:copy.dayName, exercise:e.exerciseName, equipment:e.equipmentName, type:e.type, muscles:e.targetMuscles, log:e.log || [], record:e.record }));
-      setHistory(h=>[workoutLog, ...exerciseLogs, ...h]);
-      setActiveWorkout(null);
-      setTab('progress');
-      Alert.alert('Allenamento salvato', workoutLog.summary);
+    if (!activeWorkout) return;
+    if (currentIndex + 1 < activeWorkout.blocks.length) goToExercise(currentIndex + 1);
+  }
+
+  function adjustLiveSets(delta:number) {
+    if (!activeWorkout) return;
+    const copy = JSON.parse(JSON.stringify(activeWorkout));
+    const ex = copy.blocks?.[currentIndex];
+    if (!ex) return;
+    const nextSets = Math.max(1, num(ex.sets, 1) + delta);
+    ex.sets = nextSets;
+    const current = toArray(ex.log);
+    if (current.length < nextSets) {
+      const base = defaultLogFor({...ex, sets:nextSets}, records);
+      ex.log = Array.from({length:nextSets}, (_,i)=>current[i] || base[i]);
+    } else ex.log = current.slice(0, nextSets);
+    setActiveWorkout(copy);
+  }
+
+  function adjustLiveRest(delta:number) {
+    if (!activeWorkout) return;
+    const copy = JSON.parse(JSON.stringify(activeWorkout));
+    const ex = copy.blocks?.[currentIndex];
+    if (!ex) return;
+    ex.restSeconds = Math.max(0, num(ex.restSeconds,60) + delta);
+    setActiveWorkout(copy);
+  }
+
+  function replaceLiveExercise(source:any) {
+    if (!activeWorkout || !source) return;
+    const copy = JSON.parse(JSON.stringify(activeWorkout));
+    const replacement = JSON.parse(JSON.stringify(source));
+    replacement.id = `${source.id || 'exercise'}-session-${Date.now()}`;
+    replacement.log = defaultLogFor(replacement, records);
+    copy.blocks[currentIndex] = replacement;
+    setActiveWorkout(copy);
+    setLivePickerOpen(false);
+    setRest(0);
+  }
+
+  function finishWorkout() {
+    if (!activeWorkout) return;
+    const completed = toArray(activeWorkout.blocks).filter((e:any)=>toArray(e.log).some((x:any)=>x.done));
+    if (!completed.length) {
+      return Alert.alert('Nessun esercizio completato', 'Segna almeno un set come fatto prima di salvare.');
     }
+    const date = new Date().toISOString();
+    const workoutId = activeWorkout.id || `workout-${Date.now()}`;
+    const completedWithRecords = completed.map((e:any)=>({...e, record:computeRecord(e), completedAt:date}));
+    const workoutLog = {
+      id: workoutId,
+      kind:'workout',
+      date,
+      startedAt: activeWorkout.startedAt,
+      programTitle: activeWorkout.programTitle,
+      dayName: activeWorkout.dayName,
+      exercises: completedWithRecords,
+      summary: `${completedWithRecords.length}/${activeWorkout.blocks.length} esercizi completati`
+    };
+    const exerciseLogs = completedWithRecords.map((e:any)=>({
+      id:`${workoutId}-${e.id}`,
+      kind:'exercise',
+      workoutId,
+      date,
+      programTitle:activeWorkout.programTitle,
+      dayName:activeWorkout.dayName,
+      exercise:e.exerciseName,
+      equipment:e.equipmentName,
+      type:e.type,
+      muscles:e.targetMuscles,
+      log:e.log || [],
+      record:e.record
+    }));
+    const recordUpdates:any = {};
+    completedWithRecords.forEach((e:any)=>{ recordUpdates[e.id] = e.record; });
+    setRecords((r:any)=>({...r, ...recordUpdates}));
+    setHistory(h=>[workoutLog, ...exerciseLogs, ...h]);
+    setActiveWorkout(null);
+    setCurrentIndex(0);
+    setRest(0);
+    setLivePickerOpen(false);
+    setTab('progress');
+    Alert.alert('Allenamento salvato', workoutLog.summary);
+  }
+
+  function deleteSavedWorkout(item:any) {
+    const workoutId = item?.id || item?.workoutId;
+    Alert.alert('Eliminare allenamento?', 'Verranno eliminati anche i relativi dettagli dallo storico.', [
+      {text:'Annulla', style:'cancel'},
+      {text:'Elimina', style:'destructive', onPress:()=>{
+        setHistory((h:any[])=>h.filter((x:any)=>{
+          if (workoutId) return x.id !== workoutId && x.workoutId !== workoutId;
+          const sameLegacy = x.date === item.date && x.programTitle === item.programTitle && x.dayName === item.dayName;
+          return !sameLegacy;
+        }));
+      }}
+    ]);
+  }
+
+  function discardActiveWorkout() {
+    if (!activeWorkout) return;
+    Alert.alert('Abbandonare allenamento?', 'I dati non ancora salvati verranno persi.', [
+      {text:'Annulla', style:'cancel'},
+      {text:'Abbandona', style:'destructive', onPress:()=>{ setActiveWorkout(null); setCurrentIndex(0); setRest(0); setLivePickerOpen(false); setTab('schede'); }}
+    ]);
   }
 
   function updateExercise(index:number, key:string, value:any) {
@@ -765,15 +887,51 @@ export default function App() {
             {activeWorkout && activeExercise() && (
               <View>
                 <Text style={styles.sectionSub}>{activeWorkout.dayName} · esercizio {currentIndex+1}/{activeWorkout.blocks.length}</Text>
+
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginBottom:10}}>
+                  {activeWorkout.blocks.map((b:any,i:number)=>(
+                    <TouchableOpacity key={b.id + '-' + i} onPress={()=>goToExercise(i)} style={[styles.exerciseJump, i===currentIndex&&styles.exerciseJumpActive]}>
+                      <Text style={[styles.exerciseJumpText, i===currentIndex&&styles.exerciseJumpTextActive]}>{i+1}. {b.exerciseName}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+
                 <BigExercise block={activeExercise()} />
                 <Text style={styles.liveTitle}>{activeExercise().exerciseName}</Text>
-                <Text style={styles.muted}>{activeExercise().equipmentName}</Text>
+                <Text style={styles.muted}>{activeExercise().equipmentName || 'Nessun attrezzo'}</Text>
                 <View style={styles.targetBox}>
                   <Text style={styles.targetText}>Target: {activeExercise().sets} x {activeExercise().reps} · Peso previsto: {activeExercise().targetWeight}</Text>
                   <Text style={styles.targetText}>Suggerito oggi: {suggestedWeightFor(activeExercise(), records) || 'da impostare'} · Recupero: {activeExercise().restSeconds}s</Text>
                 </View>
-                <Text style={styles.exec}>{activeExercise().execution}</Text>
+
+                <View style={styles.rowSmall}>
+                  <Small text="− serie" onPress={()=>adjustLiveSets(-1)} />
+                  <Small text="+ serie" onPress={()=>adjustLiveSets(1)} />
+                  <Small text="−15s recupero" onPress={()=>adjustLiveRest(-15)} />
+                  <Small text="+15s recupero" onPress={()=>adjustLiveRest(15)} />
+                  <Small text={livePickerOpen ? 'Chiudi sostituzione' : 'Sostituisci esercizio'} onPress={()=>setLivePickerOpen(!livePickerOpen)} />
+                </View>
+
+                {livePickerOpen && (
+                  <View style={styles.livePicker}>
+                    <Text style={styles.itemTitle}>Sostituisci solo per questo allenamento</Text>
+                    <Text style={styles.muted}>Puoi cambiare esercizio se l’attrezzo è occupato senza modificare la scheda originale.</Text>
+                    <View style={styles.rowSmall}>
+                      {['Tutti','Macchine','Corpo libero','Pesi liberi'].map(x=><Small key={x} text={x} onPress={()=>setLiveTypeFilter(x)} />)}
+                    </View>
+                    {liveReplacementCandidates.length === 0 && <Text style={styles.muted}>Nessuna alternativa nel programma con questo filtro.</Text>}
+                    {liveReplacementCandidates.map((b:any,i:number)=>(
+                      <TouchableOpacity key={(b.id||b.exerciseName)+'-alt-'+i} style={styles.altExercise} onPress={()=>replaceLiveExercise(b)}>
+                        <Text style={styles.itemTitle}>{b.exerciseName}</Text>
+                        <Text style={styles.muted}>{b.equipmentName || 'Corpo libero'} · {b.sets} x {b.reps} · {b.restSeconds}s</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                )}
+
+                {!!activeExercise().execution && <Text style={styles.exec}>{activeExercise().execution}</Text>}
                 {!!activeExercise().circuit?.length && <View style={styles.circuit}>{activeExercise().circuit.map((c:any, i:number)=><Text key={i} style={styles.muted}>• {c.exerciseName}: {c.reps}</Text>)}</View>}
+
                 {Array.from({length: Number(activeExercise().sets)||1}, (_,i)=> {
                   const log = activeExercise().log?.[i] || defaultLogFor(activeExercise(), records)[i];
                   return (
@@ -782,15 +940,23 @@ export default function App() {
                       <TextInput style={styles.input} value={log.kg} placeholder="kg / score" placeholderTextColor="#7f8da8" onChangeText={v=>updateWorkoutSet(i,'kg',v)} />
                       <TextInput style={styles.input} value={log.repsDone} placeholder="reps / sec / round" placeholderTextColor="#7f8da8" onChangeText={v=>updateWorkoutSet(i,'repsDone',v)} />
                       <TextInput style={styles.input} value={log.fatigue} placeholder="fatica: facile / giusto / difficile / fallito" placeholderTextColor="#7f8da8" onChangeText={v=>updateWorkoutSet(i,'fatigue',v)} />
-                      <Btn text={log.done ? 'Set fatto' : 'Completa set'} secondary={log.done} onPress={()=>completeSet(i)} />
+                      <Btn text={log.done ? 'Annulla set fatto' : 'Completa set'} secondary={log.done} onPress={()=>toggleSet(i)} />
                     </View>
                   );
                 })}
+
                 <Text style={styles.timer}>{fmt(rest)}</Text>
+                <View style={styles.rowSmall}>
+                  <Small text="Timer" onPress={()=>startTimer(num(activeExercise().restSeconds,60))} />
+                  <Small text="+30 sec" onPress={()=>setRest(r=>r+30)} />
+                  <Small text="Azzera timer" onPress={()=>setRest(0)} />
+                </View>
+
                 <View style={styles.row}>
-                  <Btn text="Timer" onPress={()=>startTimer(num(activeExercise().restSeconds,60))} />
-                  <Btn text="+30 sec" secondary onPress={()=>setRest(r=>r+30)} />
-                  <Btn text={currentIndex + 1 < activeWorkout.blocks.length ? 'Prossimo esercizio' : 'Fine allenamento'} secondary onPress={nextExercise} />
+                  <Btn text="← Precedente" secondary onPress={previousExercise} />
+                  <Btn text="Successivo →" secondary onPress={nextExercise} />
+                  <Btn text="Salva e termina" onPress={finishWorkout} />
+                  <Btn text="Abbandona" danger onPress={discardActiveWorkout} />
                 </View>
               </View>
             )}
@@ -829,12 +995,17 @@ export default function App() {
             </Card>
             <Card title="Storico">
               {!history.length && <Text style={styles.muted}>Nessun log salvato.</Text>}
-              {history.slice(0,30).map((h:any, i:number)=>(
-                <View key={i} style={styles.listItem}>
+              {history.slice(0,50).map((h:any, i:number)=>(
+                <View key={(h.id||h.date||'h')+'-'+i} style={styles.listItem}>
                   <Text style={styles.itemTitle}>{h.exercise || h.dayName || 'Allenamento'}</Text>
                   <Text style={styles.muted}>{new Date(h.date).toLocaleString()} · {h.programTitle}</Text>
                   {!!h.record && <Text style={styles.muted}>{h.record.nextSuggestedWeight} · {h.record.reason}</Text>}
                   {!!h.summary && <Text style={styles.muted}>{h.summary}</Text>}
+                  {(h.kind === 'workout' || !!h.exercises) && (
+                    <View style={styles.rowSmall}>
+                      <Small text="Elimina allenamento" danger onPress={()=>deleteSavedWorkout(h)} />
+                    </View>
+                  )}
                 </View>
               ))}
             </Card>
@@ -1027,6 +1198,12 @@ const styles = StyleSheet.create({
   barRow:{height:28,backgroundColor:'#0b1222',borderRadius:10,overflow:'hidden',marginBottom:8,borderWidth:1,borderColor:'#2d3a58'},
   bar:{height:'100%',backgroundColor:'#5eead4'},
   barText:{position:'absolute',right:8,top:5,color:'#f8fbff',fontSize:12,fontWeight:'800'},
+  exerciseJump:{backgroundColor:'#17233a',borderWidth:1,borderColor:'#2d3a58',borderRadius:12,paddingHorizontal:10,paddingVertical:8,marginRight:7,maxWidth:190},
+  exerciseJumpActive:{backgroundColor:'#5eead4',borderColor:'#5eead4'},
+  exerciseJumpText:{fontSize:11,color:'#dbeafe',fontWeight:'800'},
+  exerciseJumpTextActive:{color:'#03141c'},
+  livePicker:{backgroundColor:'#0b1222',borderWidth:1,borderColor:'#2d3a58',borderRadius:18,padding:12,marginTop:10,marginBottom:10},
+  altExercise:{backgroundColor:'#111b2f',borderWidth:1,borderColor:'#2d3a58',borderRadius:14,padding:10,marginTop:8},
   nav:{backgroundColor:'#07101e',borderTopWidth:1,borderTopColor:'#23314f',paddingTop:8,paddingBottom:64,paddingHorizontal:6,flexDirection:'row',minHeight:116},
   tab:{flex:1,alignItems:'center',justifyContent:'center',paddingVertical:12,borderRadius:14,minHeight:46},
   tabActive:{backgroundColor:'#5eead4'},
