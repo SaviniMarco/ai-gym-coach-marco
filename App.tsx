@@ -825,7 +825,23 @@ export default function App() {
   async function addProgressPhoto() {
     const res=await ImagePicker.launchImageLibraryAsync({mediaTypes:ImagePicker.MediaTypeOptions.Images,quality:0.8});
     if(res.canceled || !res.assets?.[0]?.uri) return;
-    setProgressPhotos((x:any[])=>[{id:`photo-${Date.now()}`,date:new Date().toISOString(),uri:res.assets[0].uri},...x]);
+    const id=`photo-${Date.now()}`;
+    let uri=res.assets[0].uri;
+    try {
+      const dest=`${FileSystem.documentDirectory}${id}.jpg`;
+      await FileSystem.copyAsync({from:uri,to:dest});
+      uri=dest;
+    } catch {}
+    setProgressPhotos((x:any[])=>[{id,date:new Date().toISOString(),uri},...x]);
+  }
+
+  function deleteBodyMetric(id:string) {
+    setBodyMetrics((x:any[])=>x.filter((m:any)=>m.id!==id));
+  }
+
+  async function deleteProgressPhoto(item:any) {
+    setProgressPhotos((x:any[])=>x.filter((p:any)=>p.id!==item.id));
+    try { if(txt(item?.uri).startsWith(FileSystem.documentDirectory || '')) await FileSystem.deleteAsync(item.uri,{idempotent:true}); } catch {}
   }
 
   function finishWorkout() {
@@ -1472,25 +1488,79 @@ export default function App() {
         {tab === 'progress' && (
           <View>
             <Card title="Progressi">
-              <Text style={styles.muted}>Allenamenti/log: {history.length}</Text>
-              <Text style={styles.muted}>Volume stimato: {stats.volume}</Text>
-              <Text style={styles.muted}>Esercizi con peso salvato: {Object.keys(records).length}</Text>
+              <View style={styles.goalRow}>
+                <View><Text style={styles.goalBig}>{weeklyCount}/{settings.weeklyGoal}</Text><Text style={styles.muted}>questa settimana</Text></View>
+                <View><Text style={styles.goalBig}>{goalStreak}</Text><Text style={styles.muted}>streak obiettivo</Text></View>
+                <View><Text style={styles.goalBig}>{stats.volume}</Text><Text style={styles.muted}>volume totale</Text></View>
+              </View>
               <VolumeBars history={history} />
             </Card>
-            <Card title="Storico">
-              {!history.length && <Text style={styles.muted}>Nessun log salvato.</Text>}
-              {history.slice(0,50).map((h:any, i:number)=>(
-                <View key={(h.id||h.date||'h')+'-'+i} style={styles.listItem}>
-                  <Text style={styles.itemTitle}>{h.exercise || h.dayName || 'Allenamento'}</Text>
-                  <Text style={styles.muted}>{new Date(h.date).toLocaleString()} · {h.programTitle}</Text>
-                  {!!h.record && <Text style={styles.muted}>{h.record.nextSuggestedWeight} · {h.record.reason}</Text>}
+
+            <Card title="Record personali">
+              {Object.keys(records).length===0 && <Text style={styles.muted}>I record compariranno dopo i primi allenamenti.</Text>}
+              {Object.entries(records).sort((a:any,b:any)=>(b[1]?.estimated1RM||0)-(a[1]?.estimated1RM||0)).slice(0,20).map(([id,r]:any)=> {
+                const ex=allLibraryBlocks.find((b:any)=>exerciseKey(b)===id);
+                return <View key={id} style={styles.recordRow}>
+                  <View style={{flex:1}}><Text style={styles.itemTitle}>{ex?.exerciseName || id}</Text><Text style={styles.muted}>Miglior peso {r.bestWeight||'-'} kg · 1RM stimato {r.estimated1RM||'-'} kg</Text></View>
+                  <Text style={styles.prBadge}>PR</Text>
+                </View>;
+              })}
+            </Card>
+
+            <Card title="Corpo">
+              {bodyMetrics[0] && (
+                <View style={styles.bodyLatest}>
+                  <Text style={styles.itemTitle}>Ultima rilevazione · {new Date(bodyMetrics[0].date).toLocaleDateString()}</Text>
+                  <Text style={styles.muted}>Peso {bodyMetrics[0].weight||'-'} kg · Vita {bodyMetrics[0].waist||'-'} cm · Torace {bodyMetrics[0].chest||'-'} cm · Braccio {bodyMetrics[0].arm||'-'} cm</Text>
+                </View>
+              )}
+              <View style={styles.metricGrid}>
+                <View style={styles.metricField}><Text style={styles.label}>Peso kg</Text><TextInput keyboardType="decimal-pad" style={styles.input} value={metricDraft.weight} onChangeText={v=>setMetricDraft({...metricDraft,weight:v})} /></View>
+                <View style={styles.metricField}><Text style={styles.label}>Vita cm</Text><TextInput keyboardType="decimal-pad" style={styles.input} value={metricDraft.waist} onChangeText={v=>setMetricDraft({...metricDraft,waist:v})} /></View>
+                <View style={styles.metricField}><Text style={styles.label}>Torace cm</Text><TextInput keyboardType="decimal-pad" style={styles.input} value={metricDraft.chest} onChangeText={v=>setMetricDraft({...metricDraft,chest:v})} /></View>
+                <View style={styles.metricField}><Text style={styles.label}>Braccio cm</Text><TextInput keyboardType="decimal-pad" style={styles.input} value={metricDraft.arm} onChangeText={v=>setMetricDraft({...metricDraft,arm:v})} /></View>
+              </View>
+              <Field label="Nota" value={metricDraft.note} onChange={(v:string)=>setMetricDraft({...metricDraft,note:v})} />
+              <Btn text="Salva misure" onPress={saveBodyMetric} />
+              {bodyMetrics.slice(0,8).map((m:any)=>(
+                <View key={m.id} style={styles.historyLine}>
+                  <View style={{flex:1}}><Text style={styles.itemTitle}>{new Date(m.date).toLocaleDateString()}</Text><Text style={styles.muted}>{m.weight?m.weight+' kg ':''}{m.waist?'· vita '+m.waist+' cm ':''}{m.note?'· '+m.note:''}</Text></View>
+                  <Small text="Elimina" danger onPress={()=>deleteBodyMetric(m.id)} />
+                </View>
+              ))}
+            </Card>
+
+            <Card title="Foto progressi">
+              <Btn text="+ Aggiungi foto" secondary onPress={addProgressPhoto} />
+              {!progressPhotos.length && <Text style={styles.muted}>Le foto restano salvate localmente sul telefono.</Text>}
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginTop:10}}>
+                {progressPhotos.map((p:any)=>(
+                  <View key={p.id} style={styles.photoCard}>
+                    <Image source={{uri:p.uri}} style={styles.progressPhoto} />
+                    <Text style={styles.photoDate}>{new Date(p.date).toLocaleDateString()}</Text>
+                    <Small text="Elimina" danger onPress={()=>deleteProgressPhoto(p)} />
+                  </View>
+                ))}
+              </ScrollView>
+            </Card>
+
+            <Card title="Storico allenamenti">
+              {!completedWorkouts.length && <Text style={styles.muted}>Nessun allenamento salvato.</Text>}
+              {completedWorkouts.slice(0,40).map((h:any)=>(
+                <View key={h.id||h.date} style={styles.listItem}>
+                  <View style={styles.historyTitleRow}>
+                    <View style={{flex:1}}>
+                      <Text style={styles.itemTitle}>{h.dayName || 'Allenamento'}</Text>
+                      <Text style={styles.muted}>{new Date(h.date).toLocaleString()} · {h.programTitle} · {h.durationMinutes||'-'} min</Text>
+                    </View>
+                    {!!toArray(h.prs).length && <Text style={styles.prBadge}>🏆 {h.prs.length}</Text>}
+                  </View>
                   {!!h.summary && <Text style={styles.muted}>{h.summary}</Text>}
                   {!!h.note && <Text style={styles.execSmall}>Nota: {h.note}</Text>}
-                  {(h.kind === 'workout' || !!h.exercises) && (
-                    <View style={styles.rowSmall}>
-                      <Small text="Elimina allenamento" danger onPress={()=>deleteSavedWorkout(h)} />
-                    </View>
-                  )}
+                  <View style={styles.rowSmall}>
+                    <Small text="Modifica" onPress={()=>editSavedWorkout(h)} />
+                    <Small text="Elimina" danger onPress={()=>deleteSavedWorkout(h)} />
+                  </View>
                 </View>
               ))}
             </Card>
@@ -1499,8 +1569,15 @@ export default function App() {
 
         {tab === 'tools' && (
           <View>
-            <Card title="Setup richiesta Coach">
-              <Text style={styles.hero}>Compila quello che sai. L’export dice a ChatGPT quali domande fare e quale JSON deve generare per essere letto dall’app.</Text>
+            <Card title="Impostazioni allenamento">
+              <SettingToggle label="Timer automatico dopo ogni serie" value={settings.autoRest} onPress={()=>setSettings({...settings,autoRest:!settings.autoRest})} />
+              <SettingToggle label="Vibrazione a fine recupero" value={settings.timerHaptics} onPress={()=>setSettings({...settings,timerHaptics:!settings.timerHaptics})} />
+              <SettingToggle label="Conferma prima di chiudere la sessione" value={settings.confirmFinish} onPress={()=>setSettings({...settings,confirmFinish:!settings.confirmFinish})} />
+              <Field label="Obiettivo allenamenti / settimana" value={String(settings.weeklyGoal)} onChange={(v:string)=>setSettings({...settings,weeklyGoal:Math.max(1,num(v,3))})} />
+              <Field label="Recupero predefinito (secondi)" value={String(settings.defaultRestSeconds)} onChange={(v:string)=>setSettings({...settings,defaultRestSeconds:Math.max(0,num(v,90))})} />
+            </Card>
+
+            <Card title="Coach / profilo">
               <Field label="Età" value={request.athlete.age} onChange={(v:string)=>setReq('athlete.age', v)} />
               <Field label="Altezza cm" value={request.athlete.heightCm} onChange={(v:string)=>setReq('athlete.heightCm', v)} />
               <Field label="Peso kg" value={request.athlete.weightKg} onChange={(v:string)=>setReq('athlete.weightKg', v)} />
@@ -1512,21 +1589,25 @@ export default function App() {
               <Field label="Preferenze allenamento" value={request.athlete.preferences} onChange={(v:string)=>setReq('athlete.preferences', v)} multi />
               <Field label="Attrezzi disponibili" value={request.gym.availableEquipment} onChange={(v:string)=>setReq('gym.availableEquipment', v)} multi />
               <Field label="Brand / note palestra" value={request.gym.equipmentBrands} onChange={(v:string)=>setReq('gym.equipmentBrands', v)} multi />
-              <Btn text="Export richiesta per ChatGPT Coach" onPress={exportRequest} />
+              <Btn text="Export richiesta Coach" onPress={exportRequest} />
             </Card>
+
             <Card title="Calcolatori">
               <Field label="Peso lavoro / totale kg" value={workWeight} onChange={setWorkWeight} />
               <Field label="Bilanciere kg" value={barWeight} onChange={setBarWeight} />
               <Text style={styles.itemTitle}>Warm-up</Text>
               {warmupList().map((x,i)=><Text key={i} style={styles.muted}>• {x}</Text>)}
-              <Text style={styles.itemTitle}>Dischi</Text>
+              <Text style={styles.itemTitle}>Dischi per lato</Text>
               {plateList().map((x,i)=><Text key={i} style={styles.muted}>• {x}</Text>)}
             </Card>
-            <Card title="Import / Export">
+
+            <Card title="Dati e backup">
+              <Text style={styles.muted}>Schede, storico, impostazioni, misure e foto progressi sono gestiti localmente. Esegui periodicamente un backup.</Text>
               <View style={styles.row}>
                 <Btn text="Import JSON/Backup" onPress={importJson} />
-                <Btn text="Backup" secondary onPress={exportBackup} />
+                <Btn text="Backup completo" secondary onPress={exportBackup} />
                 <Btn text="Export storico" secondary onPress={exportHistory} />
+                <Btn text="Reset app" danger onPress={()=>Alert.alert('Reset completo?', 'Cancella tutti i dati locali dell’app.', [{text:'Annulla',style:'cancel'},{text:'Reset',style:'destructive',onPress:resetAll}])} />
               </View>
             </Card>
           </View>
@@ -1552,6 +1633,12 @@ function Kpi({label,value}:any) { return <View style={styles.kpi}><Text style={s
 function TabBtn({label,active,onPress}:any) { return <TouchableOpacity style={[styles.tab, active&&styles.tabActive]} onPress={onPress}><Text style={[styles.tabText, active&&styles.tabTextActive]}>{label}</Text></TouchableOpacity>; }
 function Warn({text}:any) { return <View style={styles.warn}><Text style={styles.warnText}>{text}</Text></View>; }
 function Field({label,value,onChange,multi}:any) { return <View style={{marginTop:8}}><Text style={styles.label}>{label}</Text><TextInput style={[styles.input, multi&&styles.multi]} value={txt(value)} onChangeText={onChange} multiline={!!multi} placeholderTextColor="#7f8da8" /></View>; }
+function SettingToggle({label,value,onPress}:any) {
+  return <TouchableOpacity onPress={onPress} style={styles.settingRow}>
+    <Text style={styles.settingLabel}>{label}</Text>
+    <View style={[styles.toggle,value&&styles.toggleOn]}><View style={[styles.toggleDot,value&&styles.toggleDotOn]} /></View>
+  </TouchableOpacity>;
+}
 
 function ExerciseImage({block,big}:any) {
   const uri = block.localImageUri || block.imageUrl;
@@ -1710,6 +1797,30 @@ const styles = StyleSheet.create({
   checkSetText:{fontSize:24,fontWeight:'900',color:'#03141c'},
   noteInline:{marginTop:8,borderTopWidth:1,borderTopColor:'#23314f',paddingTop:8,color:'#cbd5e1',fontSize:12},
   finishReview:{backgroundColor:'#0b1222',borderWidth:2,borderColor:'#5eead4',borderRadius:22,padding:14,marginTop:14},
+  goalRow:{flexDirection:'row',justifyContent:'space-between',gap:12,alignItems:'center'},
+  goalBig:{fontSize:28,fontWeight:'900',color:'#f8fbff'},
+  goalTrack:{height:10,borderRadius:999,backgroundColor:'#1d2b48',overflow:'hidden',marginTop:12},
+  goalFill:{height:'100%',backgroundColor:'#5eead4'},
+  prText:{color:'#facc15',fontWeight:'900',marginTop:6},
+  prBadge:{backgroundColor:'#3b2d08',color:'#fde68a',fontWeight:'900',paddingHorizontal:8,paddingVertical:5,borderRadius:999,alignSelf:'flex-start'},
+  libraryRow:{flexDirection:'row',alignItems:'center',gap:10,borderBottomWidth:1,borderBottomColor:'#23314f',paddingVertical:10},
+  historyPanel:{backgroundColor:'#0b1222',borderWidth:1,borderColor:'#2d3a58',borderRadius:16,padding:10,marginTop:10},
+  historyLine:{flexDirection:'row',alignItems:'center',gap:10,borderBottomWidth:1,borderBottomColor:'#23314f',paddingVertical:9},
+  exerciseNote:{backgroundColor:'#182237',borderRadius:12,padding:9,color:'#dbeafe',fontSize:12,marginVertical:7},
+  recordRow:{flexDirection:'row',alignItems:'center',gap:10,borderBottomWidth:1,borderBottomColor:'#23314f',paddingVertical:10},
+  bodyLatest:{backgroundColor:'#0b1222',borderRadius:14,padding:10,marginBottom:8},
+  metricGrid:{flexDirection:'row',flexWrap:'wrap',gap:8},
+  metricField:{width:'48%'},
+  photoCard:{width:150,marginRight:10,backgroundColor:'#0b1222',borderRadius:16,padding:8,borderWidth:1,borderColor:'#2d3a58'},
+  progressPhoto:{width:132,height:180,borderRadius:12,backgroundColor:'#17233a'},
+  photoDate:{fontSize:11,color:'#cbd5e1',marginVertical:6,textAlign:'center'},
+  historyTitleRow:{flexDirection:'row',gap:8,alignItems:'flex-start'},
+  settingRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:12,borderBottomWidth:1,borderBottomColor:'#23314f'},
+  settingLabel:{flex:1,fontSize:14,fontWeight:'800',color:'#e5edf9',paddingRight:12},
+  toggle:{width:48,height:28,borderRadius:999,backgroundColor:'#23314f',padding:3},
+  toggleOn:{backgroundColor:'#5eead4'},
+  toggleDot:{width:22,height:22,borderRadius:11,backgroundColor:'#94a3b8'},
+  toggleDotOn:{backgroundColor:'#03141c',marginLeft:20},
   nav:{backgroundColor:'#07101e',borderTopWidth:1,borderTopColor:'#23314f',paddingTop:8,paddingBottom:64,paddingHorizontal:6,flexDirection:'row',minHeight:116},
   tab:{flex:1,alignItems:'center',justifyContent:'center',paddingVertical:12,borderRadius:14,minHeight:46},
   tabActive:{backgroundColor:'#5eead4'},
