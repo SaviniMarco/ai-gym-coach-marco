@@ -10,7 +10,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 
 type Tab = 'home' | 'schede' | 'live' | 'calendar' | 'progress' | 'tools';
-const VERSION = 'v8.0 workout UX';
+const VERSION = 'v9.0 complete tracker';
 const STORE_KEY = 'AI_GYM_COACH_MARCO_V6';
 
 const EMPTY_REQUEST = {
@@ -269,7 +269,7 @@ function computeRecord(ex:any) {
 }
 
 function suggestedWeightFor(block:any, records:any) {
-  const rec = records?.[block.id];
+  const rec = records?.[exerciseKey(block)];
   return txt(rec?.nextSuggestedWeight || rec?.lastWeight || block?.targetWeight || '');
 }
 
@@ -289,6 +289,21 @@ function defaultLogFor(block:any, records:any) {
 
 function flattenBlocks(program:any) {
   return toArray(program?.days).reduce((acc:any[], d:any)=>acc.concat(toArray(d.blocks)), []);
+}
+
+function exerciseKey(ex:any) { return txt(ex?.baseExerciseId || ex?.id); }
+function estimate1RM(weight:any, reps:any) {
+  const w = parseWeight(weight); const r = parseWeight(reps);
+  if (!w || !r || r <= 0) return 0;
+  if (r === 1) return Math.round(w * 10) / 10;
+  return Math.round((w * (1 + r / 30)) * 10) / 10;
+}
+function mondayKey(dateInput:any) {
+  const d = new Date(dateInput);
+  const day = (d.getDay() + 6) % 7;
+  d.setHours(0,0,0,0);
+  d.setDate(d.getDate() - day);
+  return d.toISOString().slice(0,10);
 }
 
 export default function App() {
@@ -311,6 +326,16 @@ export default function App() {
   const [liveTypeFilter, setLiveTypeFilter] = useState('Tutti');
   const [finishReviewOpen, setFinishReviewOpen] = useState(false);
   const [workoutNote, setWorkoutNote] = useState('');
+  const [settings, setSettings] = useState<any>({weeklyGoal:3, autoRest:true, timerHaptics:true, confirmFinish:true, defaultRestSeconds:90});
+  const [bodyMetrics, setBodyMetrics] = useState<any[]>([]);
+  const [metricDraft, setMetricDraft] = useState<any>({weight:'',waist:'',chest:'',arm:'',note:''});
+  const [progressPhotos, setProgressPhotos] = useState<any[]>([]);
+  const [exerciseSearch, setExerciseSearch] = useState('');
+  const [exerciseFilter, setExerciseFilter] = useState('Tutti');
+  const [livePickerAction, setLivePickerAction] = useState<'replace'|'add'>('replace');
+  const [exerciseHistoryOpen, setExerciseHistoryOpen] = useState(false);
+  const [warmupOpen, setWarmupOpen] = useState(false);
+  const [editingWorkoutId, setEditingWorkoutId] = useState<string|null>(null);
   const timerRef = useRef<any>(null);
   const timerNotifiedRef = useRef(false);
 
@@ -339,6 +364,42 @@ export default function App() {
     });
   }, [allLibraryBlocks, activeWorkout, liveTypeFilter]);
 
+  const libraryCandidates = useMemo(() => {
+    const seen = new Set<string>();
+    const q = exerciseSearch.trim().toLowerCase();
+    return allLibraryBlocks.filter((b:any)=>{
+      const key = exerciseKey(b) || txt(b.exerciseName).toLowerCase();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      const hay = [b.exerciseName,b.equipmentName,b.type,...toArray(b.targetMuscles)].join(' ').toLowerCase();
+      if (q && !hay.includes(q)) return false;
+      if (exerciseFilter === 'Tutti') return true;
+      if (exerciseFilter === 'Corpo libero') return txt(b.type).toLowerCase().includes('body') || txt(b.equipmentName).toLowerCase().includes('corpo libero');
+      if (exerciseFilter === 'Macchine') return /machine|macchina|press|lat|leg|row/.test(txt(b.equipmentName).toLowerCase());
+      if (exerciseFilter === 'Pesi liberi') return /manub|bilanc|kettlebell/.test(txt(b.equipmentName).toLowerCase());
+      return toArray(b.targetMuscles).some((m:any)=>txt(m).toLowerCase().includes(exerciseFilter.toLowerCase()));
+    });
+  }, [allLibraryBlocks, exerciseSearch, exerciseFilter]);
+
+  const completedWorkouts = useMemo(() => history.filter((h:any)=>h.kind === 'workout' || h.exercises), [history]);
+  const weeklyCount = useMemo(() => {
+    const wk = mondayKey(new Date());
+    return completedWorkouts.filter((h:any)=>mondayKey(h.date) === wk).length;
+  }, [completedWorkouts]);
+  const goalStreak = useMemo(() => {
+    const goal = Math.max(1, Number(settings.weeklyGoal)||3);
+    const counts:any = {};
+    completedWorkouts.forEach((h:any)=>{ const k=mondayKey(h.date); counts[k]=(counts[k]||0)+1; });
+    const cursor = new Date(); cursor.setHours(0,0,0,0); cursor.setDate(cursor.getDate()-((cursor.getDay()+6)%7));
+    let streak=0;
+    for(let i=0;i<52;i++){
+      const key=cursor.toISOString().slice(0,10);
+      if ((counts[key]||0) >= goal) streak++; else if(i>0 || (counts[key]||0)>0) break;
+      cursor.setDate(cursor.getDate()-7);
+    }
+    return streak;
+  }, [completedWorkouts, settings.weeklyGoal]);
+
   useEffect(() => {
     AsyncStorage.getItem(STORE_KEY).then(raw => {
       if (!raw) return;
@@ -354,6 +415,9 @@ export default function App() {
         setActiveWorkout(s.activeWorkout || null);
         setCurrentIndex(Number.isFinite(s.currentIndex) ? s.currentIndex : 0);
         setWorkoutNote(s.workoutNote || '');
+        setSettings({...{weeklyGoal:3, autoRest:true, timerHaptics:true, confirmFinish:true, defaultRestSeconds:90}, ...(s.settings||{})});
+        setBodyMetrics(toArray(s.bodyMetrics));
+        setProgressPhotos(toArray(s.progressPhotos));
         if (Number.isFinite(s.restEndAt)) {
           const remaining = Math.max(0, Math.ceil((s.restEndAt - Date.now()) / 1000));
           setRestEndAt(remaining > 0 ? s.restEndAt : null);
@@ -364,8 +428,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    AsyncStorage.setItem(STORE_KEY, JSON.stringify({ bundle, programIndex, dayIndex, history, records, calendar, request, activeWorkout, currentIndex, restEndAt, workoutNote })).catch(()=>null);
-  }, [bundle, programIndex, dayIndex, history, records, calendar, request, activeWorkout, currentIndex, restEndAt, workoutNote]);
+    AsyncStorage.setItem(STORE_KEY, JSON.stringify({ bundle, programIndex, dayIndex, history, records, calendar, request, activeWorkout, currentIndex, restEndAt, workoutNote, settings, bodyMetrics, progressPhotos, editingWorkoutId })).catch(()=>null);
+  }, [bundle, programIndex, dayIndex, history, records, calendar, request, activeWorkout, currentIndex, restEndAt, workoutNote, settings, bodyMetrics, progressPhotos, editingWorkoutId]);
 
   useEffect(() => {
     if (timerRef.current) {
@@ -385,8 +449,10 @@ export default function App() {
         setRestEndAt(null);
         if (!timerNotifiedRef.current) {
           timerNotifiedRef.current = true;
-          Vibration.vibrate([250, 100, 250]);
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(()=>null);
+          if (settings.timerHaptics) {
+            Vibration.vibrate([250, 100, 250]);
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(()=>null);
+          }
           Alert.alert('Timer finito', 'Recupero terminato.');
         }
       }
@@ -409,8 +475,10 @@ export default function App() {
           setRestEndAt(null);
           if (!timerNotifiedRef.current) {
             timerNotifiedRef.current = true;
-            Vibration.vibrate([250, 100, 250]);
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(()=>null);
+            if (settings.timerHaptics) {
+              Vibration.vibrate([250, 100, 250]);
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(()=>null);
+            }
             Alert.alert('Timer finito', 'Recupero terminato.');
           }
         }
