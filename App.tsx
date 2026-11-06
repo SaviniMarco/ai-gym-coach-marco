@@ -414,6 +414,27 @@ export default function App() {
     return streak;
   }, [completedWorkouts, settings.weeklyGoal]);
 
+  const monthlyReport = useMemo(() => {
+    const cutoff=Date.now()-30*24*60*60*1000;
+    const workouts=completedWorkouts.filter((h:any)=>new Date(h.date).getTime()>=cutoff);
+    const exerciseLogs=history.filter((h:any)=>h.kind==='exercise' && new Date(h.date).getTime()>=cutoff);
+    const sets=exerciseLogs.reduce((n:number,h:any)=>n+toArray(h.log).filter((x:any)=>x.done).length,0);
+    const volume=exerciseLogs.reduce((sum:number,h:any)=>sum+toArray(h.log).filter((x:any)=>x.done).reduce((a:number,x:any)=>a+(parseWeight(x.kg)||0)*(parseWeight(x.repsDone)||0),0),0);
+    const prs=workouts.reduce((n:number,h:any)=>n+toArray(h.prs).length,0);
+    const minutes=workouts.reduce((n:number,h:any)=>n+(Number(h.durationMinutes)||0),0);
+    return {workouts:workouts.length,sets,volume:Math.round(volume),prs,minutes};
+  }, [completedWorkouts,history]);
+
+  const weeklyMuscleSets = useMemo(() => {
+    const cutoff=Date.now()-7*24*60*60*1000;
+    const counts:any={};
+    history.filter((h:any)=>h.kind==='exercise' && new Date(h.date).getTime()>=cutoff).forEach((h:any)=>{
+      const done=toArray(h.log).filter((x:any)=>x.done && x.setType!=='warmup').length;
+      toArray(h.muscles).forEach((m:any)=>{ const key=txt(m)||'Altro'; counts[key]=(counts[key]||0)+done; });
+    });
+    return Object.entries(counts).sort((a:any,b:any)=>b[1]-a[1]).slice(0,12);
+  },[history]);
+
   useEffect(() => {
     AsyncStorage.getItem(STORE_KEY).then(raw => {
       if (!raw) return;
@@ -1355,6 +1376,7 @@ export default function App() {
                 <BigExercise block={activeExercise()} />
                 <Text style={styles.liveTitle}>{activeExercise().exerciseName}</Text>
                 <Text style={styles.muted}>{activeExercise().equipmentName || 'Nessun attrezzo'} · {toArray(activeExercise().targetMuscles).join(', ')}</Text>
+                {!!activeExercise().supersetGroup && <Text style={styles.supersetTag}>Superset {activeExercise().supersetGroup}</Text>}
 
                 <View style={styles.targetBox}>
                   <Text style={styles.targetText}>Target: {activeExercise().sets} x {activeExercise().reps} · Recupero {activeExercise().restSeconds}s</Text>
@@ -1494,6 +1516,28 @@ export default function App() {
                 <View><Text style={styles.goalBig}>{stats.volume}</Text><Text style={styles.muted}>volume totale</Text></View>
               </View>
               <VolumeBars history={history} />
+            </Card>
+
+            <Card title="Report ultimi 30 giorni">
+              <View style={styles.reportGrid}>
+                <Kpi label="workout" value={monthlyReport.workouts} />
+                <Kpi label="serie" value={monthlyReport.sets} />
+                <Kpi label="minuti" value={monthlyReport.minutes} />
+                <Kpi label="volume" value={monthlyReport.volume} />
+                <Kpi label="PR" value={monthlyReport.prs} />
+              </View>
+            </Card>
+
+            <Card title="Serie per gruppo muscolare · 7 giorni">
+              {!weeklyMuscleSets.length && <Text style={styles.muted}>I dati compariranno dopo gli allenamenti.</Text>}
+              {weeklyMuscleSets.map(([m,n]:any)=>{
+                const max=Math.max(1,...weeklyMuscleSets.map((x:any)=>Number(x[1])||0));
+                return <View key={m} style={styles.muscleRow}>
+                  <Text style={styles.muscleName}>{m}</Text>
+                  <View style={styles.muscleTrack}><View style={[styles.muscleFill,{width:`${Math.max(4,(Number(n)/max)*100)}%`}]} /></View>
+                  <Text style={styles.muscleCount}>{n}</Text>
+                </View>;
+              })}
             </Card>
 
             <Card title="Record personali">
@@ -1821,6 +1865,13 @@ const styles = StyleSheet.create({
   toggleOn:{backgroundColor:'#5eead4'},
   toggleDot:{width:22,height:22,borderRadius:11,backgroundColor:'#94a3b8'},
   toggleDotOn:{backgroundColor:'#03141c',marginLeft:20},
+  supersetTag:{alignSelf:'flex-start',backgroundColor:'#312e81',color:'#e0e7ff',fontWeight:'900',fontSize:11,paddingHorizontal:8,paddingVertical:5,borderRadius:999,marginTop:6},
+  reportGrid:{flexDirection:'row',flexWrap:'wrap',gap:8},
+  muscleRow:{flexDirection:'row',alignItems:'center',gap:8,marginVertical:6},
+  muscleName:{width:80,fontSize:11,color:'#dbeafe',fontWeight:'800'},
+  muscleTrack:{flex:1,height:10,borderRadius:999,backgroundColor:'#1d2b48',overflow:'hidden'},
+  muscleFill:{height:'100%',backgroundColor:'#5eead4'},
+  muscleCount:{width:24,textAlign:'right',color:'#f8fbff',fontWeight:'900'},
   nav:{backgroundColor:'#07101e',borderTopWidth:1,borderTopColor:'#23314f',paddingTop:8,paddingBottom:64,paddingHorizontal:6,flexDirection:'row',minHeight:116},
   tab:{flex:1,alignItems:'center',justifyContent:'center',paddingVertical:12,borderRadius:14,minHeight:46},
   tabActive:{backgroundColor:'#5eead4'},
