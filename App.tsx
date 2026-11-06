@@ -926,6 +926,16 @@ export default function App() {
     ]);
   }
 
+  function addExerciseFromLibrary(source:any) {
+    if (!bundle || !program || !day || !source) return;
+    const copy=JSON.parse(JSON.stringify(bundle));
+    const item=JSON.parse(JSON.stringify(source));
+    item.id=`${exerciseKey(source) || 'exercise'}-custom-${Date.now()}`;
+    item.baseExerciseId=exerciseKey(source);
+    copy.programs[programIndex].days[dayIndex].blocks.push(item);
+    setBundle(copy);
+  }
+
   function updateExercise(index:number, key:string, value:any) {
     if (!bundle || !program || !day) return;
     const copy = JSON.parse(JSON.stringify(bundle));
@@ -1156,39 +1166,49 @@ export default function App() {
         {tab === 'home' && (
           <View>
             {activeWorkout ? (
-              <Card title="Allenamento in corso">
+              <Card title={editingWorkoutId ? "Modifica allenamento" : "Allenamento in corso"}>
                 <Text style={styles.homeMain}>{activeWorkout.dayName}</Text>
                 <Text style={styles.muted}>{activeWorkout.programTitle}</Text>
                 <Text style={styles.homeProgress}>{activeWorkoutStats().doneExercises}/{activeWorkoutStats().totalExercises} esercizi · {activeWorkoutStats().doneSets}/{activeWorkoutStats().totalSets} serie · {activeWorkoutStats().durationMin} min</Text>
                 <Btn text="Riprendi allenamento" onPress={()=>setTab('live')} />
               </Card>
             ) : (
-              <Card title="Oggi">
-                {!bundle && <Text style={styles.muted}>Carica una scheda da Tool → Import / Export.</Text>}
+              <Card title="Allenati">
                 {bundle && <>
                   <Text style={styles.homeMain}>{day?.name || 'Scegli una giornata'}</Text>
                   <Text style={styles.muted}>{program?.title} · {blocks.length} esercizi</Text>
-                  <View style={styles.row}>
-                    <Btn text="Inizia allenamento" onPress={startWorkout} />
-                    <Btn text="Cambia giornata" secondary onPress={()=>setTab('schede')} />
-                  </View>
                 </>}
+                {!bundle && <Text style={styles.muted}>Puoi iniziare un workout libero oppure importare una scheda da Tool.</Text>}
+                <View style={styles.row}>
+                  {bundle && <Btn text="Inizia scheda" onPress={startWorkout} />}
+                  <Btn text="Workout libero" secondary onPress={startEmptyWorkout} />
+                  {bundle && <Btn text="Cambia giornata" secondary onPress={()=>setTab('schede')} />}
+                </View>
               </Card>
             )}
 
+            <Card title="Questa settimana">
+              <View style={styles.goalRow}>
+                <View><Text style={styles.goalBig}>{weeklyCount}/{settings.weeklyGoal}</Text><Text style={styles.muted}>allenamenti</Text></View>
+                <View><Text style={styles.goalBig}>{goalStreak}</Text><Text style={styles.muted}>settimane in obiettivo</Text></View>
+              </View>
+              <View style={styles.goalTrack}><View style={[styles.goalFill,{width:`${Math.min(100,(weeklyCount/Math.max(1,settings.weeklyGoal))*100)}%`}]} /></View>
+            </Card>
+
             <View style={styles.kpis}>
-              <Kpi label="allenamenti" value={history.filter((h:any)=>h.kind==='workout' || h.exercises).length} />
+              <Kpi label="sessioni" value={completedWorkouts.length} />
               <Kpi label="volume" value={stats.volume} />
-              <Kpi label="record" value={Object.keys(records).length} />
+              <Kpi label="esercizi PR" value={Object.values(records).filter((r:any)=>r.bestWeight||r.estimated1RM).length} />
             </View>
 
             <Card title="Ultima sessione">
               {(() => {
-                const last = history.find((h:any)=>h.kind === 'workout' || h.exercises);
+                const last = completedWorkouts[0];
                 if (!last) return <Text style={styles.muted}>Ancora nessun allenamento salvato.</Text>;
                 return <View>
                   <Text style={styles.itemTitle}>{last.dayName}</Text>
-                  <Text style={styles.muted}>{new Date(last.date).toLocaleDateString()} · {last.summary || ''}</Text>
+                  <Text style={styles.muted}>{new Date(last.date).toLocaleDateString()} · {last.summary || ''} · {last.durationMinutes || '-'} min</Text>
+                  {!!toArray(last.prs).length && <Text style={styles.prText}>🏆 {last.prs.length} record</Text>}
                   {!!last.note && <Text style={styles.execSmall}>“{last.note}”</Text>}
                   <Btn text="Apri progressi" secondary onPress={()=>setTab('progress')} />
                 </View>;
@@ -1251,12 +1271,55 @@ export default function App() {
                 ))}
               </Card>
             )}
+
+            <Card title="Libreria esercizi">
+              <TextInput style={styles.input} value={exerciseSearch} placeholder="Cerca esercizio, muscolo o attrezzo" placeholderTextColor="#7f8da8" onChangeText={setExerciseSearch} />
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginTop:8}}>
+                {['Tutti','Macchine','Corpo libero','Pesi liberi','Petto','Dorso','Gambe','Spalle','Bicipiti','Tricipiti','Core'].map(x=>(
+                  <TouchableOpacity key={x} style={[styles.pill,exerciseFilter===x&&styles.pillActive]} onPress={()=>setExerciseFilter(x)}>
+                    <Text style={[styles.pillText,exerciseFilter===x&&styles.pillTextActive]}>{x}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+              {libraryCandidates.slice(0,40).map((b:any,i:number)=>(
+                <View key={(exerciseKey(b)||b.exerciseName)+'-lib-'+i} style={styles.libraryRow}>
+                  <View style={{flex:1}}>
+                    <Text style={styles.itemTitle}>{b.exerciseName}</Text>
+                    <Text style={styles.muted}>{b.equipmentName || 'Corpo libero'} · {toArray(b.targetMuscles).join(', ') || 'muscoli non indicati'}</Text>
+                  </View>
+                  {day && <Small text="+ Giorno" onPress={()=>addExerciseFromLibrary(b)} />}
+                </View>
+              ))}
+            </Card>
           </View>
         )}
 
         {tab === 'live' && (
-          <Card title="Allenamento live">
-            {!activeWorkout && <Text style={styles.muted}>Nessun allenamento avviato. Vai su Schede e premi “Inizia allenamento”.</Text>}
+          <Card title={editingWorkoutId ? "Modifica allenamento salvato" : "Allenamento live"}>
+            {!activeWorkout && (
+              <View>
+                <Text style={styles.muted}>Nessun allenamento attivo.</Text>
+                <View style={styles.row}>
+                  {bundle && <Btn text="Inizia scheda" onPress={startWorkout} />}
+                  <Btn text="Workout libero" secondary onPress={startEmptyWorkout} />
+                </View>
+              </View>
+            )}
+
+            {activeWorkout && !activeExercise() && (
+              <View>
+                <Text style={styles.homeMain}>Workout libero</Text>
+                <Text style={styles.muted}>Aggiungi il primo esercizio dalla libreria.</Text>
+                <TextInput style={styles.input} value={exerciseSearch} placeholder="Cerca esercizio" placeholderTextColor="#7f8da8" onChangeText={setExerciseSearch} />
+                {libraryCandidates.slice(0,30).map((b:any,i:number)=>(
+                  <TouchableOpacity key={(exerciseKey(b)||b.exerciseName)+'-empty-'+i} style={styles.altExercise} onPress={()=>addLiveExercise(b)}>
+                    <Text style={styles.itemTitle}>{b.exerciseName}</Text><Text style={styles.muted}>{b.equipmentName || 'Corpo libero'}</Text>
+                  </TouchableOpacity>
+                ))}
+                <Btn text="Abbandona" danger onPress={discardActiveWorkout} />
+              </View>
+            )}
+
             {activeWorkout && activeExercise() && (
               <View>
                 <View style={styles.liveSummary}>
@@ -1264,42 +1327,63 @@ export default function App() {
                   <View><Text style={styles.liveSummaryBig}>{activeWorkoutStats().doneSets}/{activeWorkoutStats().totalSets}</Text><Text style={styles.liveSummaryLabel}>serie</Text></View>
                   <View><Text style={styles.liveSummaryBig}>{activeWorkoutStats().volume}</Text><Text style={styles.liveSummaryLabel}>volume</Text></View>
                 </View>
-                <Text style={styles.sectionSub}>{activeWorkout.dayName} · esercizio {currentIndex+1}/{activeWorkout.blocks.length}</Text>
 
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginBottom:10}}>
                   {activeWorkout.blocks.map((b:any,i:number)=>(
-                    <TouchableOpacity key={b.id + '-' + i} onPress={()=>goToExercise(i)} style={[styles.exerciseJump, i===currentIndex&&styles.exerciseJumpActive]}>
-                      <Text style={[styles.exerciseJumpText, i===currentIndex&&styles.exerciseJumpTextActive]}>{i+1}. {b.exerciseName}</Text>
+                    <TouchableOpacity key={b.id+'-'+i} onPress={()=>goToExercise(i)} style={[styles.exerciseJump,i===currentIndex&&styles.exerciseJumpActive]}>
+                      <Text style={[styles.exerciseJumpText,i===currentIndex&&styles.exerciseJumpTextActive]}>{i+1}. {b.exerciseName}</Text>
                     </TouchableOpacity>
                   ))}
                 </ScrollView>
 
                 <BigExercise block={activeExercise()} />
                 <Text style={styles.liveTitle}>{activeExercise().exerciseName}</Text>
-                <Text style={styles.muted}>{activeExercise().equipmentName || 'Nessun attrezzo'}</Text>
+                <Text style={styles.muted}>{activeExercise().equipmentName || 'Nessun attrezzo'} · {toArray(activeExercise().targetMuscles).join(', ')}</Text>
+
                 <View style={styles.targetBox}>
-                  <Text style={styles.targetText}>Target: {activeExercise().sets} x {activeExercise().reps} · Peso previsto: {activeExercise().targetWeight}</Text>
-                  <Text style={styles.targetText}>Suggerito oggi: {suggestedWeightFor(activeExercise(), records) || 'da impostare'} · Recupero: {activeExercise().restSeconds}s</Text>
+                  <Text style={styles.targetText}>Target: {activeExercise().sets} x {activeExercise().reps} · Recupero {activeExercise().restSeconds}s</Text>
+                  <Text style={styles.targetText}>Ultimo: {records[exerciseKey(activeExercise())]?.lastWeight || '-'} × {records[exerciseKey(activeExercise())]?.lastReps || '-'} · Suggerito: {suggestedWeightFor(activeExercise(), records) || 'da impostare'}</Text>
+                  {!!records[exerciseKey(activeExercise())]?.estimated1RM && <Text style={styles.targetText}>1RM stimato: {records[exerciseKey(activeExercise())].estimated1RM} kg</Text>}
                 </View>
 
                 <View style={styles.rowSmall}>
-                  <Small text="− serie" onPress={()=>adjustLiveSets(-1)} />
-                  <Small text="+ serie" onPress={()=>adjustLiveSets(1)} />
-                  <Small text="−15s recupero" onPress={()=>adjustLiveRest(-15)} />
-                  <Small text="+15s recupero" onPress={()=>adjustLiveRest(15)} />
-                  <Small text={livePickerOpen ? 'Chiudi sostituzione' : 'Sostituisci esercizio'} onPress={()=>setLivePickerOpen(!livePickerOpen)} />
+                  <Small text="− Serie" onPress={()=>adjustLiveSets(-1)} />
+                  <Small text="+ Serie" onPress={()=>adjustLiveSets(1)} />
+                  <Small text="Warm-up +" onPress={addWarmupSets} />
+                  <Small text="Storico" onPress={()=>setExerciseHistoryOpen(!exerciseHistoryOpen)} />
+                  <Small text="↑" onPress={()=>moveLiveExercise(currentIndex,-1)} />
+                  <Small text="↓" onPress={()=>moveLiveExercise(currentIndex,1)} />
+                  <Small text="Sostituisci" onPress={()=>{setLivePickerAction('replace');setLivePickerOpen(true);}} />
+                  <Small text="+ Esercizio" onPress={()=>{setLivePickerAction('add');setLivePickerOpen(true);}} />
+                  <Small text="Rimuovi" danger onPress={()=>removeLiveExercise(currentIndex)} />
                 </View>
+
+                {exerciseHistoryOpen && (
+                  <View style={styles.historyPanel}>
+                    <Text style={styles.itemTitle}>Storico esercizio</Text>
+                    {exerciseHistoryFor(exerciseKey(activeExercise())).length===0 && <Text style={styles.muted}>Nessun allenamento precedente.</Text>}
+                    {exerciseHistoryFor(exerciseKey(activeExercise())).map((h:any,i:number)=>(
+                      <View key={(h.id||h.date)+'-eh-'+i} style={styles.historyLine}>
+                        <Text style={styles.muted}>{new Date(h.date).toLocaleDateString()}</Text>
+                        <Text style={styles.itemTitle}>{h.record?.lastWeight || '-'} × {h.record?.lastReps || '-'} · 1RM {h.record?.estimated1RM || '-'}</Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
 
                 {livePickerOpen && (
                   <View style={styles.livePicker}>
-                    <Text style={styles.itemTitle}>Sostituisci solo per questo allenamento</Text>
-                    <Text style={styles.muted}>Puoi cambiare esercizio se l’attrezzo è occupato senza modificare la scheda originale.</Text>
+                    <Text style={styles.itemTitle}>{livePickerAction==='add' ? 'Aggiungi esercizio' : 'Sostituisci esercizio'}</Text>
+                    <TextInput style={styles.input} value={exerciseSearch} placeholder="Cerca esercizio, muscolo o attrezzo" placeholderTextColor="#7f8da8" onChangeText={setExerciseSearch} />
                     <View style={styles.rowSmall}>
                       {['Tutti','Macchine','Corpo libero','Pesi liberi'].map(x=><Small key={x} text={x} onPress={()=>setLiveTypeFilter(x)} />)}
+                      <Small text="Chiudi" onPress={()=>setLivePickerOpen(false)} />
                     </View>
-                    {liveReplacementCandidates.length === 0 && <Text style={styles.muted}>Nessuna alternativa nel programma con questo filtro.</Text>}
-                    {liveReplacementCandidates.map((b:any,i:number)=>(
-                      <TouchableOpacity key={(b.id||b.exerciseName)+'-alt-'+i} style={styles.altExercise} onPress={()=>replaceLiveExercise(b)}>
+                    {liveReplacementCandidates.filter((b:any)=>{
+                      const q=exerciseSearch.trim().toLowerCase();
+                      return !q || [b.exerciseName,b.equipmentName,...toArray(b.targetMuscles)].join(' ').toLowerCase().includes(q);
+                    }).slice(0,40).map((b:any,i:number)=>(
+                      <TouchableOpacity key={(exerciseKey(b)||b.exerciseName)+'-alt-'+i} style={styles.altExercise} onPress={()=>livePickerAction==='add'?addLiveExercise(b):replaceLiveExercise(b)}>
                         <Text style={styles.itemTitle}>{b.exerciseName}</Text>
                         <Text style={styles.muted}>{b.equipmentName || 'Corpo libero'} · {b.sets} x {b.reps} · {b.restSeconds}s</Text>
                       </TouchableOpacity>
@@ -1308,57 +1392,53 @@ export default function App() {
                 )}
 
                 {!!activeExercise().execution && <Text style={styles.exec}>{activeExercise().execution}</Text>}
-                {!!activeExercise().circuit?.length && <View style={styles.circuit}>{activeExercise().circuit.map((c:any, i:number)=><Text key={i} style={styles.muted}>• {c.exerciseName}: {c.reps}</Text>)}</View>}
+                {!!activeExercise().notes && <Text style={styles.exerciseNote}>Nota: {activeExercise().notes}</Text>}
 
-                {Array.from({length: Number(activeExercise().sets)||1}, (_,i)=> {
-                  const log = activeExercise().log?.[i] || defaultLogFor(activeExercise(), records)[i];
-                  return (
-                    <View key={i} style={[styles.setRow, log.done&&styles.setRowDone]}>
-                      <View style={styles.setTopLine}>
-                        <TouchableOpacity onPress={()=>cycleSetType(i)} style={styles.setTypePill}>
-                          <Text style={styles.setTypeText}>{setTypeLabel(log.setType)}</Text>
-                        </TouchableOpacity>
-                        <Text style={styles.setNumber}>Serie {i+1}</Text>
-                        <Text style={styles.previousMini}>{(() => {
-                          const p = previousExerciseLog(activeExercise().id)?.[i];
-                          return p ? `Prima: ${p.kg || '-'} × ${p.repsDone || '-'}` : 'Prima: —';
-                        })()}</Text>
-                      </View>
-                      <View style={styles.compactInputs}>
-                        <View style={styles.compactField}><Text style={styles.compactLabel}>KG</Text><TextInput keyboardType="decimal-pad" style={styles.compactInput} value={log.kg} placeholder="0" placeholderTextColor="#7f8da8" onChangeText={v=>updateWorkoutSet(i,'kg',v)} /></View>
-                        <View style={styles.compactField}><Text style={styles.compactLabel}>REPS</Text><TextInput keyboardType="number-pad" style={styles.compactInput} value={log.repsDone} placeholder="0" placeholderTextColor="#7f8da8" onChangeText={v=>updateWorkoutSet(i,'repsDone',v)} /></View>
-                        <View style={styles.compactField}><Text style={styles.compactLabel}>RPE</Text><TextInput keyboardType="number-pad" maxLength={2} style={styles.compactInput} value={txt(log.rpe)} placeholder="-" placeholderTextColor="#7f8da8" onChangeText={v=>updateWorkoutSet(i,'rpe',v)} /></View>
-                        <TouchableOpacity onPress={()=>toggleSet(i)} style={[styles.checkSet, log.done&&styles.checkSetDone]}><Text style={styles.checkSetText}>{log.done ? '✓' : '○'}</Text></TouchableOpacity>
-                      </View>
-                      <TextInput style={styles.noteInline} value={log.fatigue} placeholder="Nota serie (opzionale)" placeholderTextColor="#7f8da8" onChangeText={v=>updateWorkoutSet(i,'fatigue',v)} />
+                {toArray(activeExercise().log).map((log:any,i:number)=>(
+                  <View key={i} style={[styles.setRow,log.done&&styles.setRowDone]}>
+                    <View style={styles.setTopLine}>
+                      <TouchableOpacity onPress={()=>cycleSetType(i)} style={styles.setTypePill}><Text style={styles.setTypeText}>{setTypeLabel(log.setType)}</Text></TouchableOpacity>
+                      <Text style={styles.setNumber}>Serie {i+1}</Text>
+                      <Text style={styles.previousMini}>{(() => {const p=previousExerciseLog(exerciseKey(activeExercise()))?.[i]; return p?`Prima: ${p.kg||'-'} × ${p.repsDone||'-'}`:'Prima: —';})()}</Text>
                     </View>
-                  );
-                })}
+                    <View style={styles.compactInputs}>
+                      <View style={styles.compactField}><Text style={styles.compactLabel}>KG</Text><TextInput keyboardType="decimal-pad" style={styles.compactInput} value={txt(log.kg)} placeholder="0" placeholderTextColor="#7f8da8" onChangeText={v=>updateWorkoutSet(i,'kg',v)} /></View>
+                      <View style={styles.compactField}><Text style={styles.compactLabel}>REPS</Text><TextInput keyboardType="number-pad" style={styles.compactInput} value={txt(log.repsDone)} placeholder="0" placeholderTextColor="#7f8da8" onChangeText={v=>updateWorkoutSet(i,'repsDone',v)} /></View>
+                      <View style={styles.compactField}><Text style={styles.compactLabel}>RPE</Text><TextInput keyboardType="number-pad" maxLength={2} style={styles.compactInput} value={txt(log.rpe)} placeholder="-" placeholderTextColor="#7f8da8" onChangeText={v=>updateWorkoutSet(i,'rpe',v)} /></View>
+                      <TouchableOpacity onPress={()=>toggleSet(i)} style={[styles.checkSet,log.done&&styles.checkSetDone]}><Text style={styles.checkSetText}>{log.done?'✓':'○'}</Text></TouchableOpacity>
+                    </View>
+                    <TextInput style={styles.noteInline} value={txt(log.fatigue)} placeholder="Nota serie (opzionale)" placeholderTextColor="#7f8da8" onChangeText={v=>updateWorkoutSet(i,'fatigue',v)} />
+                  </View>
+                ))}
 
                 <Text style={styles.timer}>{fmt(rest)}</Text>
                 <View style={styles.rowSmall}>
-                  <Small text="Timer" onPress={()=>startTimer(num(activeExercise().restSeconds,60))} />
+                  <Small text="Timer" onPress={()=>startTimer(num(activeExercise().restSeconds,settings.defaultRestSeconds||90))} />
                   <Small text="+30 sec" onPress={()=>addRestTime(30)} />
-                  <Small text="Azzera timer" onPress={clearRestTimer} />
+                  <Small text="Azzera" onPress={clearRestTimer} />
+                  <Small text="−15s" onPress={()=>adjustLiveRest(-15)} />
+                  <Small text="+15s" onPress={()=>adjustLiveRest(15)} />
                 </View>
 
                 <View style={styles.row}>
                   <Btn text="← Precedente" secondary onPress={previousExercise} />
                   <Btn text="Successivo →" secondary onPress={nextExercise} />
-                  <Btn text="Riepilogo allenamento" onPress={()=>setFinishReviewOpen(true)} />
+                  <Btn text="Riepilogo" onPress={()=>setFinishReviewOpen(true)} />
                   <Btn text="Abbandona" danger onPress={discardActiveWorkout} />
                 </View>
 
                 {finishReviewOpen && (
                   <View style={styles.finishReview}>
-                    <Text style={styles.cardTitle}>Riepilogo prima di salvare</Text>
+                    <Text style={styles.cardTitle}>{editingWorkoutId ? 'Riepilogo modifica' : 'Riepilogo prima di salvare'}</Text>
                     <Text style={styles.homeProgress}>{activeWorkoutStats().doneExercises}/{activeWorkoutStats().totalExercises} esercizi · {activeWorkoutStats().doneSets}/{activeWorkoutStats().totalSets} serie · {activeWorkoutStats().durationMin} min · volume {activeWorkoutStats().volume}</Text>
-                    {activeWorkoutStats().doneExercises < activeWorkoutStats().totalExercises && <Warn text="Ci sono esercizi non completati. Puoi tornare all’allenamento e finirli oppure salvare comunque." />}
-                    <Text style={styles.label}>Nota allenamento</Text>
-                    <TextInput style={[styles.input, styles.multi]} multiline value={workoutNote} placeholder="Come è andata? Dolori, sensazioni, attrezzi occupati, modifiche..." placeholderTextColor="#7f8da8" onChangeText={setWorkoutNote} />
+                    {activeWorkoutStats().doneExercises < activeWorkoutStats().totalExercises && <Warn text="Ci sono esercizi non completati. Puoi tornare alla sessione oppure salvare comunque." />}
+                    <Field label="Nota allenamento" value={workoutNote} onChange={setWorkoutNote} multi />
                     <View style={styles.row}>
-                      <Btn text="Continua allenamento" secondary onPress={()=>setFinishReviewOpen(false)} />
-                      <Btn text="Salva allenamento" onPress={()=>Alert.alert('Salvare allenamento?', 'La sessione verrà chiusa e aggiunta allo storico.', [{text:'Annulla',style:'cancel'}, {text:'Salva',onPress:finishWorkout}])} />
+                      <Btn text="Continua" secondary onPress={()=>setFinishReviewOpen(false)} />
+                      <Btn text={editingWorkoutId ? "Aggiorna allenamento" : "Salva allenamento"} onPress={()=>{
+                        if(settings.confirmFinish) Alert.alert(editingWorkoutId?'Aggiornare allenamento?':'Salvare allenamento?', 'La sessione verrà chiusa e registrata nello storico.', [{text:'Annulla',style:'cancel'},{text:editingWorkoutId?'Aggiorna':'Salva',onPress:finishWorkout}]);
+                        else finishWorkout();
+                      }} />
                     </View>
                   </View>
                 )}
