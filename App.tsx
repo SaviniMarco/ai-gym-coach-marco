@@ -254,10 +254,14 @@ function parseWeight(v:any) { const m = String(v ?? '').replace(',', '.').match(
 function fmt(seconds:number) { return String(Math.floor(seconds/60)).padStart(2,'0') + ':' + String(seconds%60).padStart(2,'0'); }
 function todayKey() { return new Date().toISOString().slice(0,10); }
 
-function computeRecord(ex:any) {
+function computeRecord(ex:any, previous:any = null) {
   const done = toArray(ex.log).filter((s:any)=>s.done);
   const weights = done.map((s:any)=>parseWeight(s.kg)).filter((n:any)=>!!n);
   const reps = done.map((s:any)=>parseWeight(s.repsDone)).filter((n:any)=>!!n);
+  const pairs = done.map((x:any)=>({w:parseWeight(x.kg)||0,r:parseWeight(x.repsDone)||0})).filter((x:any)=>x.w>0 && x.r>0);
+  const bestWeight = pairs.reduce((m:number,x:any)=>Math.max(m,x.w),0);
+  const bestVolumeSet = pairs.reduce((m:number,x:any)=>Math.max(m,x.w*x.r),0);
+  const estimated1RM = pairs.reduce((m:number,x:any)=>Math.max(m,estimate1RM(x.w,x.r)),0);
   const w = weights.length ? weights[weights.length-1] : parseWeight(ex.targetWeight);
   const failed = done.some((s:any)=>txt(s.fatigue).toLowerCase().includes('fall') || s.setType === 'failure' || Number(s.rpe) >= 10);
   let next = ex.targetWeight || '-';
@@ -265,7 +269,17 @@ function computeRecord(ex:any) {
   if (w && failed && ex.type === 'strength') { next = `${Math.round(w*0.95*2)/2} kg`; reason = 'fallito: scala leggermente'; }
   else if (w && ex.type === 'strength' && reps.length) { next = `${Math.round(w*1.025*2)/2} kg`; reason = 'progressione prudente'; }
   else if (ex.type !== 'strength') reason = 'migliora score/tempo/round';
-  return { lastWeight: weights.length ? `${weights[weights.length-1]} kg` : '-', lastReps: reps.length ? String(reps[reps.length-1]) : '-', nextSuggestedWeight: next, reason, updatedAt: new Date().toISOString() };
+  const prs = {
+    weight: bestWeight > (Number(previous?.bestWeight)||0),
+    oneRM: estimated1RM > (Number(previous?.estimated1RM)||0),
+    setVolume: bestVolumeSet > (Number(previous?.bestVolumeSet)||0)
+  };
+  return {
+    lastWeight: weights.length ? `${weights[weights.length-1]} kg` : '-',
+    lastReps: reps.length ? String(reps[reps.length-1]) : '-',
+    nextSuggestedWeight: next, reason, bestWeight, bestVolumeSet, estimated1RM, prs,
+    updatedAt: new Date().toISOString()
+  };
 }
 
 function suggestedWeightFor(block:any, records:any) {
@@ -511,6 +525,9 @@ export default function App() {
         setRecords(data.records || {});
         setCalendar(data.calendar || {});
         setRequest(data.request || EMPTY_REQUEST);
+        setSettings(data.settings || settings);
+        setBodyMetrics(toArray(data.bodyMetrics));
+        setProgressPhotos(toArray(data.progressPhotos));
         setProgramIndex(0); setDayIndex(0); setTab('schede');
         Alert.alert('Backup importato', `Schede: ${normalized.programs.length}`);
         return;
@@ -536,12 +553,12 @@ export default function App() {
   }
 
   function exportRequest() { shareJson('richiesta_scheda_per_chatgpt_coach_v2.json', { ...request, createdAt: new Date().toISOString() }); }
-  function exportBackup() { shareJson('backup_ai_gym_marco.json', { schema:'ai_gym_backup_v1', bundle, history, records, calendar, request, exportedAt:new Date().toISOString() }); }
+  function exportBackup() { shareJson('backup_ai_gym_marco.json', { schema:'ai_gym_backup_v1', bundle, history, records, calendar, request, settings, bodyMetrics, progressPhotos, exportedAt:new Date().toISOString() }); }
   function exportHistory() { shareJson('storico_ai_gym_marco.json', { schema:'ai_gym_history_v1', history, records, calendar }); }
 
   async function resetAll() {
     await AsyncStorage.removeItem(STORE_KEY);
-    setBundle(null); setProgramIndex(0); setDayIndex(0); setActiveWorkout(null); setHistory([]); setRecords({}); setCalendar({}); setRequest(EMPTY_REQUEST); setTab('home');
+    setBundle(null); setProgramIndex(0); setDayIndex(0); setActiveWorkout(null); setHistory([]); setRecords({}); setCalendar({}); setRequest(EMPTY_REQUEST); setBodyMetrics([]); setProgressPhotos([]); setSettings({weeklyGoal:3, autoRest:true, timerHaptics:true, confirmFinish:true, defaultRestSeconds:90}); setTab('home');
   }
 
   function selectProgram(i:number) { setProgramIndex(i); setDayIndex(0); setActiveWorkout(null); }
@@ -549,6 +566,10 @@ export default function App() {
 
   function previousExerciseLog(exerciseId:string) {
     return history.find((h:any)=>h.kind === 'exercise' && h.exerciseId === exerciseId && toArray(h.log).length)?.log || [];
+  }
+
+  function exerciseHistoryFor(exerciseId:string) {
+    return history.filter((h:any)=>h.kind === 'exercise' && h.exerciseId === exerciseId).slice(0,8);
   }
 
   function activeWorkoutStats() {
@@ -596,6 +617,7 @@ export default function App() {
     setLivePickerOpen(false);
     setFinishReviewOpen(false);
     setWorkoutNote('');
+    setEditingWorkoutId(null);
     setTab('live');
   }
 
@@ -649,7 +671,7 @@ export default function App() {
     const nextDone = !ex.log[setIndex]?.done;
     ex.log[setIndex] = { ...ex.log[setIndex], done: nextDone };
     setActiveWorkout(copy);
-    if (nextDone) startTimer(num(ex.restSeconds, 60));
+    if (nextDone && settings.autoRest) startTimer(num(ex.restSeconds, settings.defaultRestSeconds || 90));
   }
 
   function goToExercise(index:number) {
@@ -697,12 +719,113 @@ export default function App() {
     if (!activeWorkout || !source) return;
     const copy = JSON.parse(JSON.stringify(activeWorkout));
     const replacement = JSON.parse(JSON.stringify(source));
-    replacement.id = `${source.id || 'exercise'}-session-${Date.now()}`;
-    replacement.log = defaultLogFor(replacement, records);
+    replacement.baseExerciseId = exerciseKey(source);
+    replacement.id = `${exerciseKey(source) || 'exercise'}-session-${Date.now()}`;
+    replacement.log = defaultLogFor({...replacement,id:replacement.baseExerciseId}, records);
     copy.blocks[currentIndex] = replacement;
     setActiveWorkout(copy);
     setLivePickerOpen(false);
     clearRestTimer();
+  }
+
+  function addLiveExercise(source:any) {
+    if (!activeWorkout || !source) return;
+    const copy = JSON.parse(JSON.stringify(activeWorkout));
+    const item = JSON.parse(JSON.stringify(source));
+    item.baseExerciseId = exerciseKey(source);
+    item.id = `${exerciseKey(source) || 'exercise'}-session-${Date.now()}`;
+    item.log = defaultLogFor({...item,id:item.baseExerciseId}, records);
+    copy.blocks.push(item);
+    setActiveWorkout(copy);
+    setCurrentIndex(copy.blocks.length - 1);
+    setLivePickerOpen(false);
+    setExerciseHistoryOpen(false);
+    setWarmupOpen(false);
+  }
+
+  function removeLiveExercise(index:number) {
+    if (!activeWorkout) return;
+    if (activeWorkout.blocks.length <= 1) {
+      return Alert.alert('Ultimo esercizio', 'Per una sessione vuota usa Abbandona allenamento.');
+    }
+    Alert.alert('Rimuovere esercizio?', activeWorkout.blocks[index]?.exerciseName || '', [
+      {text:'Annulla',style:'cancel'},
+      {text:'Rimuovi',style:'destructive',onPress:()=>{
+        const copy=JSON.parse(JSON.stringify(activeWorkout));
+        copy.blocks.splice(index,1);
+        setActiveWorkout(copy);
+        setCurrentIndex(Math.max(0, Math.min(index, copy.blocks.length-1)));
+      }}
+    ]);
+  }
+
+  function moveLiveExercise(index:number, direction:number) {
+    if (!activeWorkout) return;
+    const target=index+direction;
+    if(target<0 || target>=activeWorkout.blocks.length) return;
+    const copy=JSON.parse(JSON.stringify(activeWorkout));
+    const item=copy.blocks.splice(index,1)[0];
+    copy.blocks.splice(target,0,item);
+    setActiveWorkout(copy);
+    setCurrentIndex(target);
+  }
+
+  function addWarmupSets() {
+    if (!activeWorkout) return;
+    const copy=JSON.parse(JSON.stringify(activeWorkout));
+    const ex=copy.blocks?.[currentIndex];
+    if(!ex) return;
+    if(toArray(ex.log).some((x:any)=>x.setType==='warmup')) {
+      return Alert.alert('Riscaldamento già presente', 'Ci sono già serie di riscaldamento per questo esercizio.');
+    }
+    const workKg=parseWeight(ex.log?.find((x:any)=>x.setType!=='warmup')?.kg || suggestedWeightFor({...ex,id:exerciseKey(ex)}, records));
+    if(!workKg) return Alert.alert('Peso non disponibile', 'Inserisci prima il peso di lavoro.');
+    const warmups=[
+      {set:0,kg:String(Math.round(workKg*0.4*2)/2),repsDone:'10',fatigue:'',rpe:'',setType:'warmup',done:false},
+      {set:0,kg:String(Math.round(workKg*0.6*2)/2),repsDone:'5',fatigue:'',rpe:'',setType:'warmup',done:false},
+      {set:0,kg:String(Math.round(workKg*0.75*2)/2),repsDone:'3',fatigue:'',rpe:'',setType:'warmup',done:false}
+    ];
+    ex.log=[...warmups,...toArray(ex.log)].map((x:any,i:number)=>({...x,set:i+1}));
+    ex.sets=ex.log.length;
+    setActiveWorkout(copy);
+    setWarmupOpen(false);
+  }
+
+  function startEmptyWorkout() {
+    const sessionId=`workout-${Date.now()}`;
+    setActiveWorkout({id:sessionId,programTitle:'Allenamento libero',dayName:'Workout libero',startedAt:new Date().toISOString(),blocks:[]});
+    setCurrentIndex(0); setEditingWorkoutId(null); setWorkoutNote(''); setLivePickerAction('add'); setLivePickerOpen(true); setTab('live');
+  }
+
+  function editSavedWorkout(item:any) {
+    if (!item?.exercises?.length) return;
+    setActiveWorkout({
+      id:item.id,
+      programTitle:item.programTitle,
+      dayName:item.dayName,
+      startedAt:item.startedAt || item.date,
+      blocks:JSON.parse(JSON.stringify(item.exercises))
+    });
+    setCurrentIndex(0);
+    setWorkoutNote(item.note || '');
+    setEditingWorkoutId(item.id);
+    setFinishReviewOpen(false);
+    setTab('live');
+  }
+
+  function saveBodyMetric() {
+    const entry={id:`metric-${Date.now()}`,date:new Date().toISOString(),...metricDraft};
+    if(!parseWeight(entry.weight) && !parseWeight(entry.waist) && !parseWeight(entry.chest) && !parseWeight(entry.arm)) {
+      return Alert.alert('Inserisci almeno una misura', 'Peso, vita, torace o braccio.');
+    }
+    setBodyMetrics((x:any[])=>[entry,...x]);
+    setMetricDraft({weight:'',waist:'',chest:'',arm:'',note:''});
+  }
+
+  async function addProgressPhoto() {
+    const res=await ImagePicker.launchImageLibraryAsync({mediaTypes:ImagePicker.MediaTypeOptions.Images,quality:0.8});
+    if(res.canceled || !res.assets?.[0]?.uri) return;
+    setProgressPhotos((x:any[])=>[{id:`photo-${Date.now()}`,date:new Date().toISOString(),uri:res.assets[0].uri},...x]);
   }
 
   function finishWorkout() {
@@ -713,7 +836,7 @@ export default function App() {
     }
     const date = new Date().toISOString();
     const workoutId = activeWorkout.id || `workout-${Date.now()}`;
-    const completedWithRecords = completed.map((e:any)=>({...e, record:computeRecord(e), completedAt:date}));
+    const completedWithRecords = completed.map((e:any)=>{ const key=exerciseKey(e); return {...e, record:computeRecord(e, records[key]), completedAt:date}; });
     const workoutLog = {
       id: workoutId,
       kind:'workout',
@@ -724,7 +847,14 @@ export default function App() {
       exercises: completedWithRecords,
       summary: `${completedWithRecords.length}/${activeWorkout.blocks.length} esercizi completati`,
       note: workoutNote.trim(),
-      durationMinutes: Math.max(0, Math.round((Date.now() - new Date(activeWorkout.startedAt).getTime())/60000))
+      durationMinutes: Math.max(0, Math.round((Date.now() - new Date(activeWorkout.startedAt).getTime())/60000)),
+      prs: completedWithRecords.flatMap((e:any)=>{
+        const p=e.record?.prs||{}; const out:any[]=[];
+        if(p.weight) out.push({exercise:e.exerciseName,type:'Peso',value:e.record.bestWeight});
+        if(p.oneRM) out.push({exercise:e.exerciseName,type:'1RM stimato',value:e.record.estimated1RM});
+        if(p.setVolume) out.push({exercise:e.exerciseName,type:'Volume serie',value:e.record.bestVolumeSet});
+        return out;
+      })
     };
     const exerciseLogs = completedWithRecords.map((e:any)=>({
       id:`${workoutId}-${e.id}`,
@@ -734,7 +864,7 @@ export default function App() {
       programTitle:activeWorkout.programTitle,
       dayName:activeWorkout.dayName,
       exercise:e.exerciseName,
-      exerciseId:e.id,
+      exerciseId:exerciseKey(e),
       equipment:e.equipmentName,
       type:e.type,
       muscles:e.targetMuscles,
@@ -742,17 +872,22 @@ export default function App() {
       record:e.record
     }));
     const recordUpdates:any = {};
-    completedWithRecords.forEach((e:any)=>{ recordUpdates[e.id] = e.record; });
+    completedWithRecords.forEach((e:any)=>{ recordUpdates[exerciseKey(e)] = e.record; });
     setRecords((r:any)=>({...r, ...recordUpdates}));
-    setHistory(h=>[workoutLog, ...exerciseLogs, ...h]);
+    setHistory(h=>{
+      const base = editingWorkoutId ? h.filter((x:any)=>x.id !== editingWorkoutId && x.workoutId !== editingWorkoutId) : h;
+      return [workoutLog, ...exerciseLogs, ...base];
+    });
     setActiveWorkout(null);
     setCurrentIndex(0);
     clearRestTimer();
     setLivePickerOpen(false);
     setFinishReviewOpen(false);
     setWorkoutNote('');
+    setEditingWorkoutId(null);
     setTab('progress');
-    Alert.alert('Allenamento salvato', workoutLog.summary);
+    const prCount=toArray(workoutLog.prs).length;
+    Alert.alert(editingWorkoutId ? 'Allenamento aggiornato' : 'Allenamento salvato', prCount ? `${workoutLog.summary}\n🏆 ${prCount} nuovi record` : workoutLog.summary);
   }
 
   function deleteSavedWorkout(item:any) {
