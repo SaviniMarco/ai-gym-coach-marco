@@ -10,7 +10,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 
 type Tab = 'home' | 'schede' | 'live' | 'calendar' | 'progress' | 'tools';
-const VERSION = 'v7.1 background timer';
+const VERSION = 'v8.0 workout UX';
 const STORE_KEY = 'AI_GYM_COACH_MARCO_V6';
 
 const EMPTY_REQUEST = {
@@ -259,7 +259,7 @@ function computeRecord(ex:any) {
   const weights = done.map((s:any)=>parseWeight(s.kg)).filter((n:any)=>!!n);
   const reps = done.map((s:any)=>parseWeight(s.repsDone)).filter((n:any)=>!!n);
   const w = weights.length ? weights[weights.length-1] : parseWeight(ex.targetWeight);
-  const failed = done.some((s:any)=>txt(s.fatigue).toLowerCase().includes('fall'));
+  const failed = done.some((s:any)=>txt(s.fatigue).toLowerCase().includes('fall') || s.setType === 'failure' || Number(s.rpe) >= 10);
   let next = ex.targetWeight || '-';
   let reason = 'mantieni';
   if (w && failed && ex.type === 'strength') { next = `${Math.round(w*0.95*2)/2} kg`; reason = 'fallito: scala leggermente'; }
@@ -281,6 +281,8 @@ function defaultLogFor(block:any, records:any) {
     kg,
     repsDone: reps,
     fatigue:'',
+    rpe:'',
+    setType:'work',
     done:false
   }));
 }
@@ -307,6 +309,8 @@ export default function App() {
   const [editMode, setEditMode] = useState(false);
   const [livePickerOpen, setLivePickerOpen] = useState(false);
   const [liveTypeFilter, setLiveTypeFilter] = useState('Tutti');
+  const [finishReviewOpen, setFinishReviewOpen] = useState(false);
+  const [workoutNote, setWorkoutNote] = useState('');
   const timerRef = useRef<any>(null);
   const timerNotifiedRef = useRef(false);
 
@@ -349,6 +353,7 @@ export default function App() {
         setRequest(s.request || EMPTY_REQUEST);
         setActiveWorkout(s.activeWorkout || null);
         setCurrentIndex(Number.isFinite(s.currentIndex) ? s.currentIndex : 0);
+        setWorkoutNote(s.workoutNote || '');
         if (Number.isFinite(s.restEndAt)) {
           const remaining = Math.max(0, Math.ceil((s.restEndAt - Date.now()) / 1000));
           setRestEndAt(remaining > 0 ? s.restEndAt : null);
@@ -359,8 +364,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    AsyncStorage.setItem(STORE_KEY, JSON.stringify({ bundle, programIndex, dayIndex, history, records, calendar, request, activeWorkout, currentIndex, restEndAt })).catch(()=>null);
-  }, [bundle, programIndex, dayIndex, history, records, calendar, request, activeWorkout, currentIndex, restEndAt]);
+    AsyncStorage.setItem(STORE_KEY, JSON.stringify({ bundle, programIndex, dayIndex, history, records, calendar, request, activeWorkout, currentIndex, restEndAt, workoutNote })).catch(()=>null);
+  }, [bundle, programIndex, dayIndex, history, records, calendar, request, activeWorkout, currentIndex, restEndAt, workoutNote]);
 
   useEffect(() => {
     if (timerRef.current) {
@@ -474,6 +479,40 @@ export default function App() {
   function selectProgram(i:number) { setProgramIndex(i); setDayIndex(0); setActiveWorkout(null); }
   function selectDay(i:number) { setDayIndex(i); setActiveWorkout(null); }
 
+  function previousExerciseLog(exerciseId:string) {
+    return history.find((h:any)=>h.kind === 'exercise' && h.exerciseId === exerciseId && toArray(h.log).length)?.log || [];
+  }
+
+  function activeWorkoutStats() {
+    if (!activeWorkout) return {doneSets:0,totalSets:0,volume:0,doneExercises:0,totalExercises:0,durationMin:0};
+    const allSets = toArray(activeWorkout.blocks).flatMap((b:any)=>toArray(b.log));
+    const doneSets = allSets.filter((x:any)=>x.done);
+    const volume = doneSets.reduce((sum:number,x:any)=>sum + (parseWeight(x.kg)||0)*(parseWeight(x.repsDone)||0),0);
+    const doneExercises = toArray(activeWorkout.blocks).filter((b:any)=>toArray(b.log).some((x:any)=>x.done)).length;
+    const durationMin = Math.max(0, Math.round((Date.now() - new Date(activeWorkout.startedAt).getTime())/60000));
+    return {doneSets:doneSets.length,totalSets:allSets.length,volume:Math.round(volume),doneExercises,totalExercises:activeWorkout.blocks.length,durationMin};
+  }
+
+  function cycleSetType(setIndex:number) {
+    if (!activeWorkout) return;
+    const order = ['warmup','work','drop','failure'];
+    const copy = JSON.parse(JSON.stringify(activeWorkout));
+    const ex = copy.blocks?.[currentIndex];
+    if (!ex) return;
+    if (!ex.log) ex.log = defaultLogFor(ex, records);
+    const current = ex.log[setIndex]?.setType || 'work';
+    const next = order[(Math.max(0, order.indexOf(current)) + 1) % order.length];
+    ex.log[setIndex] = {...ex.log[setIndex], setType:next};
+    setActiveWorkout(copy);
+  }
+
+  function setTypeLabel(v:string) {
+    if (v === 'warmup') return 'Risc.';
+    if (v === 'drop') return 'Drop';
+    if (v === 'failure') return 'Ced.';
+    return 'Lavoro';
+  }
+
   function startWorkout() {
     if (!program) return Alert.alert('Nessuna scheda', 'Importa prima un JSON.');
     if (!day || !blocks.length) return Alert.alert('Giorno vuoto', 'Questo giorno non ha esercizi leggibili.');
@@ -487,6 +526,8 @@ export default function App() {
       blocks: JSON.parse(JSON.stringify(blocks)).map((b:any)=>({...b, log: defaultLogFor(b, records)}))
     });
     setLivePickerOpen(false);
+    setFinishReviewOpen(false);
+    setWorkoutNote('');
     setTab('live');
   }
 
@@ -613,7 +654,9 @@ export default function App() {
       programTitle: activeWorkout.programTitle,
       dayName: activeWorkout.dayName,
       exercises: completedWithRecords,
-      summary: `${completedWithRecords.length}/${activeWorkout.blocks.length} esercizi completati`
+      summary: `${completedWithRecords.length}/${activeWorkout.blocks.length} esercizi completati`,
+      note: workoutNote.trim(),
+      durationMinutes: Math.max(0, Math.round((Date.now() - new Date(activeWorkout.startedAt).getTime())/60000))
     };
     const exerciseLogs = completedWithRecords.map((e:any)=>({
       id:`${workoutId}-${e.id}`,
@@ -638,6 +681,8 @@ export default function App() {
     setCurrentIndex(0);
     clearRestTimer();
     setLivePickerOpen(false);
+    setFinishReviewOpen(false);
+    setWorkoutNote('');
     setTab('progress');
     Alert.alert('Allenamento salvato', workoutLog.summary);
   }
@@ -907,26 +952,44 @@ export default function App() {
       <ScrollView style={{flex:1}} contentContainerStyle={styles.content}>
         {tab === 'home' && (
           <View>
-            <Card title="Home">
-              <Text style={styles.hero}>Importa il JSON, scegli scheda e giorno, poi premi “Inizia allenamento”. Il JSON resta dietro: tu vedi esercizi, foto, timer e progressi.</Text>
-              <View style={styles.row}>
-                <Btn text="Import JSON" onPress={importJson} />
-                <Btn text="Export richiesta" secondary onPress={exportRequest} />
-                <Btn text="Backup" secondary onPress={exportBackup} />
-                <Btn text="Reset" danger onPress={()=>Alert.alert('Reset?', 'Cancellare dati locali?', [{text:'No'}, {text:'Sì', onPress:resetAll}])} />
-              </View>
-            </Card>
+            {activeWorkout ? (
+              <Card title="Allenamento in corso">
+                <Text style={styles.homeMain}>{activeWorkout.dayName}</Text>
+                <Text style={styles.muted}>{activeWorkout.programTitle}</Text>
+                <Text style={styles.homeProgress}>{activeWorkoutStats().doneExercises}/{activeWorkoutStats().totalExercises} esercizi · {activeWorkoutStats().doneSets}/{activeWorkoutStats().totalSets} serie · {activeWorkoutStats().durationMin} min</Text>
+                <Btn text="Riprendi allenamento" onPress={()=>setTab('live')} />
+              </Card>
+            ) : (
+              <Card title="Oggi">
+                {!bundle && <Text style={styles.muted}>Carica una scheda da Tool → Import / Export.</Text>}
+                {bundle && <>
+                  <Text style={styles.homeMain}>{day?.name || 'Scegli una giornata'}</Text>
+                  <Text style={styles.muted}>{program?.title} · {blocks.length} esercizi</Text>
+                  <View style={styles.row}>
+                    <Btn text="Inizia allenamento" onPress={startWorkout} />
+                    <Btn text="Cambia giornata" secondary onPress={()=>setTab('schede')} />
+                  </View>
+                </>}
+              </Card>
+            )}
+
             <View style={styles.kpis}>
-              <Kpi label="schede" value={stats.programs} />
-              <Kpi label="giorni" value={stats.days} />
-              <Kpi label="esercizi" value={stats.exercises} />
-              <Kpi label="log" value={stats.logs} />
+              <Kpi label="allenamenti" value={history.filter((h:any)=>h.kind==='workout' || h.exercises).length} />
               <Kpi label="volume" value={stats.volume} />
-              <Kpi label="calendar" value={stats.planned} />
+              <Kpi label="record" value={Object.keys(records).length} />
             </View>
-            <Card title="Prossima azione">
-              {!bundle && <Text style={styles.muted}>Importa una scheda JSON. Se non ce l’hai, compila Setup in Tool ed esporta richiesta.</Text>}
-              {bundle && <View><Text style={styles.itemTitle}>{program?.title}</Text><Text style={styles.muted}>{day?.name || 'Seleziona giorno'} · {blocks.length} esercizi</Text><Btn text="Vai alla scheda" onPress={()=>setTab('schede')} /></View>}
+
+            <Card title="Ultima sessione">
+              {(() => {
+                const last = history.find((h:any)=>h.kind === 'workout' || h.exercises);
+                if (!last) return <Text style={styles.muted}>Ancora nessun allenamento salvato.</Text>;
+                return <View>
+                  <Text style={styles.itemTitle}>{last.dayName}</Text>
+                  <Text style={styles.muted}>{new Date(last.date).toLocaleDateString()} · {last.summary || ''}</Text>
+                  {!!last.note && <Text style={styles.execSmall}>“{last.note}”</Text>}
+                  <Btn text="Apri progressi" secondary onPress={()=>setTab('progress')} />
+                </View>;
+              })()}
             </Card>
           </View>
         )}
@@ -993,6 +1056,11 @@ export default function App() {
             {!activeWorkout && <Text style={styles.muted}>Nessun allenamento avviato. Vai su Schede e premi “Inizia allenamento”.</Text>}
             {activeWorkout && activeExercise() && (
               <View>
+                <View style={styles.liveSummary}>
+                  <View><Text style={styles.liveSummaryBig}>{activeWorkoutStats().durationMin} min</Text><Text style={styles.liveSummaryLabel}>durata</Text></View>
+                  <View><Text style={styles.liveSummaryBig}>{activeWorkoutStats().doneSets}/{activeWorkoutStats().totalSets}</Text><Text style={styles.liveSummaryLabel}>serie</Text></View>
+                  <View><Text style={styles.liveSummaryBig}>{activeWorkoutStats().volume}</Text><Text style={styles.liveSummaryLabel}>volume</Text></View>
+                </View>
                 <Text style={styles.sectionSub}>{activeWorkout.dayName} · esercizio {currentIndex+1}/{activeWorkout.blocks.length}</Text>
 
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginBottom:10}}>
@@ -1042,15 +1110,24 @@ export default function App() {
                 {Array.from({length: Number(activeExercise().sets)||1}, (_,i)=> {
                   const log = activeExercise().log?.[i] || defaultLogFor(activeExercise(), records)[i];
                   return (
-                    <View key={i} style={styles.setBox}>
-                      <Text style={styles.itemTitle}>Set/Round {i+1}</Text>
-                      <TextInput style={styles.input} value={log.kg} placeholder="kg / score" placeholderTextColor="#7f8da8" onChangeText={v=>updateWorkoutSet(i,'kg',v)} />
-                      <TextInput style={styles.input} value={log.repsDone} placeholder="reps / sec / round" placeholderTextColor="#7f8da8" onChangeText={v=>updateWorkoutSet(i,'repsDone',v)} />
-                      <TextInput style={styles.input} value={log.fatigue} placeholder="fatica / note set" placeholderTextColor="#7f8da8" onChangeText={v=>updateWorkoutSet(i,'fatigue',v)} />
-                      <View style={styles.rowSmall}>
-                        {['Facile','Giusto','Difficile','Fallito'].map(f=><Small key={f} text={f} onPress={()=>updateWorkoutSet(i,'fatigue',f)} />)}
+                    <View key={i} style={[styles.setRow, log.done&&styles.setRowDone]}>
+                      <View style={styles.setTopLine}>
+                        <TouchableOpacity onPress={()=>cycleSetType(i)} style={styles.setTypePill}>
+                          <Text style={styles.setTypeText}>{setTypeLabel(log.setType)}</Text>
+                        </TouchableOpacity>
+                        <Text style={styles.setNumber}>Serie {i+1}</Text>
+                        <Text style={styles.previousMini}>{(() => {
+                          const p = previousExerciseLog(activeExercise().id)?.[i];
+                          return p ? `Prima: ${p.kg || '-'} × ${p.repsDone || '-'}` : 'Prima: —';
+                        })()}</Text>
                       </View>
-                      <Btn text={log.done ? 'Annulla set fatto' : 'Completa set'} secondary={log.done} onPress={()=>toggleSet(i)} />
+                      <View style={styles.compactInputs}>
+                        <View style={styles.compactField}><Text style={styles.compactLabel}>KG</Text><TextInput keyboardType="decimal-pad" style={styles.compactInput} value={log.kg} placeholder="0" placeholderTextColor="#7f8da8" onChangeText={v=>updateWorkoutSet(i,'kg',v)} /></View>
+                        <View style={styles.compactField}><Text style={styles.compactLabel}>REPS</Text><TextInput keyboardType="number-pad" style={styles.compactInput} value={log.repsDone} placeholder="0" placeholderTextColor="#7f8da8" onChangeText={v=>updateWorkoutSet(i,'repsDone',v)} /></View>
+                        <View style={styles.compactField}><Text style={styles.compactLabel}>RPE</Text><TextInput keyboardType="number-pad" maxLength={2} style={styles.compactInput} value={txt(log.rpe)} placeholder="-" placeholderTextColor="#7f8da8" onChangeText={v=>updateWorkoutSet(i,'rpe',v)} /></View>
+                        <TouchableOpacity onPress={()=>toggleSet(i)} style={[styles.checkSet, log.done&&styles.checkSetDone]}><Text style={styles.checkSetText}>{log.done ? '✓' : '○'}</Text></TouchableOpacity>
+                      </View>
+                      <TextInput style={styles.noteInline} value={log.fatigue} placeholder="Nota serie (opzionale)" placeholderTextColor="#7f8da8" onChangeText={v=>updateWorkoutSet(i,'fatigue',v)} />
                     </View>
                   );
                 })}
@@ -1065,9 +1142,23 @@ export default function App() {
                 <View style={styles.row}>
                   <Btn text="← Precedente" secondary onPress={previousExercise} />
                   <Btn text="Successivo →" secondary onPress={nextExercise} />
-                  <Btn text="Salva e termina" onPress={finishWorkout} />
+                  <Btn text="Riepilogo allenamento" onPress={()=>setFinishReviewOpen(true)} />
                   <Btn text="Abbandona" danger onPress={discardActiveWorkout} />
                 </View>
+
+                {finishReviewOpen && (
+                  <View style={styles.finishReview}>
+                    <Text style={styles.cardTitle}>Riepilogo prima di salvare</Text>
+                    <Text style={styles.homeProgress}>{activeWorkoutStats().doneExercises}/{activeWorkoutStats().totalExercises} esercizi · {activeWorkoutStats().doneSets}/{activeWorkoutStats().totalSets} serie · {activeWorkoutStats().durationMin} min · volume {activeWorkoutStats().volume}</Text>
+                    {activeWorkoutStats().doneExercises < activeWorkoutStats().totalExercises && <Warn text="Ci sono esercizi non completati. Puoi tornare all’allenamento e finirli oppure salvare comunque." />}
+                    <Text style={styles.label}>Nota allenamento</Text>
+                    <TextInput style={[styles.input, styles.multi]} multiline value={workoutNote} placeholder="Come è andata? Dolori, sensazioni, attrezzi occupati, modifiche..." placeholderTextColor="#7f8da8" onChangeText={setWorkoutNote} />
+                    <View style={styles.row}>
+                      <Btn text="Continua allenamento" secondary onPress={()=>setFinishReviewOpen(false)} />
+                      <Btn text="Salva allenamento" onPress={()=>Alert.alert('Salvare allenamento?', 'La sessione verrà chiusa e aggiunta allo storico.', [{text:'Annulla',style:'cancel'}, {text:'Salva',onPress:finishWorkout}])} />
+                    </View>
+                  </View>
+                )}
               </View>
             )}
           </Card>
@@ -1111,6 +1202,7 @@ export default function App() {
                   <Text style={styles.muted}>{new Date(h.date).toLocaleString()} · {h.programTitle}</Text>
                   {!!h.record && <Text style={styles.muted}>{h.record.nextSuggestedWeight} · {h.record.reason}</Text>}
                   {!!h.summary && <Text style={styles.muted}>{h.summary}</Text>}
+                  {!!h.note && <Text style={styles.execSmall}>Nota: {h.note}</Text>}
                   {(h.kind === 'workout' || !!h.exercises) && (
                     <View style={styles.rowSmall}>
                       <Small text="Elimina allenamento" danger onPress={()=>deleteSavedWorkout(h)} />
@@ -1314,6 +1406,27 @@ const styles = StyleSheet.create({
   exerciseJumpTextActive:{color:'#03141c'},
   livePicker:{backgroundColor:'#0b1222',borderWidth:1,borderColor:'#2d3a58',borderRadius:18,padding:12,marginTop:10,marginBottom:10},
   altExercise:{backgroundColor:'#111b2f',borderWidth:1,borderColor:'#2d3a58',borderRadius:14,padding:10,marginTop:8},
+  homeMain:{fontSize:28,fontWeight:'900',color:'#f8fbff',marginBottom:2},
+  homeProgress:{fontSize:14,fontWeight:'800',color:'#5eead4',marginTop:8},
+  liveSummary:{flexDirection:'row',justifyContent:'space-between',backgroundColor:'#0b1222',borderWidth:1,borderColor:'#2d3a58',borderRadius:18,padding:12,marginBottom:10},
+  liveSummaryBig:{fontSize:18,fontWeight:'900',color:'#f8fbff',textAlign:'center'},
+  liveSummaryLabel:{fontSize:10,color:'#9ca9c2',textAlign:'center',marginTop:2},
+  setRow:{backgroundColor:'#0b1222',borderWidth:1,borderColor:'#2d3a58',borderRadius:16,padding:10,marginTop:8},
+  setRowDone:{borderColor:'#5eead4',backgroundColor:'#0d2230'},
+  setTopLine:{flexDirection:'row',alignItems:'center',gap:8,marginBottom:8},
+  setTypePill:{backgroundColor:'#1d2b48',borderRadius:999,paddingHorizontal:9,paddingVertical:5},
+  setTypeText:{fontSize:10,fontWeight:'900',color:'#dbeafe'},
+  setNumber:{fontSize:13,fontWeight:'900',color:'#f8fbff'},
+  previousMini:{fontSize:11,color:'#9ca9c2',marginLeft:'auto'},
+  compactInputs:{flexDirection:'row',alignItems:'flex-end',gap:7},
+  compactField:{flex:1},
+  compactLabel:{fontSize:9,fontWeight:'900',color:'#9ca9c2',marginBottom:3},
+  compactInput:{borderWidth:1,borderColor:'#2d3a58',borderRadius:11,paddingHorizontal:8,paddingVertical:10,color:'#f8fbff',backgroundColor:'#111b2f',fontSize:16,fontWeight:'900',textAlign:'center'},
+  checkSet:{width:48,height:48,borderRadius:14,backgroundColor:'#1d2b48',alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#2d3a58'},
+  checkSetDone:{backgroundColor:'#5eead4',borderColor:'#5eead4'},
+  checkSetText:{fontSize:24,fontWeight:'900',color:'#03141c'},
+  noteInline:{marginTop:8,borderTopWidth:1,borderTopColor:'#23314f',paddingTop:8,color:'#cbd5e1',fontSize:12},
+  finishReview:{backgroundColor:'#0b1222',borderWidth:2,borderColor:'#5eead4',borderRadius:22,padding:14,marginTop:14},
   nav:{backgroundColor:'#07101e',borderTopWidth:1,borderTopColor:'#23314f',paddingTop:8,paddingBottom:64,paddingHorizontal:6,flexDirection:'row',minHeight:116},
   tab:{flex:1,alignItems:'center',justifyContent:'center',paddingVertical:12,borderRadius:14,minHeight:46},
   tabActive:{backgroundColor:'#5eead4'},
