@@ -5,6 +5,10 @@ on:
   push:
     branches: [ main ]
 
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-android-release:
     runs-on: ubuntu-latest
@@ -37,3 +41,4 @@ jobs:
         with:
           name: ai-gym-coach-marco-release-apk
           path: android/app/build/outputs/apk/release/*.apk
+          retention-days: 90
