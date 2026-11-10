@@ -64,7 +64,7 @@ const EMPTY_REQUEST = {
     cooldown: true
   },
   appReadableSchema: {
-    schema: 'ai_gym_coach_bundle_v3',
+    schema: 'ai_gym_coach_bundle_v4',
     rootFields: ['schema', 'createdAt', 'athlete', 'programs'],
     programFields: ['id', 'title', 'durationWeeks', 'goal', 'style', 'days'],
     dayFields: ['name', 'blocks'],
@@ -149,15 +149,45 @@ function looksLikeExercise(o:any) {
   return !!(o.exerciseName || o.name || o.title || o.equipmentName || o.equipment || o.sets || o.reps || o.targetMuscles || o.muscles);
 }
 
-function normalizeExercise(b:any, pathId:string) {
+function inferTracking(b:any, circuitLength:number = 0) {
+  const explicit = txt(b?.tracking?.mode || b?.trackingMode || b?.metricMode).toLowerCase();
+  const allowed = ['weight_reps','reps','duration','distance_time','rounds_time'];
+  if (allowed.includes(explicit)) {
+    return {
+      mode: explicit,
+      weightUnit: txt(b?.tracking?.weightUnit,'kg'),
+      repsUnit: txt(b?.tracking?.repsUnit,'reps'),
+      durationUnit: txt(b?.tracking?.durationUnit,'sec'),
+      distanceUnit: txt(b?.tracking?.distanceUnit,'km'),
+      roundsUnit: txt(b?.tracking?.roundsUnit,'round')
+    };
+  }
+  const type = txt(b?.type || b?.category).toLowerCase();
+  const equipment = txt(b?.equipmentName || b?.equipment || b?.machine || b?.tool || b?.attrezzo).toLowerCase();
+  const repsText = txt(b?.reps || b?.ripetizioni || b?.duration || b?.time).toLowerCase();
+  if (circuitLength || type.includes('circuit')) return {mode:'rounds_time',weightUnit:'kg',repsUnit:'reps',durationUnit:'sec',distanceUnit:'km',roundsUnit:'round'};
+  if (type.includes('cardio') || /tapis|treadmill|bike|cyclette|rower|vogatore|ellittica/.test(equipment) || b?.distance || b?.distanceKm) return {mode:'distance_time',weightUnit:'kg',repsUnit:'reps',durationUnit:'sec',distanceUnit:'km',roundsUnit:'round'};
+  if (b?.duration || b?.time || /sec|min|second|minut/.test(repsText)) return {mode:'duration',weightUnit:'kg',repsUnit:'reps',durationUnit:'sec',distanceUnit:'km',roundsUnit:'round'};
+  if (type.includes('body') || /corpo libero/.test(equipment)) return {mode:'reps',weightUnit:'kg',repsUnit:'reps',durationUnit:'sec',distanceUnit:'km',roundsUnit:'round'};
+  return {mode:'weight_reps',weightUnit:'kg',repsUnit:'reps',durationUnit:'sec',distanceUnit:'km',roundsUnit:'round'};
+}
+
+function normalizeExerciseCore(b:any, pathId:string, includeAlternatives:boolean) {
   const circuit = toArray(b?.circuit || b?.round || b?.items).map((c:any) => ({
     exerciseName: txt(c?.exerciseName || c?.name || c?.title),
     reps: txt(c?.reps || c?.duration || c?.time || c?.value)
   }));
+  const type = txt(b?.type || b?.category || (circuit.length ? 'circuit' : 'strength'), 'strength');
   const labelSource = b?.imageLabel || b?.label || b?.exerciseName || b?.name || b?.title || 'EX';
+  const tracking = inferTracking({...b,type}, circuit.length);
+  const alternatives = includeAlternatives ? toArray(b?.alternatives || b?.alternativeExercises || b?.substitutions || b?.alternative).slice(0,8).map((a:any,i:number)=>{
+    const alt = normalizeExerciseCore(a, `${pathId}-alt-${i+1}`, false);
+    return {...alt, reason:txt(a?.reason || a?.useWhen || a?.why || 'Alternativa equivalente')};
+  }) : [];
   return {
-    type: txt(b?.type || b?.category || (circuit.length ? 'circuit' : 'strength'), 'strength'),
+    type,
     id: txt(b?.id || pathId),
+    baseExerciseId: txt(b?.baseExerciseId),
     exerciseName: txt(b?.exerciseName || b?.name || b?.title, 'Esercizio'),
     equipmentName: txt(b?.equipmentName || b?.equipment || b?.machine || b?.tool || b?.attrezzo),
     brand: txt(b?.brand),
@@ -168,13 +198,22 @@ function normalizeExercise(b:any, pathId:string) {
     targetMuscles: toArray(b?.targetMuscles || b?.muscles || b?.muscoli).map((x:any)=>txt(x)),
     sets: num(b?.sets || b?.series || b?.serie, circuit.length ? 1 : 3),
     reps: txt(b?.reps || b?.ripetizioni || b?.duration || b?.time, circuit.length ? 'round' : '8-12'),
-    targetWeight: txt(b?.targetWeight || b?.weight || b?.peso, b?.type === 'bodyweight' ? 'corpo libero' : 'da impostare'),
+    targetWeight: txt(b?.targetWeight || b?.weight || b?.peso, type === 'bodyweight' ? 'corpo libero' : ''),
+    targetDurationSec: num(b?.targetDurationSec || b?.durationSec, 0),
+    targetDistanceKm: Number(b?.targetDistanceKm || b?.distanceKm || 0) || 0,
+    targetRounds: num(b?.targetRounds || b?.rounds, 0),
     restSeconds: num(b?.restSeconds || b?.rest || b?.recuperoSecondi || b?.recupero, 60),
     execution: txt(b?.execution || b?.instructions || b?.howTo || b?.description),
     notes: txt(b?.notes || b?.note),
     supersetGroup: txt(b?.supersetGroup),
+    tracking,
+    alternatives,
     circuit
   };
+}
+
+function normalizeExercise(b:any, pathId:string) {
+  return normalizeExerciseCore(b, pathId, true);
 }
 
 function extractBlocks(day:any, base:string) {
@@ -210,11 +249,11 @@ function extractDays(program:any) {
 
 function normalizeBundle(input:any) {
   if (!input || typeof input !== 'object') throw new Error('JSON vuoto o non leggibile.');
-  if (input.schema && input.schema !== 'ai_gym_coach_bundle_v3' && input.schema !== 'ai_gym_backup_v1') {
+  if (input.schema && !['ai_gym_coach_bundle_v3','ai_gym_coach_bundle_v4','ai_gym_backup_v1','ai_gym_backup_v2'].includes(input.schema)) {
     throw new Error('Schema JSON non compatibile.');
   }
 
-  if (input.schema === 'ai_gym_backup_v1' && input.bundle) return normalizeBundle(input.bundle);
+  if ((input.schema === 'ai_gym_backup_v1' || input.schema === 'ai_gym_backup_v2') && input.bundle) return normalizeBundle(input.bundle);
 
   const rawPrograms = input.programs || input.schede || input.plans || input.workoutPrograms || input.trainingPrograms;
   let sourcePrograms = Array.isArray(rawPrograms) ? rawPrograms : [];
