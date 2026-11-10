@@ -10,7 +10,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 
 type Tab = 'home' | 'schede' | 'live' | 'calendar' | 'progress' | 'tools';
-const VERSION = 'v9.0 complete tracker';
+const VERSION = 'v10.0 structured data';
 const STORE_KEY = 'AI_GYM_COACH_MARCO_V6';
 
 const EMPTY_REQUEST = {
@@ -289,51 +289,98 @@ function normalizeBundle(input:any) {
   };
 }
 
-function parseWeight(v:any) { const m = String(v ?? '').replace(',', '.').match(/\d+(\.\d+)?/); return m ? Number(m[0]) : null; }
+function parseWeight(v:any) { const m = String(v ?? '').replace(',', '.').match(/-?\d+(\.\d+)?/); return m ? Number(m[0]) : null; }
+function numericString(v:any) { const n=parseWeight(v); return n===null ? '' : String(n); }
+function parseDurationTarget(v:any) {
+  if (typeof v === 'number') return Math.max(0,Math.round(v));
+  const t=txt(v).toLowerCase();
+  const min=t.match(/(\d+(?:[.,]\d+)?)\s*(?:min|minuti|minute)/);
+  const sec=t.match(/(\d+(?:[.,]\d+)?)\s*(?:s|sec|secondi|second)/);
+  if(min || sec) return Math.round((min?Number(min[1].replace(',','.'))*60:0)+(sec?Number(sec[1].replace(',','.')):0));
+  const n=parseWeight(t); return n===null?0:Math.round(n);
+}
+function setWeightValue(x:any){ return parseWeight(x?.weightKg ?? x?.kg) || 0; }
+function setRepsValue(x:any){ return parseWeight(x?.reps ?? x?.repsDone) || 0; }
+function setDurationValue(x:any){ return parseWeight(x?.durationSec) || 0; }
+function setDistanceValue(x:any){ return parseWeight(x?.distanceKm) || 0; }
+function setRoundsValue(x:any){ return parseWeight(x?.rounds) || 0; }
+function serializeSet(x:any, tracking:any) {
+  return {
+    set:Number(x?.set)||0,
+    setType:txt(x?.setType,'work'),
+    done:!!x?.done,
+    weightKg:setWeightValue(x) || null,
+    reps:setRepsValue(x) || null,
+    durationSec:setDurationValue(x) || null,
+    distanceKm:setDistanceValue(x) || null,
+    rounds:setRoundsValue(x) || null,
+    rpe:parseWeight(x?.rpe) || null,
+    note:txt(x?.note ?? x?.fatigue),
+    trackingMode:txt(tracking?.mode,'weight_reps')
+  };
+}
 function fmt(seconds:number) { return String(Math.floor(seconds/60)).padStart(2,'0') + ':' + String(seconds%60).padStart(2,'0'); }
 function todayKey() { return new Date().toISOString().slice(0,10); }
 
 function computeRecord(ex:any, previous:any = null) {
-  const done = toArray(ex.log).filter((s:any)=>s.done);
-  const weights = done.map((s:any)=>parseWeight(s.kg)).filter((n:any)=>!!n);
-  const reps = done.map((s:any)=>parseWeight(s.repsDone)).filter((n:any)=>!!n);
-  const pairs = done.map((x:any)=>({w:parseWeight(x.kg)||0,r:parseWeight(x.repsDone)||0})).filter((x:any)=>x.w>0 && x.r>0);
-  const bestWeight = pairs.reduce((m:number,x:any)=>Math.max(m,x.w),0);
-  const bestVolumeSet = pairs.reduce((m:number,x:any)=>Math.max(m,x.w*x.r),0);
-  const estimated1RM = pairs.reduce((m:number,x:any)=>Math.max(m,estimate1RM(x.w,x.r)),0);
-  const w = weights.length ? weights[weights.length-1] : parseWeight(ex.targetWeight);
-  const failed = done.some((s:any)=>txt(s.fatigue).toLowerCase().includes('fall') || s.setType === 'failure' || Number(s.rpe) >= 10);
-  let next = ex.targetWeight || '-';
-  let reason = 'mantieni';
-  if (w && failed && ex.type === 'strength') { next = `${Math.round(w*0.95*2)/2} kg`; reason = 'fallito: scala leggermente'; }
-  else if (w && ex.type === 'strength' && reps.length) { next = `${Math.round(w*1.025*2)/2} kg`; reason = 'progressione prudente'; }
-  else if (ex.type !== 'strength') reason = 'migliora score/tempo/round';
-  const prs = {
-    weight: bestWeight > (Number(previous?.bestWeight)||0),
-    oneRM: estimated1RM > (Number(previous?.estimated1RM)||0),
-    setVolume: bestVolumeSet > (Number(previous?.bestVolumeSet)||0)
+  const done = toArray(ex.log).filter((x:any)=>x.done);
+  const weights=done.map(setWeightValue).filter(Boolean);
+  const reps=done.map(setRepsValue).filter(Boolean);
+  const durations=done.map(setDurationValue).filter(Boolean);
+  const distances=done.map(setDistanceValue).filter(Boolean);
+  const rounds=done.map(setRoundsValue).filter(Boolean);
+  const pairs=done.map((x:any)=>({w:setWeightValue(x),r:setRepsValue(x)})).filter((x:any)=>x.w>0&&x.r>0);
+  const bestWeight=pairs.reduce((m:number,x:any)=>Math.max(m,x.w),0);
+  const bestVolumeSet=pairs.reduce((m:number,x:any)=>Math.max(m,x.w*x.r),0);
+  const estimated1RM=pairs.reduce((m:number,x:any)=>Math.max(m,estimate1RM(x.w,x.r)),0);
+  const mode=txt(ex?.tracking?.mode,'weight_reps');
+  const w=weights.length?weights[weights.length-1]:parseWeight(ex.targetWeight);
+  const failed=done.some((x:any)=>txt(x.note ?? x.fatigue).toLowerCase().includes('fall')||x.setType==='failure'||Number(x.rpe)>=10);
+  let next= w ? String(w) : '';
+  let reason='mantieni';
+  if(mode==='weight_reps' && w && failed){next=String(Math.round(w*0.95*2)/2);reason='fallito: scala leggermente';}
+  else if(mode==='weight_reps' && w && reps.length){next=String(Math.round(w*1.025*2)/2);reason='progressione prudente';}
+  else if(mode!=='weight_reps') reason='migliora la metrica principale';
+  const prs={
+    weight:bestWeight>(Number(previous?.bestWeight)||0),
+    oneRM:estimated1RM>(Number(previous?.estimated1RM)||0),
+    setVolume:bestVolumeSet>(Number(previous?.bestVolumeSet)||0),
+    reps:(reps.length?Math.max(...reps):0)>(Number(previous?.bestReps)||0)
   };
   return {
-    lastWeight: weights.length ? `${weights[weights.length-1]} kg` : '-',
-    lastReps: reps.length ? String(reps[reps.length-1]) : '-',
-    nextSuggestedWeight: next, reason, bestWeight, bestVolumeSet, estimated1RM, prs,
-    updatedAt: new Date().toISOString()
+    trackingMode:mode,
+    lastWeight:weights.length?weights[weights.length-1]:null,
+    lastReps:reps.length?reps[reps.length-1]:null,
+    lastDurationSec:durations.length?durations[durations.length-1]:null,
+    lastDistanceKm:distances.length?distances[distances.length-1]:null,
+    lastRounds:rounds.length?rounds[rounds.length-1]:null,
+    bestWeight,bestReps:reps.length?Math.max(...reps):0,bestDurationSec:durations.length?Math.max(...durations):0,
+    bestDistanceKm:distances.length?Math.max(...distances):0,bestRounds:rounds.length?Math.max(...rounds):0,
+    bestVolumeSet,estimated1RM,nextSuggestedWeight:next,reason,prs,updatedAt:new Date().toISOString()
   };
 }
 
 function suggestedWeightFor(block:any, records:any) {
-  const rec = records?.[exerciseKey(block)];
-  return txt(rec?.nextSuggestedWeight || rec?.lastWeight || block?.targetWeight || '');
+  const rec=records?.[exerciseKey(block)];
+  return numericString(rec?.nextSuggestedWeight ?? rec?.lastWeight ?? block?.targetWeight);
 }
-
+function targetRepsInput(block:any) {
+  const t=txt(block?.reps).trim();
+  return /^\d+$/.test(t) ? t : '';
+}
 function defaultLogFor(block:any, records:any) {
-  const kg = suggestedWeightFor(block, records);
-  const reps = txt(block?.reps || '');
-  return Array.from({length: Number(block?.sets)||1}, (_,i)=>({
+  const mode=txt(block?.tracking?.mode,'weight_reps');
+  const weight=mode==='weight_reps'?suggestedWeightFor(block,records):'';
+  const reps=(mode==='weight_reps'||mode==='reps')?targetRepsInput(block):'';
+  const duration=(mode==='duration'||mode==='distance_time'||mode==='rounds_time') ? String(block?.targetDurationSec||parseDurationTarget(block?.reps)||'') : '';
+  return Array.from({length:Number(block?.sets)||1},(_,i)=>({
     set:i+1,
-    kg,
-    repsDone: reps,
-    fatigue:'',
+    weightKg:weight,
+    reps,
+    durationSec:duration,
+    distanceKm:block?.targetDistanceKm?String(block.targetDistanceKm):'',
+    rounds:block?.targetRounds?String(block.targetRounds):'',
+    note:'',
     rpe:'',
     setType:'work',
     done:false
