@@ -14,13 +14,13 @@ const VERSION = 'v10.0 structured data';
 const STORE_KEY = 'AI_GYM_COACH_MARCO_V6';
 
 const EMPTY_REQUEST = {
-  schema: 'ai_gym_coach_request_v2',
+  schema: 'ai_gym_coach_request_v4',
   createdAt: '',
-  purpose: 'Brief per ChatGPT Coach. Prima fai domande se mancano dati, poi genera una scheda JSON importabile in AI Gym Coach Marco v6.',
+  purpose: 'Brief per ChatGPT Coach. Genera una scheda JSON v4 con metriche strutturate e almeno 3 alternative per ogni esercizio principale.',
   coachInstructions: {
     role: 'Agisci come coach palestra personale.',
     firstStep: 'Fai domande su obiettivo, peso, altezza, età, livello, giorni disponibili, tempo seduta, problemi fisici, attrezzi, preferenze, esercizi da evitare.',
-    secondStep: 'Quando hai abbastanza dati, genera SOLO un JSON valido ai_gym_coach_bundle_v3, senza testo fuori dal JSON.',
+    secondStep: 'Quando hai abbastanza dati, genera SOLO un JSON valido ai_gym_coach_bundle_v4. Ogni esercizio deve dichiarare tracking.mode e almeno 3 alternatives equivalenti e realistiche.',
     safety: 'Evita carichi massimali e tecniche complesse non supervisionate. Progressione graduale.'
   },
   athleteQuestions: [
@@ -68,7 +68,7 @@ const EMPTY_REQUEST = {
     rootFields: ['schema', 'createdAt', 'athlete', 'programs'],
     programFields: ['id', 'title', 'durationWeeks', 'goal', 'style', 'days'],
     dayFields: ['name', 'blocks'],
-    exerciseBlockFields: ['type','id','exerciseName','equipmentName','brand','line','imageUrl','localImageUri','imageLabel','targetMuscles','sets','reps','targetWeight','restSeconds','execution','notes','supersetGroup','circuit'],
+    exerciseBlockFields: ['type','id','exerciseName','equipmentName','brand','line','imageUrl','localImageUri','imageLabel','targetMuscles','sets','reps','targetWeight','targetDurationSec','targetDistanceKm','targetRounds','restSeconds','execution','notes','supersetGroup','tracking','alternatives','circuit'],
     supportedTypes: ['strength','bodyweight','amrap','emom','for_time','mobility','warmup','cooldown','circuit'],
     rules: [
       'programs deve essere un array',
@@ -80,11 +80,16 @@ const EMPTY_REQUEST = {
       'targetMuscles deve essere array di stringhe',
       'circuit deve essere array, anche vuoto',
       'imageUrl e localImageUri possono restare vuoti',
-      'targetWeight può essere “da impostare”, “corpo libero” o “40 kg”',
-      'reps deve essere testo leggibile tipo “8-10”, “12-15”, “30 sec”, “14 min”, “4 round”'
+      'tracking.mode deve essere uno tra weight_reps, reps, duration, distance_time, rounds_time',
+      'i valori numerici reali vengono registrati separatamente: peso in kg, ripetizioni, secondi, km o round',
+      'targetWeight può essere testo descrittivo ma deve contenere solo il riferimento di programmazione, non note operative',
+      'ogni esercizio principale deve avere almeno 3 alternatives',
+      'ogni alternativa deve indicare id, exerciseName, equipmentName, targetMuscles, sets, reps, restSeconds, tracking e reason',
+      'le alternative devono allenare lo stesso pattern/muscolo e poter essere usate se attrezzo occupato o non disponibile',
+      'reps può restare un range di programmazione tipo 8-10, ma il live workout registra un numero effettivo separato'
     ],
     importableExample: {
-      schema: 'ai_gym_coach_bundle_v3',
+      schema: 'ai_gym_coach_bundle_v4',
       createdAt: '2026-06-11T00:00:00.000Z',
       athlete: { name: 'Marco', goal: 'ricomposizione corporea', level: 'base/intermedio', notes: '' },
       programs: [{
@@ -108,11 +113,20 @@ const EMPTY_REQUEST = {
             targetMuscles: ['Petto','Tricipiti','Spalle'],
             sets: 4,
             reps: '8-10',
-            targetWeight: 'da impostare',
+            targetWeight: '40',
+            targetDurationSec: 0,
+            targetDistanceKm: 0,
+            targetRounds: 0,
             restSeconds: 90,
+            tracking: { mode:'weight_reps', weightUnit:'kg', repsUnit:'reps', durationUnit:'sec', distanceUnit:'km', roundsUnit:'round' },
             execution: 'Schiena aderente, scapole stabili, spingi senza bloccare completamente i gomiti.',
             notes: 'RPE 7, lascia 2 ripetizioni di margine.',
             supersetGroup: '',
+            alternatives: [
+              { id:'push-chest-press-panatta', exerciseName:'Chest Press Panatta', equipmentName:'Chest Press Panatta', targetMuscles:['Petto','Tricipiti','Spalle'], sets:4, reps:'8-10', targetWeight:'', restSeconds:90, tracking:{mode:'weight_reps'}, reason:'Usa se la macchina principale è occupata.' },
+              { id:'push-dumbbell-press', exerciseName:'Distensioni manubri su panca', equipmentName:'Panca + manubri', targetMuscles:['Petto','Tricipiti','Spalle'], sets:4, reps:'8-10', targetWeight:'', restSeconds:90, tracking:{mode:'weight_reps'}, reason:'Alternativa a pesi liberi con stesso pattern di spinta.' },
+              { id:'push-pushup', exerciseName:'Push-up', equipmentName:'Corpo libero', targetMuscles:['Petto','Tricipiti','Spalle'], sets:4, reps:'10-15', targetWeight:'corpo libero', restSeconds:60, tracking:{mode:'reps'}, reason:'Usa se non sono disponibili macchine o panche.' }
+            ],
             circuit: []
           }]
         }]
@@ -1920,12 +1934,17 @@ export default function App() {
             </Card>
 
             <Card title="Dati e backup">
-              <Text style={styles.muted}>Schede, storico, impostazioni, misure e foto progressi sono gestiti localmente. Esegui periodicamente un backup.</Text>
+              <Text style={styles.hero}>Collega una cartella stabile del telefono, ad esempio Download/GymCoachMarco. L’app mantiene lì un JSON aggiornato automaticamente.</Text>
+              <Text style={styles.muted}>{backupDirectoryUri ? '✓ Cartella esterna collegata' : '⚠ Nessuna cartella esterna collegata'}</Text>
+              {!!lastExternalBackupAt && <Text style={styles.muted}>Ultimo backup: {new Date(lastExternalBackupAt).toLocaleString()}</Text>}
               <View style={styles.row}>
-                <Btn text="Import JSON/Backup" onPress={importJson} />
-                <Btn text="Backup completo" secondary onPress={exportBackup} />
-                <Btn text="Export storico" secondary onPress={exportHistory} />
-                <Btn text="Reset app" danger onPress={()=>Alert.alert('Reset completo?', 'Cancella tutti i dati locali dell’app.', [{text:'Annulla',style:'cancel'},{text:'Reset',style:'destructive',onPress:resetAll}])} />
+                <Btn text="Collega cartella dati" onPress={connectDataFolder} />
+                <Btn text="Salva backup ora" secondary onPress={()=>writeExternalBackup(false)} />
+                <Btn text="Ripristina dalla cartella" secondary onPress={restoreFromDataFolder} />
+                <Btn text="Import JSON/Backup" secondary onPress={importJson} />
+                <Btn text="Esporta backup manuale" secondary onPress={exportBackup} />
+                <Btn text="Esporta storico JSON" secondary onPress={exportHistory} />
+                <Btn text="Reset app" danger onPress={()=>Alert.alert('Reset completo?', 'Cancella tutti i dati locali dell’app. Il backup esterno già creato non viene cancellato.', [{text:'Annulla',style:'cancel'},{text:'Reset',style:'destructive',onPress:resetAll}])} />
               </View>
             </Card>
           </View>
@@ -2007,7 +2026,8 @@ function ExerciseCard({block,index,edit,record,onUpdate,onDelete,onDuplicate,onM
       <View style={{flex:1}}>
         <Text style={styles.itemTitle}>{block.exerciseName}</Text>
         <Text style={styles.muted}>{block.equipmentName || 'Attrezzo non indicato'}</Text>
-        <Text style={styles.muted}>{block.sets} x {block.reps} · target {block.targetWeight} · {block.restSeconds}s</Text>
+        <Text style={styles.muted}>{block.sets} x {block.reps} · {trackingLabel(block)} · {block.restSeconds}s</Text>
+        <Text style={styles.muted}>{toArray(block.alternatives).length} alternative collegate</Text>
         <Text style={styles.muted}>Ultimo: {record?.lastWeight || '-'} · Suggerito: {record?.nextSuggestedWeight || block.targetWeight}</Text>
         {!!block.targetMuscles?.length && <View style={styles.chips}>{block.targetMuscles.map((m:string)=><Text key={m} style={styles.chip}>{m}</Text>)}</View>}
         {!!block.execution && <Text style={styles.execSmall}>{block.execution}</Text>}
