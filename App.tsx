@@ -133,7 +133,7 @@ const EMPTY_REQUEST = {
       }]
     }
   },
-  outputRequired: 'Dopo le domande e le risposte, genera SOLO JSON valido ai_gym_coach_bundle_v3 importabile nell’app. Nessun markdown, nessun commento fuori dal JSON.'
+  outputRequired: 'Genera SOLO JSON valido ai_gym_coach_bundle_v4 importabile nell’app. Nessun markdown, nessun commento fuori dal JSON. Ogni esercizio principale deve avere almeno 3 alternatives e tracking.mode esplicito.'
 };
 
 const BUILTIN_EXERCISES = [
@@ -1297,7 +1297,7 @@ export default function App() {
   }
 
   function addProgram() {
-    const copy = bundle ? JSON.parse(JSON.stringify(bundle)) : { schema:'ai_gym_coach_bundle_v3', createdAt:new Date().toISOString(), athlete:{name:'Marco'}, programs:[] };
+    const copy = bundle ? JSON.parse(JSON.stringify(bundle)) : { schema:'ai_gym_coach_bundle_v4', createdAt:new Date().toISOString(), athlete:{name:'Marco'}, programs:[] };
     copy.programs.push({
       id:`program-${Date.now()}`,
       title:'Nuova scheda',
