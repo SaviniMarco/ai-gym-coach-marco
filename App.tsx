@@ -436,6 +436,10 @@ export default function App() {
   const [exerciseHistoryOpen, setExerciseHistoryOpen] = useState(false);
   const [warmupOpen, setWarmupOpen] = useState(false);
   const [editingWorkoutId, setEditingWorkoutId] = useState<string|null>(null);
+  const [hydrated, setHydrated] = useState(false);
+  const [backupDirectoryUri, setBackupDirectoryUri] = useState('');
+  const [backupFileUri, setBackupFileUri] = useState('');
+  const [lastExternalBackupAt, setLastExternalBackupAt] = useState('');
   const timerRef = useRef<any>(null);
   const timerNotifiedRef = useRef(false);
 
@@ -525,32 +529,46 @@ export default function App() {
     AsyncStorage.getItem(STORE_KEY).then(raw => {
       if (!raw) return;
       try {
-        const s = JSON.parse(raw);
-        setBundle(s.bundle ? normalizeBundle(s.bundle) : null);
-        setProgramIndex(s.programIndex || 0);
-        setDayIndex(s.dayIndex || 0);
-        setHistory(toArray(s.history));
-        setRecords(s.records || {});
-        setCalendar(s.calendar || {});
-        setRequest(s.request || EMPTY_REQUEST);
-        setActiveWorkout(s.activeWorkout || null);
-        setCurrentIndex(Number.isFinite(s.currentIndex) ? s.currentIndex : 0);
-        setWorkoutNote(s.workoutNote || '');
-        setSettings({...{weeklyGoal:3, autoRest:true, timerHaptics:true, confirmFinish:true, defaultRestSeconds:90}, ...(s.settings||{})});
-        setBodyMetrics(toArray(s.bodyMetrics));
-        setProgressPhotos(toArray(s.progressPhotos));
-        if (Number.isFinite(s.restEndAt)) {
-          const remaining = Math.max(0, Math.ceil((s.restEndAt - Date.now()) / 1000));
-          setRestEndAt(remaining > 0 ? s.restEndAt : null);
+        const saved = JSON.parse(raw);
+        setBundle(saved.bundle ? normalizeBundle(saved.bundle) : null);
+        setProgramIndex(saved.programIndex || 0);
+        setDayIndex(saved.dayIndex || 0);
+        setHistory(toArray(saved.history));
+        setRecords(saved.records || {});
+        setCalendar(saved.calendar || {});
+        setRequest(saved.request || EMPTY_REQUEST);
+        setActiveWorkout(saved.activeWorkout || null);
+        setCurrentIndex(Number.isFinite(saved.currentIndex) ? saved.currentIndex : 0);
+        setWorkoutNote(saved.workoutNote || '');
+        setSettings({...{weeklyGoal:3,autoRest:true,timerHaptics:true,confirmFinish:true,defaultRestSeconds:90},...(saved.settings||{})});
+        setBodyMetrics(toArray(saved.bodyMetrics));
+        setProgressPhotos(toArray(saved.progressPhotos));
+        setEditingWorkoutId(saved.editingWorkoutId || null);
+        setBackupDirectoryUri(saved.backupDirectoryUri || '');
+        setBackupFileUri(saved.backupFileUri || '');
+        setLastExternalBackupAt(saved.lastExternalBackupAt || '');
+        if (Number.isFinite(saved.restEndAt)) {
+          const remaining=Math.max(0,Math.ceil((saved.restEndAt-Date.now())/1000));
+          setRestEndAt(remaining>0?saved.restEndAt:null);
           setRest(remaining);
         }
       } catch {}
-    });
+    }).finally(()=>setHydrated(true));
   }, []);
 
   useEffect(() => {
-    AsyncStorage.setItem(STORE_KEY, JSON.stringify({ bundle, programIndex, dayIndex, history, records, calendar, request, activeWorkout, currentIndex, restEndAt, workoutNote, settings, bodyMetrics, progressPhotos, editingWorkoutId })).catch(()=>null);
-  }, [bundle, programIndex, dayIndex, history, records, calendar, request, activeWorkout, currentIndex, restEndAt, workoutNote, settings, bodyMetrics, progressPhotos, editingWorkoutId]);
+    if (!hydrated) return;
+    AsyncStorage.setItem(STORE_KEY, JSON.stringify({
+      bundle,programIndex,dayIndex,history,records,calendar,request,activeWorkout,currentIndex,restEndAt,workoutNote,
+      settings,bodyMetrics,progressPhotos,editingWorkoutId,backupDirectoryUri,backupFileUri,lastExternalBackupAt
+    })).catch(()=>null);
+  }, [hydrated,bundle,programIndex,dayIndex,history,records,calendar,request,activeWorkout,currentIndex,restEndAt,workoutNote,settings,bodyMetrics,progressPhotos,editingWorkoutId,backupDirectoryUri,backupFileUri,lastExternalBackupAt]);
+
+  useEffect(() => {
+    if (!hydrated || !backupDirectoryUri) return;
+    const t=setTimeout(()=>{ writeExternalBackup(true).catch(()=>null); },1200);
+    return ()=>clearTimeout(t);
+  }, [hydrated,backupDirectoryUri,bundle,history,records,calendar,request,settings,bodyMetrics,activeWorkout]);
 
   useEffect(() => {
     if (timerRef.current) {
@@ -617,55 +635,157 @@ export default function App() {
     return { programs, days, exercises, planned, logs: history.length, volume: Math.round(volume) };
   }, [bundle, program, history, calendar]);
 
+  function buildBackupPayload() {
+    return {
+      schema:'ai_gym_backup_v2',
+      appVersion:VERSION,
+      exportedAt:new Date().toISOString(),
+      bundle,history,records,calendar,request,settings,bodyMetrics,
+      activeWorkout,currentIndex,workoutNote
+    };
+  }
+
+  function applyBackupData(data:any) {
+    const normalized=data?.bundle ? normalizeBundle(data.bundle) : bundle;
+    if (data?.bundle) setBundle(normalized);
+    setHistory(toArray(data?.history));
+    setRecords(data?.records || {});
+    setCalendar(data?.calendar || {});
+    setRequest(data?.request || EMPTY_REQUEST);
+    setSettings({...settings,...(data?.settings||{})});
+    setBodyMetrics(toArray(data?.bodyMetrics));
+    setActiveWorkout(data?.activeWorkout || null);
+    setCurrentIndex(Number.isFinite(data?.currentIndex)?data.currentIndex:0);
+    setWorkoutNote(data?.workoutNote || '');
+    setProgramIndex(0); setDayIndex(0);
+  }
+
+  function mergeHistoryBundle(data:any) {
+    const incoming=[...toArray(data?.workouts),...toArray(data?.exerciseLogs),...toArray(data?.history)];
+    setHistory((current:any[])=>{
+      const map=new Map<string,any>();
+      [...incoming,...current].forEach((x:any,i:number)=>{
+        const key=txt(x?.id || `${x?.kind||'log'}-${x?.date||i}-${x?.exercise||x?.dayName||''}`);
+        if(!map.has(key)) map.set(key,x);
+      });
+      return Array.from(map.values()).sort((a:any,b:any)=>new Date(b.date||0).getTime()-new Date(a.date||0).getTime());
+    });
+    setRecords((r:any)=>({...r,...(data?.records||{})}));
+    setBodyMetrics((m:any[])=>{
+      const map=new Map<string,any>();
+      [...toArray(data?.bodyMetrics),...m].forEach((x:any,i:number)=>map.set(txt(x?.id||`metric-${x?.date||i}`),x));
+      return Array.from(map.values()).sort((a:any,b:any)=>new Date(b.date||0).getTime()-new Date(a.date||0).getTime());
+    });
+    if(data?.settings) setSettings((x:any)=>({...x,...data.settings}));
+  }
+
   async function importJson() {
     try {
-      const res = await DocumentPicker.getDocumentAsync({ type:'*/*', copyToCacheDirectory:true });
-      if (res.canceled) return;
-      const uri = res.assets?.[0]?.uri;
-      if (!uri) throw new Error('File non selezionato.');
-      const text = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.UTF8 });
-      const data = JSON.parse(text);
-      if (data.schema === 'ai_gym_backup_v1') {
-        const normalized = normalizeBundle(data.bundle);
-        setBundle(normalized);
-        setHistory(toArray(data.history));
-        setRecords(data.records || {});
-        setCalendar(data.calendar || {});
-        setRequest(data.request || EMPTY_REQUEST);
-        setSettings(data.settings || settings);
-        setBodyMetrics(toArray(data.bodyMetrics));
-        setProgressPhotos(toArray(data.progressPhotos));
-        setProgramIndex(0); setDayIndex(0); setTab('schede');
-        Alert.alert('Backup importato', `Schede: ${normalized.programs.length}`);
+      const res=await DocumentPicker.getDocumentAsync({type:'application/json',copyToCacheDirectory:true});
+      if(res.canceled) return;
+      const uri=res.assets?.[0]?.uri;
+      if(!uri) throw new Error('File non selezionato.');
+      const text=await FileSystem.readAsStringAsync(uri,{encoding:FileSystem.EncodingType.UTF8});
+      const data=JSON.parse(text);
+      if(['ai_gym_backup_v1','ai_gym_backup_v2'].includes(data.schema)){
+        applyBackupData(data);
+        setTab('home');
+        Alert.alert('Backup ripristinato',`${toArray(data.history).filter((x:any)=>x.kind==='workout'||x.exercises).length} allenamenti caricati.`);
         return;
       }
-      const normalized = normalizeBundle(data);
-      setBundle(normalized);
-      setProgramIndex(0);
-      setDayIndex(0);
-      setTab('schede');
-      Alert.alert('Import completato', `Schede caricate: ${normalized.programs.length}.`);
+      if(data.schema==='ai_gym_history_bundle_v2'){
+        mergeHistoryBundle(data);
+        setTab('progress');
+        Alert.alert('Storico importato','Allenamenti, record e misure sono stati uniti ai dati presenti.');
+        return;
+      }
+      const normalized=normalizeBundle(data);
+      setBundle(normalized); setProgramIndex(0); setDayIndex(0); setTab('schede');
+      Alert.alert('Scheda importata',`Schede caricate: ${normalized.programs.length}.`);
+    } catch(e:any){ Alert.alert('Errore import',String(e?.message||e)); }
+  }
+
+  async function shareJson(filename:string,data:any) {
+    try {
+      const path=FileSystem.documentDirectory+filename;
+      await FileSystem.writeAsStringAsync(path,JSON.stringify(data,null,2));
+      if(await Sharing.isAvailableAsync()) await Sharing.shareAsync(path);
+      else Alert.alert('File creato',path);
+    } catch(e:any){ Alert.alert('Errore export',String(e?.message||e)); }
+  }
+
+  async function findOrCreateBackupFile(dirUri:string) {
+    const SAF=FileSystem.StorageAccessFramework;
+    const files=await SAF.readDirectoryAsync(dirUri);
+    const found=files.find((u:string)=>decodeURIComponent(u).toLowerCase().includes('gymcoachmarco_backup_latest'));
+    if(found) return found;
+    return await SAF.createFileAsync(dirUri,'GymCoachMarco_backup_latest','application/json');
+  }
+
+  async function writeExternalBackup(silent:boolean=false) {
+    if(!backupDirectoryUri) {
+      if(!silent) Alert.alert('Cartella non collegata','Scegli prima la cartella dati.');
+      return;
+    }
+    try {
+      const fileUri=backupFileUri || await findOrCreateBackupFile(backupDirectoryUri);
+      await FileSystem.writeAsStringAsync(fileUri,JSON.stringify(buildBackupPayload(),null,2),{encoding:FileSystem.EncodingType.UTF8});
+      if(fileUri!==backupFileUri) setBackupFileUri(fileUri);
+      const now=new Date().toISOString(); setLastExternalBackupAt(now);
+      if(!silent) Alert.alert('Backup salvato','Dati aggiornati nella cartella esterna.');
     } catch(e:any) {
-      Alert.alert('Errore import', String(e?.message || e));
+      if(!silent) Alert.alert('Errore backup',String(e?.message||e));
     }
   }
 
-  async function shareJson(filename:string, data:any) {
+  async function connectDataFolder() {
     try {
-      const path = FileSystem.documentDirectory + filename;
-      await FileSystem.writeAsStringAsync(path, JSON.stringify(data, null, 2));
-      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(path);
-      else Alert.alert('File creato', path);
-    } catch(e:any) { Alert.alert('Errore export', String(e?.message || e)); }
+      const SAF=FileSystem.StorageAccessFramework;
+      const p=await SAF.requestDirectoryPermissionsAsync();
+      if(!p.granted) return;
+      setBackupDirectoryUri(p.directoryUri); setBackupFileUri('');
+      const fileUri=await findOrCreateBackupFile(p.directoryUri);
+      setBackupFileUri(fileUri);
+      await FileSystem.writeAsStringAsync(fileUri,JSON.stringify(buildBackupPayload(),null,2),{encoding:FileSystem.EncodingType.UTF8});
+      setLastExternalBackupAt(new Date().toISOString());
+      Alert.alert('Cartella dati collegata','Da ora l’app aggiorna automaticamente il backup JSON in questa cartella.');
+    } catch(e:any){ Alert.alert('Errore cartella',String(e?.message||e)); }
   }
 
-  function exportRequest() { shareJson('richiesta_scheda_per_chatgpt_coach_v2.json', { ...request, createdAt: new Date().toISOString() }); }
-  function exportBackup() { shareJson('backup_ai_gym_marco.json', { schema:'ai_gym_backup_v1', bundle, history, records, calendar, request, settings, bodyMetrics, progressPhotos, exportedAt:new Date().toISOString() }); }
-  function exportHistory() { shareJson('storico_ai_gym_marco.json', { schema:'ai_gym_history_v1', history, records, calendar }); }
+  async function restoreFromDataFolder() {
+    try {
+      const SAF=FileSystem.StorageAccessFramework;
+      let dir=backupDirectoryUri;
+      if(!dir){
+        const p=await SAF.requestDirectoryPermissionsAsync();
+        if(!p.granted) return;
+        dir=p.directoryUri; setBackupDirectoryUri(dir);
+      }
+      const files=await SAF.readDirectoryAsync(dir);
+      const fileUri=files.find((u:string)=>decodeURIComponent(u).toLowerCase().includes('gymcoachmarco_backup_latest'));
+      if(!fileUri) return Alert.alert('Backup non trovato','Nella cartella scelta non trovo GymCoachMarco_backup_latest.json.');
+      const raw=await FileSystem.readAsStringAsync(fileUri,{encoding:FileSystem.EncodingType.UTF8});
+      const data=JSON.parse(raw);
+      if(!['ai_gym_backup_v1','ai_gym_backup_v2'].includes(data.schema)) throw new Error('File backup non compatibile.');
+      applyBackupData(data);
+      setBackupFileUri(fileUri); setLastExternalBackupAt(data.exportedAt||new Date().toISOString()); setTab('home');
+      Alert.alert('Dati ripristinati','Storico, record, misure e schede sono stati recuperati.');
+    } catch(e:any){ Alert.alert('Errore ripristino',String(e?.message||e)); }
+  }
+
+  function exportRequest(){ shareJson('richiesta_scheda_gym_coach_v4.json',{...request,schema:'ai_gym_coach_request_v4',createdAt:new Date().toISOString()}); }
+  function exportBackup(){ shareJson('backup_ai_gym_marco_v2.json',buildBackupPayload()); }
+  function exportHistory(){ shareJson('storico_ai_gym_marco_v2.json',{
+    schema:'ai_gym_history_bundle_v2',exportedAt:new Date().toISOString(),
+    workouts:history.filter((x:any)=>x.kind==='workout'||x.exercises),
+    exerciseLogs:history.filter((x:any)=>x.kind==='exercise'),records,bodyMetrics,settings
+  }); }
 
   async function resetAll() {
+    setBackupDirectoryUri(''); setBackupFileUri('');
     await AsyncStorage.removeItem(STORE_KEY);
-    setBundle(null); setProgramIndex(0); setDayIndex(0); setActiveWorkout(null); setHistory([]); setRecords({}); setCalendar({}); setRequest(EMPTY_REQUEST); setBodyMetrics([]); setProgressPhotos([]); setSettings({weeklyGoal:3, autoRest:true, timerHaptics:true, confirmFinish:true, defaultRestSeconds:90}); setTab('home');
+    setBundle(null);setProgramIndex(0);setDayIndex(0);setActiveWorkout(null);setHistory([]);setRecords({});setCalendar({});
+    setRequest(EMPTY_REQUEST);setBodyMetrics([]);setProgressPhotos([]);setSettings({weeklyGoal:3,autoRest:true,timerHaptics:true,confirmFinish:true,defaultRestSeconds:90});setTab('home');
   }
 
   function selectProgram(i:number) { setProgramIndex(i); setDayIndex(0); setActiveWorkout(null); }
