@@ -296,7 +296,7 @@ function normalizeBundle(input:any) {
   });
 
   return {
-    schema: 'ai_gym_coach_bundle_v3',
+    schema: 'ai_gym_coach_bundle_v4',
     createdAt: txt(input.createdAt, new Date().toISOString()),
     athlete: input.athlete || {},
     programs
@@ -464,6 +464,7 @@ export default function App() {
   const [backupDirectoryUri, setBackupDirectoryUri] = useState('');
   const [backupFileUri, setBackupFileUri] = useState('');
   const [lastExternalBackupAt, setLastExternalBackupAt] = useState('');
+  const [manualWorkoutDraft, setManualWorkoutDraft] = useState<any>({date:todayKey(),name:'Allenamento passato',duration:'60',note:''});
   const timerRef = useRef<any>(null);
   const timerNotifiedRef = useRef(false);
 
@@ -1072,6 +1073,29 @@ export default function App() {
     setCurrentIndex(0); setEditingWorkoutId(null); setWorkoutNote(''); setLivePickerAction('add'); setLivePickerOpen(true); setTab('live');
   }
 
+  function startManualPastWorkout() {
+    const date=txt(manualWorkoutDraft.date).trim();
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)) return Alert.alert('Data non valida','Usa il formato AAAA-MM-GG, ad esempio 2026-11-01.');
+    const iso=`${date}T12:00:00`;
+    setActiveWorkout({
+      id:`manual-workout-${Date.now()}`,
+      programTitle:'Storico manuale',
+      dayName:txt(manualWorkoutDraft.name,'Allenamento passato'),
+      startedAt:iso,
+      sessionDate:iso,
+      durationMinutesOverride:Math.max(0,num(manualWorkoutDraft.duration,60)),
+      manualEntry:true,
+      blocks:[]
+    });
+    setCurrentIndex(0);
+    setWorkoutNote(manualWorkoutDraft.note || '');
+    setEditingWorkoutId(null);
+    setFinishReviewOpen(false);
+    setLivePickerAction('add');
+    setLivePickerOpen(true);
+    setTab('live');
+  }
+
   function editSavedWorkout(item:any) {
     if (!item?.exercises?.length) return;
     setActiveWorkout({
@@ -1125,7 +1149,7 @@ export default function App() {
     if (!completed.length) {
       return Alert.alert('Nessun esercizio completato', 'Segna almeno un set come fatto prima di salvare.');
     }
-    const date = new Date().toISOString();
+    const date = activeWorkout.sessionDate || new Date().toISOString();
     const workoutId = activeWorkout.id || `workout-${Date.now()}`;
     const completedWithRecords = completed.map((e:any)=>{
       const key=exerciseKey(e);
@@ -1143,7 +1167,7 @@ export default function App() {
       exercises: completedWithRecords,
       summary: `${completedWithRecords.length}/${activeWorkout.blocks.length} esercizi completati`,
       note: workoutNote.trim(),
-      durationMinutes: Math.max(0, Math.round((Date.now() - new Date(activeWorkout.startedAt).getTime())/60000)),
+      durationMinutes: Number(activeWorkout.durationMinutesOverride) || Math.max(0, Math.round((Date.now() - new Date(activeWorkout.startedAt).getTime())/60000)),
       prs: completedWithRecords.flatMap((e:any)=>{
         const p=e.record?.prs||{}; const out:any[]=[];
         if(p.weight) out.push({exercise:e.exerciseName,type:'Peso',value:e.record.bestWeight});
@@ -1239,6 +1263,7 @@ export default function App() {
     const ex = copy.programs[programIndex].days[dayIndex].blocks[index];
     if (key === 'sets' || key === 'restSeconds') ex[key] = num(value, key === 'sets' ? 1 : 60);
     else if (key === 'targetMuscles') ex[key] = String(value).split(',').map(x=>x.trim()).filter(Boolean);
+    else if (key === 'trackingMode') ex.tracking = {...(ex.tracking||{}),mode:value};
     else ex[key] = value;
     setBundle(copy);
   }
@@ -1564,7 +1589,7 @@ export default function App() {
                 </View>
                 {!blocks.length && <Warn text="La scheda è caricata, ma questo giorno non ha esercizi leggibili. Puoi aggiungere esercizi manualmente." />}
                 {blocks.map((b:any, i:number)=>(
-                  <ExerciseCard key={b.id} block={b} index={i} edit={editMode} record={records[b.id]} onUpdate={updateExercise} onDelete={deleteExercise} onDuplicate={duplicateExercise} onMove={moveExercise} onGallery={()=>setExercisePhoto(i,false)} onCamera={()=>setExercisePhoto(i,true)} onCircuitUpdate={updateCircuitItem} onCircuitAdd={addCircuitItem} onCircuitDelete={deleteCircuitItem} />
+                  <ExerciseCard key={b.id} block={b} index={i} edit={editMode} record={records[exerciseKey(b)]} onUpdate={updateExercise} onDelete={deleteExercise} onDuplicate={duplicateExercise} onMove={moveExercise} onGallery={()=>setExercisePhoto(i,false)} onCamera={()=>setExercisePhoto(i,true)} onCircuitUpdate={updateCircuitItem} onCircuitAdd={addCircuitItem} onCircuitDelete={deleteCircuitItem} />
                 ))}
               </Card>
             )}
@@ -1876,6 +1901,15 @@ export default function App() {
               </ScrollView>
             </Card>
 
+            <Card title="Aggiungi allenamento passato">
+              <Text style={styles.muted}>Inserimento manuale completo: data e durata qui, poi esercizi e serie nel Live.</Text>
+              <Field label="Data (AAAA-MM-GG)" value={manualWorkoutDraft.date} onChange={(v:string)=>setManualWorkoutDraft({...manualWorkoutDraft,date:v})} />
+              <Field label="Nome allenamento" value={manualWorkoutDraft.name} onChange={(v:string)=>setManualWorkoutDraft({...manualWorkoutDraft,name:v})} />
+              <Field label="Durata minuti" value={manualWorkoutDraft.duration} onChange={(v:string)=>setManualWorkoutDraft({...manualWorkoutDraft,duration:v})} />
+              <Field label="Nota" value={manualWorkoutDraft.note} onChange={(v:string)=>setManualWorkoutDraft({...manualWorkoutDraft,note:v})} multi />
+              <Btn text="Inserisci esercizi e serie" onPress={startManualPastWorkout} />
+            </Card>
+
             <Card title="Storico allenamenti">
               {!completedWorkouts.length && <Text style={styles.muted}>Nessun allenamento salvato.</Text>}
               {completedWorkouts.slice(0,40).map((h:any)=>(
@@ -2040,6 +2074,7 @@ function ExerciseCard({block,index,edit,record,onUpdate,onDelete,onDuplicate,onM
             <Field label="Linea / zona palestra" value={block.line} onChange={(v:string)=>onUpdate(index,'line',v)} />
             <Field label="Serie" value={String(block.sets)} onChange={(v:string)=>onUpdate(index,'sets',v)} />
             <Field label="Reps / durata / round" value={block.reps} onChange={(v:string)=>onUpdate(index,'reps',v)} />
+            <Field label="Tracking (weight_reps / reps / duration / distance_time / rounds_time)" value={block.tracking?.mode || 'weight_reps'} onChange={(v:string)=>onUpdate(index,'trackingMode',v)} />
             <Field label="Peso target" value={block.targetWeight} onChange={(v:string)=>onUpdate(index,'targetWeight',v)} />
             <Field label="Recupero sec" value={String(block.restSeconds)} onChange={(v:string)=>onUpdate(index,'restSeconds',v)} />
             <Field label="Muscoli" value={toArray(block.targetMuscles).join(', ')} onChange={(v:string)=>onUpdate(index,'targetMuscles',v)} />
@@ -2073,7 +2108,7 @@ function ExerciseCard({block,index,edit,record,onUpdate,onDelete,onDuplicate,onM
 }
 
 function VolumeBars({history}:any) {
-  const values = toArray(history).filter((h:any)=>h.log).slice(0,8).reverse().map((h:any)=>toArray(h.log).reduce((s:number,x:any)=>s+(parseWeight(x.kg)||0)*(parseWeight(x.repsDone)||0),0));
+  const values = toArray(history).filter((h:any)=>h.log).slice(0,8).reverse().map((h:any)=>toArray(h.log).reduce((sum:number,x:any)=>sum+setWeightValue(x)*setRepsValue(x),0));
   const max = Math.max(1, ...values);
   if (!values.length) return <Text style={styles.muted}>Nessun dato volume.</Text>;
   return <View style={{marginTop:10}}>{values.map((v:number,i:number)=><View key={i} style={styles.barRow}><View style={[styles.bar,{width:`${Math.max(4, v/max*100)}%`}]} /><Text style={styles.barText}>{Math.round(v)}</Text></View>)}</View>;
