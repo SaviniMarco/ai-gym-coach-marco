@@ -509,7 +509,7 @@ export default function App() {
     const workouts=completedWorkouts.filter((h:any)=>new Date(h.date).getTime()>=cutoff);
     const exerciseLogs=history.filter((h:any)=>h.kind==='exercise' && new Date(h.date).getTime()>=cutoff);
     const sets=exerciseLogs.reduce((n:number,h:any)=>n+toArray(h.log).filter((x:any)=>x.done).length,0);
-    const volume=exerciseLogs.reduce((sum:number,h:any)=>sum+toArray(h.log).filter((x:any)=>x.done).reduce((a:number,x:any)=>a+(parseWeight(x.kg)||0)*(parseWeight(x.repsDone)||0),0),0);
+    const volume=exerciseLogs.reduce((sum:number,h:any)=>sum+toArray(h.log).filter((x:any)=>x.done).reduce((a:number,x:any)=>a+setWeightValue(x)*setRepsValue(x),0),0);
     const prs=workouts.reduce((n:number,h:any)=>n+toArray(h.prs).length,0);
     const minutes=workouts.reduce((n:number,h:any)=>n+(Number(h.durationMinutes)||0),0);
     return {workouts:workouts.length,sets,volume:Math.round(volume),prs,minutes};
@@ -631,7 +631,7 @@ export default function App() {
     const days = toArray(program?.days).length;
     const exercises = allBlocks.length;
     const planned = Object.values(calendar).reduce((a:number, v:any)=>a+(Array.isArray(v)?v.length:0),0);
-    const volume = history.reduce((sum:number, h:any)=>sum+toArray(h.log).reduce((s:number, x:any)=>s+(parseWeight(x.kg)||0)*(parseWeight(x.repsDone)||0),0),0);
+    const volume = history.reduce((sum:number,h:any)=>sum+toArray(h.log).reduce((acc:number,x:any)=>acc+setWeightValue(x)*setRepsValue(x),0),0);
     return { programs, days, exercises, planned, logs: history.length, volume: Math.round(volume) };
   }, [bundle, program, history, calendar]);
 
@@ -803,7 +803,7 @@ export default function App() {
     if (!activeWorkout) return {doneSets:0,totalSets:0,volume:0,doneExercises:0,totalExercises:0,durationMin:0};
     const allSets = toArray(activeWorkout.blocks).flatMap((b:any)=>toArray(b.log));
     const doneSets = allSets.filter((x:any)=>x.done);
-    const volume = doneSets.reduce((sum:number,x:any)=>sum + (parseWeight(x.kg)||0)*(parseWeight(x.repsDone)||0),0);
+    const volume = doneSets.reduce((sum:number,x:any)=>sum + setWeightValue(x)*setRepsValue(x),0);
     const doneExercises = toArray(activeWorkout.blocks).filter((b:any)=>toArray(b.log).some((x:any)=>x.done)).length;
     const durationMin = Math.max(0, Math.round((Date.now() - new Date(activeWorkout.startedAt).getTime())/60000));
     return {doneSets:doneSets.length,totalSets:allSets.length,volume:Math.round(volume),doneExercises,totalExercises:activeWorkout.blocks.length,durationMin};
@@ -887,6 +887,31 @@ export default function App() {
     if (!ex.log) ex.log = defaultLogFor(ex, records);
     ex.log[setIndex] = { ...ex.log[setIndex], [key]: value };
     setActiveWorkout(copy);
+  }
+
+  function adjustWorkoutNumeric(setIndex:number,key:string,delta:number,min:number=0,max:number=9999) {
+    if(!activeWorkout) return;
+    const copy=JSON.parse(JSON.stringify(activeWorkout));
+    const ex=copy.blocks?.[currentIndex];
+    if(!ex) return;
+    if(!ex.log) ex.log=defaultLogFor(ex,records);
+    const current=parseWeight(ex.log[setIndex]?.[key]) || 0;
+    const decimals=Math.abs(delta)<1 ? 1 : (Math.abs(delta)%1 ? 1 : 0);
+    const next=Math.max(min,Math.min(max,current+delta));
+    ex.log[setIndex]={...ex.log[setIndex],[key]:String(Number(next.toFixed(decimals)))};
+    setActiveWorkout(copy);
+  }
+
+  function previousSetSummary(ex:any,index:number) {
+    const p=previousExerciseLog(exerciseKey(ex))?.[index];
+    if(!p) return 'Prima: —';
+    const mode=txt(ex?.tracking?.mode || p?.trackingMode,'weight_reps');
+    if(mode==='weight_reps') return `Prima: ${setWeightValue(p)||'-'} kg × ${setRepsValue(p)||'-'} rip.`;
+    if(mode==='reps') return `Prima: ${setRepsValue(p)||'-'} rip.`;
+    if(mode==='duration') return `Prima: ${setDurationValue(p)||'-'} sec`;
+    if(mode==='distance_time') return `Prima: ${setDistanceValue(p)||'-'} km · ${setDurationValue(p)||'-'} sec`;
+    if(mode==='rounds_time') return `Prima: ${setRoundsValue(p)||'-'} round · ${setDurationValue(p)||'-'} sec`;
+    return 'Prima: —';
   }
 
   function toggleSet(setIndex:number) {
@@ -998,19 +1023,18 @@ export default function App() {
   }
 
   function addWarmupSets() {
-    if (!activeWorkout) return;
+    if(!activeWorkout) return;
     const copy=JSON.parse(JSON.stringify(activeWorkout));
     const ex=copy.blocks?.[currentIndex];
     if(!ex) return;
-    if(toArray(ex.log).some((x:any)=>x.setType==='warmup')) {
-      return Alert.alert('Riscaldamento già presente', 'Ci sono già serie di riscaldamento per questo esercizio.');
-    }
-    const workKg=parseWeight(ex.log?.find((x:any)=>x.setType!=='warmup')?.kg || suggestedWeightFor({...ex,id:exerciseKey(ex)}, records));
-    if(!workKg) return Alert.alert('Peso non disponibile', 'Inserisci prima il peso di lavoro.');
+    if(txt(ex?.tracking?.mode)!=='weight_reps') return Alert.alert('Warm-up non applicabile','Le serie automatiche sono disponibili per esercizi peso + ripetizioni.');
+    if(toArray(ex.log).some((x:any)=>x.setType==='warmup')) return Alert.alert('Riscaldamento già presente','Ci sono già serie di riscaldamento.');
+    const workKg=setWeightValue(ex.log?.find((x:any)=>x.setType!=='warmup')) || parseWeight(suggestedWeightFor({...ex,id:exerciseKey(ex)},records));
+    if(!workKg) return Alert.alert('Peso non disponibile','Inserisci prima il peso di lavoro.');
     const warmups=[
-      {set:0,kg:String(Math.round(workKg*0.4*2)/2),repsDone:'10',fatigue:'',rpe:'',setType:'warmup',done:false},
-      {set:0,kg:String(Math.round(workKg*0.6*2)/2),repsDone:'5',fatigue:'',rpe:'',setType:'warmup',done:false},
-      {set:0,kg:String(Math.round(workKg*0.75*2)/2),repsDone:'3',fatigue:'',rpe:'',setType:'warmup',done:false}
+      {set:0,weightKg:String(Math.round(workKg*0.4*2)/2),reps:'10',durationSec:'',distanceKm:'',rounds:'',note:'',rpe:'',setType:'warmup',done:false},
+      {set:0,weightKg:String(Math.round(workKg*0.6*2)/2),reps:'5',durationSec:'',distanceKm:'',rounds:'',note:'',rpe:'',setType:'warmup',done:false},
+      {set:0,weightKg:String(Math.round(workKg*0.75*2)/2),reps:'3',durationSec:'',distanceKm:'',rounds:'',note:'',rpe:'',setType:'warmup',done:false}
     ];
     ex.log=[...warmups,...toArray(ex.log)].map((x:any,i:number)=>({...x,set:i+1}));
     ex.sets=ex.log.length;
@@ -1079,7 +1103,12 @@ export default function App() {
     }
     const date = new Date().toISOString();
     const workoutId = activeWorkout.id || `workout-${Date.now()}`;
-    const completedWithRecords = completed.map((e:any)=>{ const key=exerciseKey(e); return {...e, record:computeRecord(e, records[key]), completedAt:date}; });
+    const completedWithRecords = completed.map((e:any)=>{
+      const key=exerciseKey(e);
+      const normalizedLog=toArray(e.log).map((x:any)=>serializeSet(x,e.tracking));
+      const normalizedExercise={...e,log:normalizedLog};
+      return {...normalizedExercise,record:computeRecord(normalizedExercise,records[key]),completedAt:date};
+    });
     const workoutLog = {
       id: workoutId,
       kind:'workout',
@@ -1096,6 +1125,7 @@ export default function App() {
         if(p.weight) out.push({exercise:e.exerciseName,type:'Peso',value:e.record.bestWeight});
         if(p.oneRM) out.push({exercise:e.exerciseName,type:'1RM stimato',value:e.record.estimated1RM});
         if(p.setVolume) out.push({exercise:e.exerciseName,type:'Volume serie',value:e.record.bestVolumeSet});
+        if(p.reps) out.push({exercise:e.exerciseName,type:'Ripetizioni',value:e.record.bestReps});
         return out;
       })
     };
