@@ -406,6 +406,16 @@ function mondayKey(dateInput:any) {
   return d.toISOString().slice(0,10);
 }
 
+function trackingLabel(ex:any) {
+  const mode=txt(ex?.tracking?.mode,'weight_reps');
+  if(mode==='weight_reps') return 'Peso (kg) + ripetizioni';
+  if(mode==='reps') return 'Ripetizioni';
+  if(mode==='duration') return 'Tempo (secondi)';
+  if(mode==='distance_time') return 'Distanza (km) + tempo';
+  if(mode==='rounds_time') return 'Round + tempo';
+  return mode;
+}
+
 export default function App() {
   const [tab, setTab] = useState<Tab>('home');
   const [bundle, setBundle] = useState<any|null>(null);
@@ -1615,8 +1625,9 @@ export default function App() {
                 {!!activeExercise().supersetGroup && <Text style={styles.supersetTag}>Superset {activeExercise().supersetGroup}</Text>}
 
                 <View style={styles.targetBox}>
-                  <Text style={styles.targetText}>Target: {activeExercise().sets} x {activeExercise().reps} · Recupero {activeExercise().restSeconds}s</Text>
-                  <Text style={styles.targetText}>Ultimo: {records[exerciseKey(activeExercise())]?.lastWeight || '-'} × {records[exerciseKey(activeExercise())]?.lastReps || '-'} · Suggerito: {suggestedWeightFor(activeExercise(), records) || 'da impostare'}</Text>
+                  <Text style={styles.metricModeBadge}>{trackingLabel(activeExercise())}</Text>
+                  <Text style={styles.targetText}>Target: {activeExercise().sets} serie · {activeExercise().reps || 'libero'} · Recupero {activeExercise().restSeconds}s</Text>
+                  {activeExercise().tracking?.mode==='weight_reps' && <Text style={styles.targetText}>Ultimo: {records[exerciseKey(activeExercise())]?.lastWeight ?? '-'} kg × {records[exerciseKey(activeExercise())]?.lastReps ?? '-'} rip. · Suggerito: {suggestedWeightFor(activeExercise(), records) || '-' } kg</Text>}
                   {!!records[exerciseKey(activeExercise())]?.estimated1RM && <Text style={styles.targetText}>1RM stimato: {records[exerciseKey(activeExercise())].estimated1RM} kg</Text>}
                 </View>
 
@@ -1627,7 +1638,7 @@ export default function App() {
                   <Small text="Storico" onPress={()=>setExerciseHistoryOpen(!exerciseHistoryOpen)} />
                   <Small text="↑" onPress={()=>moveLiveExercise(currentIndex,-1)} />
                   <Small text="↓" onPress={()=>moveLiveExercise(currentIndex,1)} />
-                  <Small text="Sostituisci" onPress={()=>{setLivePickerAction('replace');setLivePickerOpen(true);}} />
+                  <Small text={`Alternative (${toArray(activeExercise().alternatives).length || 0})`} onPress={()=>{setLivePickerAction('replace');setLivePickerOpen(true);}} />
                   <Small text="+ Esercizio" onPress={()=>{setLivePickerAction('add');setLivePickerOpen(true);}} />
                   <Small text="Rimuovi" danger onPress={()=>removeLiveExercise(currentIndex)} />
                 </View>
@@ -1648,6 +1659,22 @@ export default function App() {
                 {livePickerOpen && (
                   <View style={styles.livePicker}>
                     <Text style={styles.itemTitle}>{livePickerAction==='add' ? 'Aggiungi esercizio' : 'Sostituisci esercizio'}</Text>
+                    {livePickerAction==='replace' && toArray(activeExercise().alternatives).length>0 && (
+                      <View style={styles.plannedAlternatives}>
+                        <Text style={styles.sectionSub}>Alternative previste dalla scheda</Text>
+                        {toArray(activeExercise().alternatives).slice(0,6).map((b:any,i:number)=>(
+                          <TouchableOpacity key={(exerciseKey(b)||b.exerciseName)+'-planned-'+i} style={styles.plannedAlt} onPress={()=>replaceLiveExercise(b)}>
+                            <View style={{flex:1}}>
+                              <Text style={styles.itemTitle}>{i+1}. {b.exerciseName}</Text>
+                              <Text style={styles.muted}>{b.equipmentName || 'Corpo libero'} · {trackingLabel(b)}</Text>
+                              {!!b.reason && <Text style={styles.altReason}>{b.reason}</Text>}
+                            </View>
+                            <Text style={styles.altChoose}>Usa</Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    )}
+                    <Text style={styles.sectionSub}>{livePickerAction==='replace' ? 'Altre alternative dalla libreria' : 'Libreria esercizi'}</Text>
                     <TextInput style={styles.input} value={exerciseSearch} placeholder="Cerca esercizio, muscolo o attrezzo" placeholderTextColor="#7f8da8" onChangeText={setExerciseSearch} />
                     <View style={styles.rowSmall}>
                       {['Tutti','Macchine','Corpo libero','Pesi liberi'].map(x=><Small key={x} text={x} onPress={()=>setLiveTypeFilter(x)} />)}
@@ -1673,15 +1700,26 @@ export default function App() {
                     <View style={styles.setTopLine}>
                       <TouchableOpacity onPress={()=>cycleSetType(i)} style={styles.setTypePill}><Text style={styles.setTypeText}>{setTypeLabel(log.setType)}</Text></TouchableOpacity>
                       <Text style={styles.setNumber}>Serie {i+1}</Text>
-                      <Text style={styles.previousMini}>{(() => {const p=previousExerciseLog(exerciseKey(activeExercise()))?.[i]; return p?`Prima: ${p.kg||'-'} × ${p.repsDone||'-'}`:'Prima: —';})()}</Text>
+                      <Text style={styles.previousMini}>{previousSetSummary(activeExercise(),i)}</Text>
                     </View>
-                    <View style={styles.compactInputs}>
-                      <View style={styles.compactField}><Text style={styles.compactLabel}>KG</Text><TextInput keyboardType="decimal-pad" style={styles.compactInput} value={txt(log.kg)} placeholder="0" placeholderTextColor="#7f8da8" onChangeText={v=>updateWorkoutSet(i,'kg',v)} /></View>
-                      <View style={styles.compactField}><Text style={styles.compactLabel}>REPS</Text><TextInput keyboardType="number-pad" style={styles.compactInput} value={txt(log.repsDone)} placeholder="0" placeholderTextColor="#7f8da8" onChangeText={v=>updateWorkoutSet(i,'repsDone',v)} /></View>
-                      <View style={styles.compactField}><Text style={styles.compactLabel}>RPE</Text><TextInput keyboardType="number-pad" maxLength={2} style={styles.compactInput} value={txt(log.rpe)} placeholder="-" placeholderTextColor="#7f8da8" onChangeText={v=>updateWorkoutSet(i,'rpe',v)} /></View>
+                    <SetMetricInputs
+                      tracking={activeExercise().tracking}
+                      log={log}
+                      onUpdate={(key:string,value:string)=>updateWorkoutSet(i,key,value)}
+                      onAdjust={(key:string,delta:number,min?:number,max?:number)=>adjustWorkoutNumeric(i,key,delta,min,max)}
+                    />
+                    <View style={styles.setBottomRow}>
+                      <View style={{flex:1}}>
+                        <Text style={styles.compactLabel}>RPE 1–10</Text>
+                        <View style={styles.rpeRow}>
+                          <Small text="−" onPress={()=>adjustWorkoutNumeric(i,'rpe',-1,0,10)} />
+                          <TextInput selectTextOnFocus keyboardType="number-pad" maxLength={2} style={styles.rpeInput} value={txt(log.rpe)} placeholder="-" placeholderTextColor="#7f8da8" onChangeText={v=>updateWorkoutSet(i,'rpe',v)} />
+                          <Small text="+" onPress={()=>adjustWorkoutNumeric(i,'rpe',1,0,10)} />
+                        </View>
+                      </View>
                       <TouchableOpacity onPress={()=>toggleSet(i)} style={[styles.checkSet,log.done&&styles.checkSetDone]}><Text style={styles.checkSetText}>{log.done?'✓':'○'}</Text></TouchableOpacity>
                     </View>
-                    <TextInput style={styles.noteInline} value={txt(log.fatigue)} placeholder="Nota serie (opzionale)" placeholderTextColor="#7f8da8" onChangeText={v=>updateWorkoutSet(i,'fatigue',v)} />
+                    <TextInput style={styles.noteInline} value={txt(log.note ?? log.fatigue)} placeholder="Nota serie (facoltativa, non influenza i calcoli)" placeholderTextColor="#7f8da8" onChangeText={v=>updateWorkoutSet(i,'note',v)} />
                   </View>
                 ))}
 
@@ -1919,6 +1957,38 @@ function SettingToggle({label,value,onPress}:any) {
     <View style={[styles.toggle,value&&styles.toggleOn]}><View style={[styles.toggleDot,value&&styles.toggleDotOn]} /></View>
   </TouchableOpacity>;
 }
+function MetricBox({label,unit,value,placeholder,onChange,onMinus,onPlus,stepLabel}:any) {
+  return <View style={styles.metricBox}>
+    <Text style={styles.metricLabel}>{label}</Text>
+    <View style={styles.metricValueRow}>
+      <TouchableOpacity onPress={onMinus} style={styles.metricStep}><Text style={styles.metricStepText}>−</Text></TouchableOpacity>
+      <TextInput selectTextOnFocus keyboardType="decimal-pad" style={styles.metricInput} value={txt(value)} placeholder={placeholder||'0'} placeholderTextColor="#64748b" onChangeText={onChange} />
+      <TouchableOpacity onPress={onPlus} style={styles.metricStep}><Text style={styles.metricStepText}>+</Text></TouchableOpacity>
+    </View>
+    <Text style={styles.metricUnit}>{unit}{stepLabel ? ` · ${stepLabel}` : ''}</Text>
+  </View>;
+}
+
+function SetMetricInputs({tracking,log,onUpdate,onAdjust}:any) {
+  const mode=txt(tracking?.mode,'weight_reps');
+  return <View style={styles.metricGridLive}>
+    {mode==='weight_reps' && <>
+      <MetricBox label="PESO" unit="kg" value={log.weightKg ?? log.kg} placeholder="kg" stepLabel="±2,5" onChange={(v:string)=>onUpdate('weightKg',v)} onMinus={()=>onAdjust('weightKg',-2.5)} onPlus={()=>onAdjust('weightKg',2.5)} />
+      <MetricBox label="RIPETIZIONI" unit="rip." value={log.reps ?? log.repsDone} placeholder="rip." stepLabel="±1" onChange={(v:string)=>onUpdate('reps',v)} onMinus={()=>onAdjust('reps',-1)} onPlus={()=>onAdjust('reps',1)} />
+    </>}
+    {mode==='reps' && <MetricBox label="RIPETIZIONI" unit="rip." value={log.reps ?? log.repsDone} placeholder="rip." stepLabel="±1" onChange={(v:string)=>onUpdate('reps',v)} onMinus={()=>onAdjust('reps',-1)} onPlus={()=>onAdjust('reps',1)} />}
+    {mode==='duration' && <MetricBox label="TEMPO" unit="secondi" value={log.durationSec} placeholder="sec" stepLabel="±15" onChange={(v:string)=>onUpdate('durationSec',v)} onMinus={()=>onAdjust('durationSec',-15)} onPlus={()=>onAdjust('durationSec',15)} />}
+    {mode==='distance_time' && <>
+      <MetricBox label="DISTANZA" unit="km" value={log.distanceKm} placeholder="km" stepLabel="±0,1" onChange={(v:string)=>onUpdate('distanceKm',v)} onMinus={()=>onAdjust('distanceKm',-0.1)} onPlus={()=>onAdjust('distanceKm',0.1)} />
+      <MetricBox label="TEMPO" unit="secondi" value={log.durationSec} placeholder="sec" stepLabel="±30" onChange={(v:string)=>onUpdate('durationSec',v)} onMinus={()=>onAdjust('durationSec',-30)} onPlus={()=>onAdjust('durationSec',30)} />
+    </>}
+    {mode==='rounds_time' && <>
+      <MetricBox label="ROUND" unit="round" value={log.rounds} placeholder="round" stepLabel="±1" onChange={(v:string)=>onUpdate('rounds',v)} onMinus={()=>onAdjust('rounds',-1)} onPlus={()=>onAdjust('rounds',1)} />
+      <MetricBox label="TEMPO" unit="secondi" value={log.durationSec} placeholder="sec" stepLabel="±30" onChange={(v:string)=>onUpdate('durationSec',v)} onMinus={()=>onAdjust('durationSec',-30)} onPlus={()=>onAdjust('durationSec',30)} />
+    </>}
+  </View>;
+}
+
 
 function ExerciseImage({block,big}:any) {
   const uri = block.localImageUri || block.imageUrl;
@@ -2108,6 +2178,22 @@ const styles = StyleSheet.create({
   muscleTrack:{flex:1,height:10,borderRadius:999,backgroundColor:'#1d2b48',overflow:'hidden'},
   muscleFill:{height:'100%',backgroundColor:'#5eead4'},
   muscleCount:{width:24,textAlign:'right',color:'#f8fbff',fontWeight:'900'},
+  metricModeBadge:{alignSelf:'flex-start',backgroundColor:'#123044',color:'#5eead4',fontSize:11,fontWeight:'900',paddingHorizontal:8,paddingVertical:5,borderRadius:999,marginBottom:6},
+  plannedAlternatives:{backgroundColor:'#0c1a2b',borderRadius:14,padding:9,marginTop:8,marginBottom:8},
+  plannedAlt:{flexDirection:'row',alignItems:'center',gap:8,borderBottomWidth:1,borderBottomColor:'#23314f',paddingVertical:10},
+  altReason:{fontSize:11,color:'#cbd5e1',marginTop:3,lineHeight:15},
+  altChoose:{color:'#5eead4',fontWeight:'900'},
+  metricGridLive:{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:4},
+  metricBox:{width:'48%',backgroundColor:'#111b2f',borderRadius:14,padding:8,borderWidth:1,borderColor:'#2d3a58'},
+  metricLabel:{fontSize:10,fontWeight:'900',color:'#cbd5e1',marginBottom:6},
+  metricValueRow:{flexDirection:'row',alignItems:'center',gap:5},
+  metricStep:{width:34,height:42,borderRadius:10,backgroundColor:'#1d2b48',alignItems:'center',justifyContent:'center'},
+  metricStepText:{fontSize:20,fontWeight:'900',color:'#f8fbff'},
+  metricInput:{flex:1,minWidth:52,height:42,borderRadius:10,backgroundColor:'#07101e',color:'#f8fbff',fontSize:18,fontWeight:'900',textAlign:'center',borderWidth:1,borderColor:'#334155'},
+  metricUnit:{fontSize:9,color:'#94a3b8',textAlign:'center',marginTop:5},
+  setBottomRow:{flexDirection:'row',alignItems:'flex-end',gap:10,marginTop:9},
+  rpeRow:{flexDirection:'row',alignItems:'center',gap:5},
+  rpeInput:{width:54,height:38,borderRadius:10,backgroundColor:'#111b2f',color:'#f8fbff',fontWeight:'900',fontSize:16,textAlign:'center',borderWidth:1,borderColor:'#2d3a58'},
   nav:{backgroundColor:'#07101e',borderTopWidth:1,borderTopColor:'#23314f',paddingTop:8,paddingBottom:64,paddingHorizontal:6,flexDirection:'row',minHeight:116},
   tab:{flex:1,alignItems:'center',justifyContent:'center',paddingVertical:12,borderRadius:14,minHeight:46},
   tabActive:{backgroundColor:'#5eead4'},
