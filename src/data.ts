@@ -1,9 +1,9 @@
 // Dati statici: brief per ChatGPT Coach e libreria esercizi di base.
 
-export const VERSION = 'v11.0';
+export const VERSION = 'v12.0';
 export const STORE_KEY = 'AI_GYM_COACH_MARCO_V6';
 
-export const DEFAULT_SETTINGS = {weeklyGoal:3, autoRest:true, timerHaptics:true, timerNotification:true, keepAwake:true, confirmFinish:true, defaultRestSeconds:90};
+export const DEFAULT_SETTINGS = {weeklyGoal:3, autoRest:true, timerHaptics:true, timerNotification:true, keepAwake:true, confirmFinish:true, defaultRestSeconds:90, showRpe:false, themeAccent:'lime', themeBg:'grafite'};
 
 export const EMPTY_REQUEST = {
   schema: 'ai_gym_coach_request_v4',
@@ -60,7 +60,7 @@ export const EMPTY_REQUEST = {
     rootFields: ['schema', 'createdAt', 'athlete', 'programs'],
     programFields: ['id', 'title', 'durationWeeks', 'goal', 'style', 'days'],
     dayFields: ['name', 'blocks'],
-    exerciseBlockFields: ['type','id','exerciseName','equipmentName','brand','line','imageUrl','localImageUri','imageLabel','targetMuscles','sets','reps','targetWeight','targetDurationSec','targetDistanceKm','targetRounds','restSeconds','execution','notes','supersetGroup','tracking','alternatives','circuit'],
+    exerciseBlockFields: ['type','id','exerciseName','equipmentName','brand','line','imageUrl','localImageUri','imageLabel','targetMuscles','sets','reps','targetWeight','targetDurationSec','targetDistanceKm','targetRounds','restSeconds','execution','notes','supersetGroup','videoUrl','tracking','alternatives','circuit'],
     supportedTypes: ['strength','bodyweight','amrap','emom','for_time','mobility','warmup','cooldown','circuit'],
     rules: [
       'programs deve essere un array',
@@ -78,7 +78,11 @@ export const EMPTY_REQUEST = {
       'ogni esercizio principale deve avere almeno 3 alternatives',
       'ogni alternativa deve indicare id, exerciseName, equipmentName, targetMuscles, sets, reps, restSeconds, tracking e reason',
       'le alternative devono allenare lo stesso pattern/muscolo e poter essere usate se attrezzo occupato o non disponibile',
-      'reps può restare un range di programmazione tipo 8-10, ma il live workout registra un numero effettivo separato'
+      'reps può restare un range di programmazione tipo 8-10, ma il live workout registra un numero effettivo separato',
+      'targetWeight deve essere SOLO un numero in kg (es. 40) oppure vuoto: niente testo, niente unità, niente frasi tipo "carico di prova"',
+      'le alternative vanno SOLO nell’array alternatives, mai scritte dentro execution o notes',
+      'execution contiene solo la tecnica (max 2-3 frasi); i link video vanno in videoUrl; indicazioni di carico/RIR vanno in notes (1 frase)',
+      'i giorni vanno in ordine di esecuzione: l’app propone automaticamente il giorno successivo all’ultimo fatto'
     ],
     importableExample: {
       schema: 'ai_gym_coach_bundle_v4',

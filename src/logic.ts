@@ -72,10 +72,14 @@ function normalizeExerciseCore(b:any, pathId:string, includeAlternatives:boolean
   const type = txt(b?.type || b?.category || (circuit.length ? 'circuit' : 'strength'), 'strength');
   const labelSource = b?.imageLabel || b?.label || b?.exerciseName || b?.name || b?.title || 'EX';
   const tracking = inferTracking({...b,type}, circuit.length);
-  const alternatives = includeAlternatives ? toArray(b?.alternatives || b?.alternativeExercises || b?.substitutions || b?.alternative).slice(0,8).map((a:any,i:number)=>{
-    const alt = normalizeExerciseCore(a, `${pathId}-alt-${i+1}`, false);
-    return {...alt, reason:txt(a?.reason || a?.useWhen || a?.why || 'Alternativa equivalente')};
+  const rawAlts = toArray(b?.alternatives || b?.alternativeExercises || b?.alternative_exercises || b?.substitutions || b?.alternative || b?.alternative_esercizi || b?.sostituzioni || b?.alternatives_list);
+  const textAlts = !rawAlts.length ? extractTextAlternatives([b?.execution, b?.instructions, b?.notes, b?.note, b?.description].map((x:any)=>txt(x)).join('\n')) : [];
+  const alternatives = includeAlternatives ? [...rawAlts, ...textAlts].slice(0,8).map((a0:any,i:number)=>{
+    const a = typeof a0 === 'string' ? {exerciseName:a0} : a0;
+    const alt = normalizeExerciseCore({sets:b?.sets, reps:b?.reps, restSeconds:b?.restSeconds, targetMuscles:b?.targetMuscles, tracking:b?.tracking, type:b?.type, ...a}, `${pathId}-alt-${i+1}`, false);
+    return {...alt, reason:txt(a?.reason || a?.useWhen || a?.why || (a0?.fromText ? 'Indicata nelle note della scheda' : 'Alternativa equivalente'))};
   }) : [];
+  const videoUrl = txt(b?.videoUrl || b?.video || b?.youtube || b?.videoLink) || extractUrls(txt(b?.execution) + ' ' + txt(b?.notes))[0] || '';
   const repsRaw = b?.reps ?? b?.ripetizioni ?? b?.duration ?? b?.time;
   return {
     type,
@@ -99,6 +103,7 @@ function normalizeExerciseCore(b:any, pathId:string, includeAlternatives:boolean
     execution: txt(b?.execution || b?.instructions || b?.howTo || b?.description),
     notes: txt(b?.notes || b?.note),
     supersetGroup: txt(b?.supersetGroup),
+    videoUrl,
     tracking,
     alternatives,
     circuit
@@ -341,30 +346,86 @@ export function suggestedWeightFor(block:any, records:any) {
   return numericString(rec?.nextSuggestedWeight || rec?.lastWeight || block?.targetWeight);
 }
 
-/** Serie precompilate: peso suggerito, ripetizioni = minimo del range (o valore della volta scorsa). */
+/**
+ * Serie nuove: i campi restano VUOTI; i suggerimenti (peso consigliato, ripetizioni, durata)
+ * stanno in hint* e vengono mostrati come testo grigio. Quando spunti la serie,
+ * i campi vuoti prendono il valore suggerito. Niente da cancellare a mano.
+ */
 export function defaultLogFor(block:any, records:any, previousLog:any[] = []) {
   const mode = txt(block?.tracking?.mode,'weight_reps');
-  const weight = mode === 'weight_reps' ? suggestedWeightFor(block, records) : '';
   const range = repRange(block?.reps);
   const prevWork = toArray(previousLog).filter((x:any)=>x?.setType !== 'warmup');
   const durationSecs = (mode==='duration' || mode==='distance_time' || mode==='rounds_time') ? (Number(block?.targetDurationSec) || parseDurationTarget(block?.reps) || 0) : 0;
-  const duration = durationSecs ? fmt(durationSecs) : '';
+  const hintWeight = mode === 'weight_reps' ? suggestedWeightFor(block, records) : '';
   return Array.from({length: Math.max(1, Number(block?.sets)||1)}, (_,i)=>{
-    const prevReps = setRepsValue(prevWork[i]);
-    const reps = (mode==='weight_reps' || mode==='reps') ? String(range ? range.low : (prevReps || '')) : '';
+    const p = prevWork[i] || prevWork[prevWork.length-1];
+    const hintReps = (mode==='weight_reps' || mode==='reps') ? String(setRepsValue(p) || (range ? range.low : 0) || '') : '';
     return {
-      set: i+1,
-      weightKg: weight,
-      reps: reps === '0' ? '' : reps,
-      durationSec: duration,
-      distanceKm: block?.targetDistanceKm ? String(block.targetDistanceKm) : '',
-      rounds: block?.targetRounds ? String(block.targetRounds) : '',
-      note: '',
-      rpe: '',
-      setType: 'work',
-      done: false
+      set: i+1, setType: 'work', done: false,
+      weightKg: '', reps: '', durationSec: '', distanceKm: '', rounds: '', rpe: '', note: '',
+      hintWeight,
+      hintReps,
+      hintDuration: durationSecs ? fmt(durationSecs) : (setDurationValue(p) ? fmt(setDurationValue(p)) : ''),
+      hintDistance: block?.targetDistanceKm ? String(block.targetDistanceKm) : (setDistanceValue(p) ? String(setDistanceValue(p)) : ''),
+      hintRounds: block?.targetRounds ? String(block.targetRounds) : (setRoundsValue(p) ? String(setRoundsValue(p)) : '')
     };
   });
+}
+
+const HINT_OF:any = {weightKg:'hintWeight', reps:'hintReps', durationSec:'hintDuration', distanceKm:'hintDistance', rounds:'hintRounds'};
+export function hintKey(field:string) { return HINT_OF[field]; }
+/** Alla spunta: i campi vuoti prendono il suggerimento. */
+export function fillFromHints(x:any) {
+  const out = {...x};
+  Object.keys(HINT_OF).forEach(k => { if (!txt(out[k]).trim() && txt(out[HINT_OF[k]]).trim()) out[k] = out[HINT_OF[k]]; });
+  return out;
+}
+/** Valore numerico pulito o stringa vuota: "51 kg" → "51", "12-15" → "" (un range non è un valore eseguito). */
+export function cleanNumber(v:any) {
+  const t = txt(v).trim().replace(',', '.');
+  if (!t) return '';
+  const m = t.match(/^(\d+(?:\.\d+)?)\s*(kg|rip\.?|reps?|km|x)?$/i);
+  return m ? String(Number(m[1])) : '';
+}
+export function cleanDuration(v:any) {
+  const t = txt(v).trim();
+  if (!t) return '';
+  if (/^\d+\s*[:'.]\s*\d{1,2}$/.test(t) || /^\d+$/.test(t)) return fmt(parseDurationInput(t));
+  return '';
+}
+export function sanitizeLogEntry(x:any) {
+  if (!x || typeof x !== 'object') return x;
+  return {...x, weightKg:cleanNumber(x.weightKg ?? x.kg), reps:cleanNumber(x.reps ?? x.repsDone), distanceKm:cleanNumber(x.distanceKm), rounds:cleanNumber(x.rounds), rpe:cleanNumber(x.rpe), durationSec:cleanDuration(x.durationSec)};
+}
+
+// ---------- Testi della scheda ----------
+export function extractUrls(text:string) { return (txt(text).match(/https?:\/\/[^\s)]+/g) || []); }
+/** Testo senza link (i video diventano un pulsante a parte). */
+export function stripUrls(text:string) { return txt(text).replace(/\s*(Guida video[^:]*:)?\s*https?:\/\/[^\s)]+/gi, '').replace(/\s{2,}/g, ' ').trim(); }
+/** "Sostituzione se occupato: Croci ai cavi con carico leggero." → ["Croci ai cavi con carico leggero"] */
+export function extractTextAlternatives(text:string) {
+  const out:any[] = [];
+  const re = /(?:sostituzion[ei]|alternativ[ae]|in alternativa|se (?:la macchina |l'attrezzo |l’attrezzo )?(?:è )?occupat[oa])[^:\n]{0,40}:\s*([^.\n]+)/gi;
+  let m:any;
+  while ((m = re.exec(txt(text)))) {
+    m[1].split(/\s+oppure\s+|\s+o\s+|;|\/|,\s*(?=[A-ZÀ-Ý])/).map((x:string)=>x.trim()).filter((x:string)=>x.length > 2 && x.length < 80)
+      .forEach((name:string)=>{ if (!out.some(o=>o.exerciseName.toLowerCase()===name.toLowerCase())) out.push({exerciseName:name, fromText:true}); });
+  }
+  return out;
+}
+
+// ---------- Prossimo allenamento ----------
+/** Guarda l'ultimo allenamento fatto e propone il giorno successivo della stessa scheda. */
+export function nextWorkoutFor(bundle:any, history:any[]) {
+  const programs = toArray(bundle?.programs);
+  if (!programs.length) return null;
+  const last = toArray(history).filter((h:any)=>h?.kind==='workout').sort((a:any,b:any)=>new Date(b.date).getTime()-new Date(a.date).getTime())
+    .find((w:any)=>programs.some((p:any)=>p.title === w.programTitle && toArray(p.days).some((d:any)=>d.name === w.dayName)));
+  if (!last) return {programIndex:0, dayIndex:0, last:null};
+  const pIdx = programs.findIndex((p:any)=>p.title === last.programTitle && toArray(p.days).some((d:any)=>d.name === last.dayName));
+  const days = toArray(programs[pIdx].days);
+  const dIdx = days.findIndex((d:any)=>d.name === last.dayName);
+  return {programIndex:pIdx, dayIndex:(dIdx + 1) % days.length, last};
 }
 
 export function trackingLabel(ex:any) {
@@ -413,7 +474,7 @@ export function plateList(totalWeight:any, barWeight:any) {
 
 // ---------- Migrazione dati (v6 → v10 → v11) ----------
 // Porta qualsiasi stato salvato alla struttura corrente. Regola: non cancella mai dati sconosciuti.
-export const DATA_VERSION = 11;
+export const DATA_VERSION = 12;
 
 export function migrateState(saved:any) {
   const s = saved && typeof saved === 'object' ? {...saved} : {};
@@ -444,9 +505,16 @@ export function migrateState(saved:any) {
     toArray(w.exercises).forEach((e:any) => history.push(exerciseEntry(w, e)));
   });
 
+  // v12: l'allenamento in corso non deve contenere testo nei campi numerici ("51 kg", "12-15")
+  let activeWorkout = s.activeWorkout && typeof s.activeWorkout === 'object' ? {...s.activeWorkout} : null;
+  if (activeWorkout) {
+    activeWorkout.blocks = toArray(activeWorkout.blocks).map((b:any)=>({...b, log: toArray(b.log).map((x:any)=>x?.done ? x : sanitizeLogEntry(x))}));
+  }
+
   return {
     ...s,
     dataVersion: DATA_VERSION,
+    activeWorkout,
     bundle,
     history: sortByDateDesc(history),
     calendar: s.calendar && typeof s.calendar === 'object' ? s.calendar : {},

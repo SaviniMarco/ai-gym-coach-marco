@@ -29,7 +29,10 @@ Legenda: ✅ fatto · 🟡 parziale · ⬜ da fare · 📱 da verificare sul tel
 | Riscaldamento, RPE, tipo di serie | ✅ | Il riscaldamento non conta nel volume né nei record |
 | Allenamento libero | ✅ | |
 | Riepilogo e conferma prima del salvataggio | ✅ | Pannello Riepilogo |
-| Inserimento numerico senza cancellare valori | ✅ | Tastiera numerica + selezione completa al tocco |
+| Inserimento numerico senza cancellare valori | ✅ | v0.12: campi vuoti, suggerimento in grigio, ✓ lo applica |
+| Prossimo allenamento automatico | ✅ | Giorno successivo all'ultimo fatto (`nextWorkoutFor`) |
+| Alternative solo dalla scheda + rigenerazione | ✅ | Anche quelle scritte nel testo; export "Rigenera scheda" |
+| Colori personalizzabili | ✅ | Altro → Aspetto |
 | Sostituzione esercizio in sessione | ✅ | Alternative della scheda + libreria; l'originale resta tra le alternative |
 | Editor completo esercizi + alternative | ✅ | Schede → Modifica |
 | Controllo ≥ 3 alternative | ✅ | Avviso all'import, nel giorno e su ogni esercizio |

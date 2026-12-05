@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  fillFromHints, cleanNumber, extractTextAlternatives, nextWorkoutFor, stripUrls,
   normalizeBundle, computeRecord, rebuildRecords, defaultLogFor, repRange, localDateKey, mondayKey,
   logVolume, plateList, parseDurationTarget, inferTracking
 } from '../src/logic.ts';
@@ -57,11 +58,16 @@ test('rebuildRecords ricostruisce in ordine cronologico', () => {
   assert.equal(r.a.prs.weight, true);
 });
 
-test('prefill serie: peso suggerito e minimo del range', () => {
-  const log = defaultLogFor({id:'x', sets:3, reps:'8-12', targetWeight:'40', tracking:{mode:'weight_reps'}}, {});
+test('serie nuove: campi vuoti, suggerimenti solo come hint', () => {
+  const log = defaultLogFor({id:'x', sets:3, reps:'8-12', targetWeight:'40 kg', tracking:{mode:'weight_reps'}}, {});
   assert.equal(log.length, 3);
-  assert.equal(log[0].weightKg, '40');
-  assert.equal(log[0].reps, '8');
+  assert.equal(log[0].weightKg, '');
+  assert.equal(log[0].reps, '');
+  assert.equal(log[0].hintWeight, '40');
+  assert.equal(log[0].hintReps, '8');
+  const done = fillFromHints({...log[0], reps:'10'});
+  assert.equal(done.weightKg, '40');
+  assert.equal(done.reps, '10', 'il valore scritto vince sul suggerimento');
 });
 
 test('normalizeBundle accetta v4 e rende univoci gli id duplicati', () => {
@@ -99,7 +105,7 @@ test('migrazione: i dati vecchi non si perdono', () => {
     unknownField: 'resta'
   };
   const m = migrateState(legacy);
-  assert.equal(m.dataVersion, 11);
+  assert.equal(m.dataVersion, 12);
   assert.equal(m.unknownField, 'resta');
   assert.equal(m.bundle.programs[0].title, 'Vecchia');
   assert.equal(m.history.filter((h:any)=>h.kind==='workout').length, 1);
@@ -121,4 +127,41 @@ test('il template schemas/ v4 si importa con alternative e tracking', () => {
   assert.equal(ex.tracking.mode, 'weight_reps');
   assert.ok(ex.alternatives.length >= 3);
   assert.equal(ex.alternatives[2].tracking.mode, 'reps');
+});
+
+test('pulizia campi: niente testo nei numeri', () => {
+  assert.equal(cleanNumber('51 kg'), '51');
+  assert.equal(cleanNumber('12-15'), '');
+  assert.equal(cleanNumber('da impostare'), '');
+  assert.equal(cleanNumber('47,5'), '47.5');
+});
+
+test('migrazione v12 ripulisce l’allenamento in corso', () => {
+  const m = migrateState({activeWorkout:{blocks:[{log:[{weightKg:'51 kg', reps:'12-15', done:false}, {weightKg:50, reps:15, done:true}]}]}});
+  assert.equal(m.dataVersion, 12);
+  assert.equal(m.activeWorkout.blocks[0].log[0].weightKg, '51');
+  assert.equal(m.activeWorkout.blocks[0].log[0].reps, '');
+  assert.equal(m.activeWorkout.blocks[0].log[1].reps, 15, 'le serie già fatte non si toccano');
+});
+
+test('alternative scritte nel testo della scheda vengono riconosciute', () => {
+  const alts = extractTextAlternatives('RIR 2. Sostituzione se occupato: Croci ai cavi con carico leggero. Fonte foto: x');
+  assert.deepEqual(alts.map((a:any)=>a.exerciseName), ['Croci ai cavi con carico leggero']);
+  const b = normalizeBundle({programs:[{days:[{blocks:[{exerciseName:'Pectoral', execution:'Alternativa: Push-up oppure Chest press', alternatives:[]}]}]}]});
+  assert.equal(b.programs[0].days[0].blocks[0].alternatives.length, 2);
+  const s2 = normalizeBundle({programs:[{days:[{blocks:[{exerciseName:'Lat', alternatives:['Pulley', 'Trazioni assistite', 'Rematore']}]}]}]});
+  assert.equal(s2.programs[0].days[0].blocks[0].alternatives[2].exerciseName, 'Rematore');
+});
+
+test('link video separati dal testo', () => {
+  const b = normalizeBundle({programs:[{days:[{blocks:[{exerciseName:'X', execution:'Spingi. Guida video (ricerca): https://www.youtube.com/results?search_query=x'}]}]}]});
+  assert.ok(b.programs[0].days[0].blocks[0].videoUrl.startsWith('https://www.youtube.com'));
+  assert.equal(stripUrls('Spingi. Guida video (ricerca): https://youtu.be/x'), 'Spingi.');
+});
+
+test('prossimo allenamento = giorno dopo l’ultimo fatto', () => {
+  const bundle = {programs:[{title:'A', days:[{name:'G1'},{name:'G2'},{name:'G3'}]}]};
+  assert.equal(nextWorkoutFor(bundle, [{kind:'workout', date:'2026-12-01', programTitle:'A', dayName:'G1'}, {kind:'workout', date:'2026-12-03', programTitle:'A', dayName:'G2'}]).dayIndex, 2);
+  assert.equal(nextWorkoutFor(bundle, [{kind:'workout', date:'2026-12-03', programTitle:'A', dayName:'G3'}]).dayIndex, 0);
+  assert.equal(nextWorkoutFor(bundle, []).dayIndex, 0);
 });

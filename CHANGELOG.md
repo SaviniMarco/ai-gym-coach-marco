@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.12.0 — 2026-12-05
+
+### Inserimento serie
+- I campi non vengono più precompilati con testo ("51 kg", "12-15"): restano vuoti e il valore suggerito si vede in grigio. Con ✓ si usa il suggerimento, altrimenti scrivi il tuo valore.
+- Nuova tabella serie, una riga per serie (# · prima · kg · rip. · ✓): tocca "prima" per copiare l'ultima volta e tocca il numero per riscaldamento, drop o cedimento.
+- −2,5/+2,5 kg su tutte le serie ancora da fare. Colonna RPE facoltativa (Altro → Impostazioni). Nota per esercizio al posto della nota per serie.
+- Migrazione dati v12: ripulisce l'allenamento in corso salvato con testo nei campi numerici.
+
+### Scheda
+- La Home propone da sola il prossimo allenamento: il giorno successivo all'ultimo fatto della stessa scheda.
+- Le alternative mostrate sono solo quelle della scheda. Vengono riconosciute anche se ChatGPT le ha scritte nel testo ("Sostituzione se occupato: …") o come semplice elenco di nomi.
+- Se mancano alternative: pulsante "Rigenera scheda con ChatGPT", che esporta scheda attuale + elenco esercizi senza alternative + regole.
+- Testo esecuzione compresso (Mostra tutto); i link video diventano un pulsante "Guarda il video".
+- Il brief per ChatGPT chiede targetWeight solo numerico, alternative solo nell'array, link in `videoUrl`.
+
+### Aspetto
+- Nuovo design (grafite + lime), hero card in Home.
+- Colori personalizzabili in Altro → Aspetto: 10 colori principali o un colore a scelta (#rrggbb), 4 sfondi.
+
 ## v0.11.0 — 2026-12-05
 
 ### Dati e backup (P0)

@@ -289,3 +289,68 @@ export function RestBar({seconds, finished, onAdd, onSkip, onOpen}:any) {
     <TouchableOpacity style={[S.restBtn, finished && {backgroundColor:C.accentInk}]} onPress={onSkip}><Text style={S.restBtnText}>{finished ? 'OK' : 'Salta'}</Text></TouchableOpacity>
   </TouchableOpacity>;
 }
+
+// ---------- Tabella serie (una riga per serie) ----------
+const BADGE:any = {warmup:'R', drop:'D', failure:'C'};
+const BADGE_COLOR:any = {warmup:C.warnText, drop:C.violet, failure:C.danger};
+
+function Cell({value, hint, done, onChange, onBlur, keyboard='decimal-pad'}:any) {
+  return <View style={{flex:1, minWidth:0}}>
+    <TextInput selectTextOnFocus keyboardType={keyboard} value={txt(value)} placeholder={txt(hint) || '–'} placeholderTextColor={C.faint}
+      onChangeText={onChange} onBlur={onBlur} style={[S.cellInput, {width:'100%'}, done && S.cellInputDone]} />
+  </View>;
+}
+
+/** Colonne in base a cosa si registra. */
+export function setColumns(mode:string) {
+  if (mode === 'reps') return [{key:'reps', label:'RIP.', hint:'hintReps'}];
+  if (mode === 'duration') return [{key:'durationSec', label:'TEMPO', hint:'hintDuration', duration:true}];
+  if (mode === 'distance_time') return [{key:'distanceKm', label:'KM', hint:'hintDistance'}, {key:'durationSec', label:'TEMPO', hint:'hintDuration', duration:true}];
+  if (mode === 'rounds_time') return [{key:'rounds', label:'ROUND', hint:'hintRounds'}, {key:'durationSec', label:'TEMPO', hint:'hintDuration', duration:true}];
+  return [{key:'weightKg', label:'KG', hint:'hintWeight'}, {key:'reps', label:'RIP.', hint:'hintReps'}];
+}
+
+export function SetTable({mode, log, prevText, showRpe, onUpdate, onToggle, onCycle, onCopyPrev}:any) {
+  const cols = setColumns(mode);
+  let n = 0;
+  return <View>
+    <View style={S.setHead}>
+      <Text style={[S.setHeadText,{width:30}]}>#</Text>
+      <Text style={[S.setHeadText,{width:66}]}>PRIMA</Text>
+      {cols.map((c:any)=><Text key={c.key} style={[S.setHeadText,{flex:1}]}>{c.label}</Text>)}
+      {showRpe && <Text style={[S.setHeadText,{width:44}]}>RPE</Text>}
+      <View style={{width:44}} />
+    </View>
+    {toArray(log).map((x:any, i:number)=>{
+      const warm = x.setType === 'warmup'; if (!warm) n++;
+      const prev = warm ? '' : prevText(n-1);
+      return <View key={i} style={[S.setLine, x.done && S.setLineDone]}>
+        <TouchableOpacity onPress={()=>onCycle(i)} style={S.setBadge} hitSlop={4}>
+          <Text style={[S.setBadgeText, BADGE[x.setType] && {color:BADGE_COLOR[x.setType]}]}>{BADGE[x.setType] || n}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={S.prevCell} disabled={!prev || x.done} onPress={()=>onCopyPrev(i)} hitSlop={4}>
+          <Text style={S.prevText} numberOfLines={1}>{prev || '—'}</Text>
+        </TouchableOpacity>
+        {cols.map((c:any)=><Cell key={c.key} value={x[c.key]} hint={x[c.hint]} done={x.done} keyboard={c.duration ? 'numbers-and-punctuation' : 'decimal-pad'}
+          onChange={(v:string)=>onUpdate(i, c.key, v)}
+          onBlur={c.duration ? ()=>{ const s = parseDurationInput(x[c.key]); if (txt(x[c.key]).trim()) onUpdate(i, c.key, s ? fmt(s) : ''); } : undefined} />)}
+        {showRpe && <TextInput selectTextOnFocus keyboardType="number-pad" maxLength={3} value={txt(x.rpe)} placeholder="–" placeholderTextColor={C.faint} onChangeText={(v:string)=>onUpdate(i,'rpe',v)} style={[S.cellInput,{flex:0,width:44,fontSize:15}]} />}
+        <TouchableOpacity onPress={()=>onToggle(i)} style={[S.checkBtn, x.done && S.checkBtnDone]} accessibilityLabel="Serie fatta">
+          <Icon name="checkmark" size={24} color={x.done ? C.accentInk : C.muted} />
+        </TouchableOpacity>
+      </View>;
+    })}
+  </View>;
+}
+
+/** Testo lungo della scheda: 3 righe + "mostra tutto". */
+export function Collapsible({text, lines=3, style}:any) {
+  const [open, setOpen] = useState(false);
+  const t = txt(text).trim();
+  if (!t) return null;
+  const long = t.length > 140;
+  return <TouchableOpacity activeOpacity={0.8} disabled={!long} onPress={()=>setOpen(!open)}>
+    <Text style={[S.exec, style]} numberOfLines={open || !long ? undefined : lines}>{t}</Text>
+    {long && <Text style={S.linkText}>{open ? 'Mostra meno' : 'Mostra tutto'}</Text>}
+  </TouchableOpacity>;
+}

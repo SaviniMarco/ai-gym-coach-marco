@@ -2,22 +2,22 @@
   "expo": {
     "name": "Gym Coach Marco",
     "slug": "ai-gym-coach-marco",
-    "version": "0.11.0",
+    "version": "0.12.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#07101e",
+    "backgroundColor": "#0b0c0f",
     "icon": "./assets/icon.png",
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#07101e"
+      "backgroundColor": "#0b0c0f"
     },
     "android": {
       "package": "com.marcosavini.aigymcoach",
-      "versionCode": 11,
+      "versionCode": 12,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#07101e"
+        "backgroundColor": "#0b0c0f"
       },
       "softwareKeyboardLayoutMode": "resize",
       "permissions": [
@@ -42,7 +42,7 @@
       [
         "expo-notifications",
         {
-          "color": "#5eead4"
+          "color": "#c8f53c"
         }
       ]
     ]

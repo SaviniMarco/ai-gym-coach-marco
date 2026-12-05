@@ -1,33 +1,84 @@
 import { StyleSheet } from 'react-native';
 
-export const C = {
-  bg:'#07101e',
-  surface:'#101827',
-  surface2:'#0b1222',
-  surface3:'#17233a',
-  raised:'#1d2b48',
-  border:'#26334f',
-  borderStrong:'#33415f',
-  text:'#f8fbff',
-  textSoft:'#dbe4f3',
-  muted:'#94a3bf',
-  faint:'#64748b',
-  accent:'#5eead4',
-  accentDim:'#123044',
-  accentInk:'#03141c',
-  danger:'#f87171',
-  dangerBg:'#3a1219',
-  dangerBorder:'#7f1d2a',
-  warnBg:'#3b2412',
-  warnBorder:'#9a5b12',
-  warnText:'#fed7aa',
-  gold:'#facc15',
-  goldBg:'#3b2d08',
-  violet:'#a5b4fc',
-  violetBg:'#25235c'
+export const C:any = {
+  bg:'#0b0c0f',
+  surface:'#15171c',
+  surface2:'#101216',
+  surface3:'#1c1f26',
+  raised:'#23272f',
+  border:'#23262e',
+  borderStrong:'#323743',
+  text:'#f4f5f7',
+  textSoft:'#d3d7de',
+  muted:'#8a92a0',
+  faint:'#5d6573',
+  accent:'#c8f53c',
+  accentDim:'#232b10',
+  accentInk:'#121500',
+  done:'#1b2410',
+  danger:'#ff6b6b',
+  dangerBg:'#341417',
+  dangerBorder:'#6e2229',
+  warnBg:'#33260f',
+  warnBorder:'#7c5a14',
+  warnText:'#ffd59a',
+  gold:'#ffc83d',
+  goldBg:'#3a2c08',
+  violet:'#a9a1ff',
+  violetBg:'#25224d'
 };
 
-export const S = StyleSheet.create({
+// ---------- Temi personalizzabili (Altro → Aspetto) ----------
+export const ACCENTS = [
+  {key:'lime', label:'Lime', accent:'#c8f53c'},
+  {key:'fucsia', label:'Fucsia', accent:'#ff3fb4'},
+  {key:'rosa', label:'Rosa', accent:'#ff8fc8'},
+  {key:'viola', label:'Viola', accent:'#a78bfa'},
+  {key:'blu', label:'Blu', accent:'#4da3ff'},
+  {key:'turchese', label:'Turchese', accent:'#2ee6c8'},
+  {key:'arancio', label:'Arancio', accent:'#ff8a3d'},
+  {key:'rosso', label:'Rosso', accent:'#ff5a5f'},
+  {key:'oro', label:'Oro', accent:'#ffd23f'},
+  {key:'bianco', label:'Bianco', accent:'#f2f2f2'}
+];
+export const BACKGROUNDS = [
+  {key:'grafite', label:'Grafite', bg:'#0b0c0f', surface:'#15171c', surface2:'#101216', surface3:'#1c1f26', raised:'#23272f', border:'#23262e', borderStrong:'#323743'},
+  {key:'nero', label:'Nero', bg:'#000000', surface:'#0f0f10', surface2:'#080809', surface3:'#18181a', raised:'#222225', border:'#1d1d20', borderStrong:'#2e2e33'},
+  {key:'notte', label:'Blu notte', bg:'#07101e', surface:'#101827', surface2:'#0b1222', surface3:'#17233a', raised:'#1d2b48', border:'#26334f', borderStrong:'#33415f'},
+  {key:'prugna', label:'Prugna', bg:'#120a14', surface:'#1c1220', surface2:'#160d19', surface3:'#25182a', raised:'#2f1f35', border:'#2c1d31', borderStrong:'#3d2a44'}
+];
+
+function hexToRgb(h:string) { const m = h.replace('#','').match(/^([0-9a-f]{6})$/i); if (!m) return null; const n = parseInt(m[1],16); return [n>>16 & 255, n>>8 & 255, n & 255]; }
+function rgbToHex(r:number,g:number,b:number) { return '#' + [r,g,b].map(x=>Math.max(0,Math.min(255,Math.round(x))).toString(16).padStart(2,'0')).join(''); }
+function mix(a:string, b:string, t:number) { const x = hexToRgb(a)!, y = hexToRgb(b)!; return rgbToHex(x[0]+(y[0]-x[0])*t, x[1]+(y[1]-x[1])*t, x[2]+(y[2]-x[2])*t); }
+function luminance(h:string) { const c = hexToRgb(h)!.map(v=>{ v/=255; return v <= 0.03928 ? v/12.92 : Math.pow((v+0.055)/1.055, 2.4); }); return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2]; }
+export function isValidHex(h:string) { return !!hexToRgb(txtHex(h)); }
+function txtHex(h:string) { const t = String(h||'').trim(); return t.startsWith('#') ? t : '#'+t; }
+
+export const S:any = {};
+let current = '';
+
+/** Applica colore principale + sfondo. accent può essere una chiave di ACCENTS o un colore #rrggbb. */
+export function applyTheme(accent:string = 'lime', background:string = 'grafite') {
+  const sig = `${accent}|${background}`;
+  if (sig === current) return;
+  current = sig;
+  const acc = ACCENTS.find(a=>a.key === accent)?.accent || (isValidHex(accent) ? txtHex(accent) : ACCENTS[0].accent);
+  const bg = BACKGROUNDS.find(b=>b.key === background) || BACKGROUNDS[0];
+  const lightAccent = luminance(acc) > 0.35;
+  Object.assign(C, {
+    bg:bg.bg, surface:bg.surface, surface2:bg.surface2, surface3:bg.surface3, raised:bg.raised, border:bg.border, borderStrong:bg.borderStrong,
+    accent:acc,
+    accentInk: lightAccent ? mix(acc, '#000000', 0.88) : '#ffffff',
+    accentDim: mix(bg.bg, acc, 0.18),
+    done: mix(bg.surface, acc, 0.12)
+  });
+  Object.keys(S).forEach(k=>delete S[k]);
+  Object.assign(S, build());
+}
+
+
+function build() { return StyleSheet.create({
   root:{flex:1,backgroundColor:C.bg},
   header:{flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:16,paddingBottom:10,borderBottomWidth:1,borderBottomColor:C.border,backgroundColor:C.bg},
   logo:{width:40,height:40,borderRadius:12,backgroundColor:C.accent,alignItems:'center',justifyContent:'center'},
@@ -36,7 +87,7 @@ export const S = StyleSheet.create({
   sub:{fontSize:12,color:C.muted,marginTop:1},
   content:{padding:14},
 
-  card:{backgroundColor:C.surface,borderWidth:1,borderColor:C.border,borderRadius:20,padding:14,marginBottom:12},
+  card:{backgroundColor:C.surface,borderWidth:1,borderColor:C.border,borderRadius:22,padding:16,marginBottom:12},
   cardHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:10,gap:8},
   cardTitle:{fontSize:17,fontWeight:'900',color:C.text,flexShrink:1},
   h1:{fontSize:26,fontWeight:'900',color:C.text},
@@ -131,7 +182,7 @@ export const S = StyleSheet.create({
   note:{backgroundColor:C.surface3,borderRadius:10,padding:9,color:C.textSoft,fontSize:12,marginTop:8,overflow:'hidden'},
 
   setRow:{backgroundColor:C.surface2,borderWidth:1,borderColor:C.border,borderRadius:16,padding:10,marginTop:8},
-  setRowDone:{borderColor:C.accent,backgroundColor:'#0c2230'},
+  setRowDone:{borderColor:C.accent,backgroundColor:C.done},
   setRowWarm:{borderStyle:'dashed'},
   setTop:{flexDirection:'row',alignItems:'center',gap:8,marginBottom:8},
   setType:{borderRadius:999,paddingHorizontal:9,paddingVertical:5,backgroundColor:C.raised},
@@ -183,5 +234,28 @@ export const S = StyleSheet.create({
   toggle:{width:48,height:28,borderRadius:999,backgroundColor:C.raised,padding:3},
   toggleOn:{backgroundColor:C.accent},
   toggleDot:{width:22,height:22,borderRadius:11,backgroundColor:C.muted},
-  toggleDotOn:{backgroundColor:C.accentInk,marginLeft:20}
-});
+  toggleDotOn:{backgroundColor:C.accentInk,marginLeft:20},
+
+  // tabella serie (stile app pro: una riga per serie)
+  setHead:{flexDirection:'row',alignItems:'center',gap:6,paddingHorizontal:4,marginTop:14,marginBottom:4},
+  setHeadText:{fontSize:10,fontWeight:'900',color:C.faint,letterSpacing:0.8,textAlign:'center'},
+  setLine:{flexDirection:'row',alignItems:'center',gap:6,paddingVertical:5,paddingHorizontal:4,borderRadius:12,marginBottom:2},
+  setLineDone:{backgroundColor:C.done},
+  setBadge:{width:30,height:30,borderRadius:9,alignItems:'center',justifyContent:'center',backgroundColor:C.raised},
+  setBadgeText:{fontSize:13,fontWeight:'900',color:C.text},
+  prevCell:{width:66,alignItems:'center'},
+  prevText:{fontSize:12,color:C.muted,fontWeight:'700'},
+  cellInput:{height:44,borderRadius:11,backgroundColor:C.surface3,color:C.text,fontSize:18,fontWeight:'900',textAlign:'center',paddingVertical:0},
+  cellInputDone:{backgroundColor:'transparent',color:C.accent},
+  checkBtn:{width:44,height:44,borderRadius:12,backgroundColor:C.raised,alignItems:'center',justifyContent:'center'},
+  checkBtnDone:{backgroundColor:C.accent},
+  heroCard:{backgroundColor:C.accent,borderRadius:24,padding:18,marginBottom:12},
+  heroKicker:{fontSize:12,fontWeight:'900',color:C.accentInk,opacity:0.7,letterSpacing:1,textTransform:'uppercase'},
+  heroTitle:{fontSize:28,fontWeight:'900',color:C.accentInk,marginTop:4},
+  heroSub:{fontSize:13,color:C.accentInk,opacity:0.75,marginTop:2,fontWeight:'700'},
+  heroBtn:{marginTop:14,backgroundColor:C.accentInk,borderRadius:16,minHeight:52,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:8},
+  heroBtnText:{color:C.accent,fontSize:16,fontWeight:'900'},
+  linkText:{color:C.accent,fontWeight:'800',fontSize:13,marginTop:4}
+}); }
+
+applyTheme();

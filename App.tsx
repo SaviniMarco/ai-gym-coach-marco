@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState, BackHandler, Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, Vibration, View } from 'react-native';
+import { Alert, AppState, BackHandler, Image, Keyboard, Linking, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, Vibration, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as DocumentPicker from 'expo-document-picker';
@@ -14,14 +14,14 @@ import {
   formatDate, isWorkSet, localDateKey, logVolume, mergeHistory, migrateState, mondayKey, mondayOf, normalizeBundle, normalizeExercise,
   num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, serializeSet, setDistanceValue, setDurationValue,
   setRepsValue, setRoundsValue, setWeightValue, suggestedWeightFor, toArray, todayKey, trackingLabel, txt, warmupList, weekdayShort,
-  workoutVolume, DATA_VERSION, BUNDLE_SCHEMAS
+  workoutVolume, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls
 } from './src/logic';
 import * as Store from './src/storage';
 import { cancelRestEnd, scheduleRestEnd } from './src/notify';
-import { C, S } from './src/theme';
+import { ACCENTS, BACKGROUNDS, C, S, applyTheme, isValidHex } from './src/theme';
 import {
-  BarList, Btn, Card, Chip, ChipRow, ColumnChart, Empty, ExerciseCard, ExerciseImage, Field, Icon, Kpi, MuscleChips, RestBar,
-  SetMetricInputs, SettingToggle, Sheet, TabBar, Warn, needsAlternatives
+  BarList, Btn, Card, Chip, ChipRow, Collapsible, ColumnChart, Empty, ExerciseCard, SetTable, ExerciseImage, Field, Icon, Kpi, MuscleChips, RestBar,
+  SettingToggle, Sheet, TabBar, Warn, needsAlternatives
 } from './src/components';
 
 type Tab = 'home' | 'schede' | 'live' | 'progress' | 'tools';
@@ -75,6 +75,9 @@ function Main() {
   const [snapshots, setSnapshots] = useState<string[]>([]);
   const [, setTick] = useState(0);
 
+  // tema scelto dall'utente: va applicato prima di disegnare
+  applyTheme(settings.themeAccent, settings.themeBg);
+  const [customHex, setCustomHex] = useState('');
   const scrollRef = useRef<any>(null);
   const settingsRef = useRef(settings); settingsRef.current = settings;
   const restNotified = useRef(false);
@@ -117,6 +120,16 @@ function Main() {
     return n;
   }, [workouts, settings.weeklyGoal]);
   const live = activeWorkout?.blocks?.[currentIndex] || null;
+  const next = useMemo(()=>nextWorkoutFor(bundle, history), [bundle, history]);
+  // all'avvio e dopo ogni allenamento seleziona da solo il giorno successivo all'ultimo fatto
+  const autoPicked = useRef('');
+  useEffect(() => {
+    if (!hydrated || !next) return;
+    const sig = `${next.programIndex}-${next.dayIndex}-${next.last?.id || ''}`;
+    if (autoPicked.current === sig) return;
+    autoPicked.current = sig;
+    setProgramIndex(next.programIndex); setDayIndex(next.dayIndex);
+  }, [hydrated, next]);
 
   // ---- caricamento + migrazione ----
   useEffect(() => {
@@ -357,6 +370,16 @@ function Main() {
     });
   }
 
+  function exportRegenRequest(reason:string) {
+    const p = program || bundle?.programs?.[0];
+    const missing = flattenBlocks(p).filter((b:any)=>toArray(b.alternatives).length < 3).map((b:any)=>b.exerciseName);
+    share(`rigenera_scheda_${todayKey()}.json`, {...request, schema:'ai_gym_coach_request_v4', createdAt:new Date().toISOString(),
+      purpose:`RIGENERA la scheda esistente mantenendo struttura, giorni ed esercizi. Motivo: ${reason}. Aggiungi almeno 3 alternative reali (array alternatives) a ogni esercizio, targetWeight solo numerico, niente link o alternative dentro execution.`,
+      exercisesMissingAlternatives: missing, currentProgram: p,
+      recentRecords: Object.values(records).slice(0,30).map((r:any)=>({exercise:r.exerciseName, bestWeight:r.bestWeight, lastWeight:r.lastWeight, lastReps:r.lastReps}))
+    });
+  }
+
   async function openSnapshots() { setSnapshots(await Store.listSnapshots()); setSheet({type:'snapshots'}); }
   async function restoreSnapshot(name:string) {
     try { const s = await Store.readSnapshot(name); setSheet(null); applyBackup(s, `Snapshot ${name}`); }
@@ -442,7 +465,8 @@ function Main() {
     confirmReplaceActive(()=>beginSession({
       id:`workout-${Date.now()}`, programTitle:item.programTitle, dayName:item.dayName, startedAt:new Date().toISOString(),
       blocks:clone(toArray(item.exercises)).map((e:any)=>({...e, id:`${exerciseKey(e)}-r${Date.now()}`, baseExerciseId:exerciseKey(e),
-        log:toArray(e.log).map((x:any)=>({...x, done:false, weightKg:x.weightKg ?? '', reps:x.reps ?? '', durationSec:x.durationSec ? fmt(x.durationSec) : '', distanceKm:x.distanceKm ?? '', rounds:x.rounds ?? '', rpe:'', note:''}))}))
+        log:toArray(e.log).map((x:any)=>({set:x.set, setType:x.setType || 'work', done:false, weightKg:'', reps:'', durationSec:'', distanceKm:'', rounds:'', rpe:'', note:'',
+          hintWeight:x.weightKg ? String(x.weightKg) : '', hintReps:x.reps ? String(x.reps) : '', hintDuration:x.durationSec ? fmt(setDurationValue(x)) : '', hintDistance:x.distanceKm ? String(x.distanceKm) : '', hintRounds:x.rounds ? String(x.rounds) : ''}))}))
     }));
   }
 
@@ -457,10 +481,25 @@ function Main() {
   const updateSet = (i:number, key:string, value:string) => mutateLive(ex=>{ ex.log[i] = {...ex.log[i], [key]:value}; });
   function adjustSet(i:number, key:string, delta:number) {
     mutateLive(ex=>{
-      const cur = parseWeight(ex.log[i]?.[key]) || 0;
+      const cur = parseWeight(ex.log[i]?.[key]) || parseWeight(ex.log[i]?.[hintKey(key)]) || 0;
       const next = Math.max(0, Math.round((cur+delta)*100)/100);
       ex.log[i] = {...ex.log[i], [key]:String(next)};
     });
+  }
+  function adjustAll(key:string, delta:number) {
+    mutateLive(ex=>{
+      ex.log = ex.log.map((x:any)=>{
+        if (x.done || x.setType === 'warmup') return x;
+        const cur = parseWeight(x[key]) || parseWeight(x[hintKey(key)]) || 0;
+        return {...x, [key]:String(Math.max(0, Math.round((cur+delta)*100)/100))};
+      });
+    });
+  }
+  function copyPrevSession(i:number) {
+    const prev = toArray(previousLogFor(exerciseKey(live))).filter((x:any)=>x.setType !== 'warmup');
+    let w = -1; const idx = toArray(live?.log).findIndex((x:any,j:number)=>{ if (x.setType !== 'warmup') w++; return j === i; });
+    const p = prev[Math.min(Math.max(0,w), prev.length-1)]; if (!p || idx < 0) return;
+    mutateLive(ex=>{ ex.log[i] = {...ex.log[i], weightKg:p.weightKg ? String(p.weightKg) : '', reps:p.reps ? String(p.reps) : '', durationSec:setDurationValue(p) ? fmt(setDurationValue(p)) : '', distanceKm:p.distanceKm ? String(p.distanceKm) : '', rounds:p.rounds ? String(p.rounds) : ''}; });
   }
   function cycleSetType(i:number) { mutateLive(ex=>{ const c = ex.log[i]?.setType || 'work'; ex.log[i] = {...ex.log[i], setType:SET_TYPES[(SET_TYPES.indexOf(c)+1)%SET_TYPES.length]}; }); }
   function copyFromAbove(i:number) {
@@ -481,7 +520,7 @@ function Main() {
   function toggleSet(i:number) {
     const ex = live; if (!ex) return;
     const willBeDone = !ex.log?.[i]?.done;
-    mutateLive(e=>{ e.log[i] = {...e.log[i], done:willBeDone}; });
+    mutateLive(e=>{ e.log[i] = willBeDone ? {...fillFromHints(e.log[i]), done:true} : {...e.log[i], done:false}; });
     if (willBeDone) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(()=>null);
       if (settings.autoRest && !activeWorkout?.manualEntry) startTimer(num(ex.restSeconds, settings.defaultRestSeconds || 90));
@@ -492,7 +531,10 @@ function Main() {
       const n = Math.max(1, toArray(ex.log).length + delta);
       if (n > ex.log.length) {
         const last = ex.log[ex.log.length-1] || {};
-        while (ex.log.length < n) ex.log.push({...last, set:ex.log.length+1, done:false, rpe:'', note:'', setType:'work'});
+        while (ex.log.length < n) ex.log.push({...last, set:ex.log.length+1, done:false, rpe:'', note:'', setType:'work',
+          weightKg:'', reps:'', durationSec:'', distanceKm:'', rounds:'',
+          hintWeight:txt(last.weightKg) || last.hintWeight || '', hintReps:txt(last.reps) || last.hintReps || '', hintDuration:txt(last.durationSec) || last.hintDuration || '',
+          hintDistance:txt(last.distanceKm) || last.hintDistance || '', hintRounds:txt(last.rounds) || last.hintRounds || ''});
       } else ex.log = ex.log.slice(0, n);
       ex.sets = ex.log.filter((x:any)=>x.setType !== 'warmup').length || n;
     });
@@ -500,10 +542,11 @@ function Main() {
   function addWarmups() {
     if (txt(live?.tracking?.mode) !== 'weight_reps') return Alert.alert('Non applicabile', 'Il riscaldamento automatico vale per esercizi peso + ripetizioni.');
     if (toArray(live.log).some((x:any)=>x.setType==='warmup')) return Alert.alert('Già presente', 'Ci sono già serie di riscaldamento.');
-    const work = setWeightValue(toArray(live.log).find((x:any)=>x.setType!=='warmup')) || parseWeight(suggestedWeightFor(live, records));
+    const first = toArray(live.log).find((x:any)=>x.setType!=='warmup');
+    const work = setWeightValue(first) || parseWeight(first?.hintWeight) || parseWeight(suggestedWeightFor(live, records));
     if (!work) return Alert.alert('Peso mancante', 'Inserisci prima il peso di lavoro.');
     mutateLive(ex=>{
-      const mk = (p:number, r:number) => ({set:0, weightKg:String(Math.round(work*p/2.5)*2.5), reps:String(r), durationSec:'', distanceKm:'', rounds:'', note:'', rpe:'', setType:'warmup', done:false});
+      const mk = (p:number, r:number) => ({set:0, weightKg:'', reps:'', hintWeight:String(Math.round(work*p/2.5)*2.5), hintReps:String(r), durationSec:'', distanceKm:'', rounds:'', note:'', rpe:'', setType:'warmup', done:false});
       ex.log = [mk(0.4,10), mk(0.6,5), mk(0.8,3), ...ex.log].map((x:any,i:number)=>({...x, set:i+1}));
     });
   }
@@ -770,28 +813,35 @@ function Main() {
     const last = workouts[0];
     return <View>
       {activeWorkout ? (
-        <Card title={editingWorkoutId ? 'Modifica in corso' : 'Allenamento in corso'} right={<Icon name="pulse" color={C.accent} />}>
-          <Text style={S.h1}>{activeWorkout.dayName}</Text>
-          <Text style={S.muted}>{activeWorkout.programTitle}</Text>
-          <Text style={[S.accentText,{marginTop:8}]}>{stats.doneEx}/{stats.totalEx} esercizi · {stats.doneSets}/{stats.totalSets} serie · {stats.minutes} min</Text>
-          <View style={S.row}><Btn flex icon="play" text="Riprendi" onPress={()=>goTab('live')} /></View>
-        </Card>
+        <View style={S.heroCard}>
+          <Text style={S.heroKicker}>{editingWorkoutId ? 'Modifica in corso' : 'Allenamento in corso'}</Text>
+          <Text style={S.heroTitle}>{activeWorkout.dayName}</Text>
+          <Text style={S.heroSub}>{stats.doneEx}/{stats.totalEx} esercizi · {stats.doneSets}/{stats.totalSets} serie · {stats.minutes} min</Text>
+          <TouchableOpacity style={S.heroBtn} onPress={()=>goTab('live')}><Icon name="play" color={C.accent} size={20} /><Text style={S.heroBtnText}>Riprendi</Text></TouchableOpacity>
+        </View>
+      ) : bundle && day ? (
+        <View style={S.heroCard}>
+          <Text style={S.heroKicker}>{next?.last && next.programIndex === programIndex && next.dayIndex === dayIndex ? 'Prossimo allenamento' : 'Allenamento scelto'}</Text>
+          <Text style={S.heroTitle}>{day.name}</Text>
+          <Text style={S.heroSub}>{program.title} · {blocks.length} esercizi · ~{Math.round(blocks.reduce((a:number,b:any)=>a+num(b.sets,0)*(1+num(b.restSeconds,60)/60),0))} min</Text>
+          {!!next?.last && <Text style={S.heroSub}>Ultimo fatto: {next.last.dayName} · {formatDate(next.last.date)}</Text>}
+          <TouchableOpacity style={S.heroBtn} onPress={()=>startWorkout()}><Icon name="play" color={C.accent} size={20} /><Text style={S.heroBtnText}>Inizia</Text></TouchableOpacity>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginTop:12}}>
+            {toArray(program.days).map((d:any,i:number)=><TouchableOpacity key={i} onPress={()=>setDayIndex(i)} style={{paddingHorizontal:12,paddingVertical:7,borderRadius:999,marginRight:6,backgroundColor:i===dayIndex ? C.accentInk : 'rgba(0,0,0,0.12)'}}>
+              <Text style={{fontWeight:'900',fontSize:12,color:i===dayIndex ? C.accent : C.accentInk}}>{d.name}</Text>
+            </TouchableOpacity>)}
+          </ScrollView>
+        </View>
       ) : (
-        <Card title="Allenati oggi">
-          {bundle && day ? <>
-            <Text style={S.h1}>{day.name}</Text>
-            <Text style={S.muted}>{program.title} · {blocks.length} esercizi</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginTop:8}}>
-              {toArray(program.days).map((d:any,i:number)=><Chip key={i} label={d.name} active={i===dayIndex} onPress={()=>setDayIndex(i)} />)}
-            </ScrollView>
-          </> : <Text style={S.body}>Importa una scheda generata con ChatGPT (Altro → Importa) oppure parti con un allenamento libero.</Text>}
+        <Card title="Inizia">
+          <Text style={S.body}>Importa una scheda generata con ChatGPT oppure parti con un allenamento libero.</Text>
           <View style={S.row}>
-            {bundle && <Btn flex icon="play" text="Inizia scheda" onPress={()=>startWorkout()} />}
-            <Btn flex={!bundle} variant="secondary" icon="flash-outline" text="Libero" onPress={startFreeWorkout} />
-            {!bundle && <Btn flex variant="secondary" icon="download-outline" text="Importa scheda" onPress={importFile} />}
+            <Btn flex icon="download-outline" text="Importa scheda" onPress={importFile} />
+            <Btn flex variant="secondary" icon="flash-outline" text="Libero" onPress={startFreeWorkout} />
           </View>
         </Card>
       )}
+      {!activeWorkout && bundle && <View style={[S.row,{marginTop:0,marginBottom:12}]}><Btn flex variant="secondary" icon="flash-outline" text="Allenamento libero" onPress={startFreeWorkout} /></View>}
 
       <View style={S.kpis}>
         <Kpi label="questa settimana" value={`${weeklyCount}/${settings.weeklyGoal}`} accent={weeklyCount >= settings.weeklyGoal} />
@@ -880,7 +930,8 @@ function Main() {
             <Btn small variant="danger" icon="trash-outline" text="Scheda" onPress={deleteProgram} />
           </View>
         </View>}
-        {missingAlt > 0 && <Warn text={`${missingAlt} esercizi principali hanno meno di 3 alternative. Aggiungile in Modifica oppure rigenera la scheda con ChatGPT.`} />}
+        {missingAlt > 0 && <><Warn text={`${missingAlt} esercizi hanno meno di 3 alternative. Rigenera la scheda con ChatGPT oppure aggiungile in Modifica.`} />
+          <Btn small variant="secondary" icon="paper-plane-outline" text="Rigenera scheda con ChatGPT" onPress={()=>exportRegenRequest('alternative mancanti')} /></>}
         <View style={S.row}>
           <Btn flex icon="play" text="Inizia" onPress={()=>startWorkout()} />
           <Btn flex variant="secondary" icon="calendar-outline" text="Pianifica oggi" onPress={()=>{ planDay(todayKey(), programIndex, dayIndex); Alert.alert('Pianificato', `${day?.name} · oggi`); }} />
@@ -942,13 +993,12 @@ function Main() {
     const mode = txt(ex?.tracking?.mode, 'weight_reps');
     const prevText = (i:number) => {
       const p = prevWork[i]; if (!p) return '';
-      if (mode==='weight_reps') return `prima ${setWeightValue(p)||'-'}×${setRepsValue(p)||'-'}`;
-      if (mode==='reps') return `prima ${setRepsValue(p)} rip.`;
-      if (mode==='duration') return `prima ${fmt(setDurationValue(p))}`;
-      if (mode==='distance_time') return `prima ${setDistanceValue(p)} km`;
-      return `prima ${setRoundsValue(p)} round`;
+      if (mode==='weight_reps') return `${setWeightValue(p)||'-'}×${setRepsValue(p)||'-'}`;
+      if (mode==='reps') return `${setRepsValue(p)}`;
+      if (mode==='duration') return fmt(setDurationValue(p));
+      if (mode==='distance_time') return `${setDistanceValue(p)} km`;
+      return `${setRoundsValue(p)} r`;
     };
-    let workIdx = -1;
 
     return <View>
       {activeWorkout.manualEntry && <Warn icon="time-outline" text={`Inserimento manuale del ${formatDate(activeWorkout.sessionDate)} · ${activeWorkout.durationMinutesOverride} min. Il timer non parte.`} />}
@@ -974,70 +1024,60 @@ function Main() {
         <ExerciseImage block={ex} big />
         <View style={S.between}>
           <View style={{flex:1}}>
+            <Text style={S.tiny}>ESERCIZIO {currentIndex+1} DI {activeWorkout.blocks.length}{ex.supersetGroup ? ` · SUPERSET ${ex.supersetGroup}` : ''}</Text>
             <Text style={S.h2}>{ex.exerciseName}</Text>
-            <Text style={S.muted}>{ex.equipmentName || 'Nessun attrezzo'}{ex.brand ? ` · ${ex.brand}` : ''}</Text>
+            <Text style={S.muted}>{ex.equipmentName || 'Corpo libero'}{ex.brand ? ` · ${ex.brand}` : ''}</Text>
           </View>
-          <TouchableOpacity onPress={()=>setSheet({type:'exercise', block:ex})} hitSlop={10}><Icon name="information-circle-outline" size={26} color={C.accent} /></TouchableOpacity>
+          <TouchableOpacity onPress={()=>setSheet({type:'exercise', block:ex})} hitSlop={10}><Icon name="stats-chart" size={22} color={C.accent} /></TouchableOpacity>
         </View>
         <MuscleChips muscles={ex.targetMuscles} />
-        {!!ex.supersetGroup && <Text style={[S.tag,{marginTop:6,backgroundColor:C.violetBg,color:C.violet}]}>Superset {ex.supersetGroup}</Text>}
 
-        <View style={S.targetBox}>
-          <Text style={S.targetText}>🎯 {ex.sets} × {ex.reps || 'libero'} · rec. {ex.restSeconds}s · {trackingLabel(ex)}</Text>
-          {mode==='weight_reps' && rec?.lastWeight ? <Text style={S.targetText}>Ultima volta: {rec.lastWeight} kg × {rec.lastReps} · Suggerito: <Text style={S.accentText}>{rec.nextSuggestedWeight || rec.lastWeight} kg</Text></Text> : null}
-          {mode==='weight_reps' && !!rec?.reason && <Text style={S.tiny}>{rec.reason}</Text>}
-          {!!rec?.estimated1RM && <Text style={S.tiny}>Record {rec.bestWeight} kg · 1RM stimato {rec.estimated1RM} kg</Text>}
-          {mode!=='weight_reps' && !!rec && <Text style={S.tiny}>Migliori: {rec.bestReps ? `${rec.bestReps} rip. ` : ''}{rec.bestDurationSec ? `${fmt(rec.bestDurationSec)} ` : ''}{rec.bestDistanceKm ? `${rec.bestDistanceKm} km ` : ''}{rec.bestRounds ? `${rec.bestRounds} round` : ''}</Text>}
+        <View style={[S.targetBox,{flexDirection:'row',flexWrap:'wrap',gap:14}]}>
+          <View><Text style={S.tiny}>OBIETTIVO</Text><Text style={S.itemTitle}>{ex.sets} × {ex.reps || '—'}</Text></View>
+          <View><Text style={S.tiny}>RECUPERO</Text><Text style={S.itemTitle}>{ex.restSeconds}s</Text></View>
+          {mode==='weight_reps' && !!rec?.nextSuggestedWeight && <View><Text style={S.tiny}>SUGGERITO</Text><Text style={[S.itemTitle,{color:C.accent}]}>{rec.nextSuggestedWeight} kg</Text></View>}
+          {mode==='weight_reps' && !!rec?.bestWeight && <View><Text style={S.tiny}>RECORD</Text><Text style={S.itemTitle}>{rec.bestWeight} kg</Text></View>}
+          {mode!=='weight_reps' && !!rec && <View><Text style={S.tiny}>MIGLIORE</Text><Text style={S.itemTitle}>{mode==='duration' ? fmt(rec.bestDurationSec) : mode==='distance_time' ? `${rec.bestDistanceKm} km` : mode==='reps' ? rec.bestReps : rec.bestRounds}</Text></View>}
+        </View>
+        {mode==='weight_reps' && !!rec?.reason && <Text style={[S.tiny,{marginTop:4}]}>{rec.reason}</Text>}
+
+        <SetTable mode={mode} log={ex.log} prevText={prevText} showRpe={settings.showRpe}
+          onUpdate={updateSet} onToggle={toggleSet} onCycle={cycleSetType} onCopyPrev={copyPrevSession} />
+        <Text style={[S.tiny,{marginTop:4}]}>Il grigio è il valore suggerito: tocca ✓ per usarlo, oppure scrivi il tuo. Tocca il numero per riscaldamento/drop/cedimento, tocca “prima” per copiare l’ultima volta.</Text>
+
+        <View style={S.row}>
+          <Btn small variant="secondary" icon="add" text="Serie" onPress={()=>adjustLiveSets(1)} />
+          <Btn small variant="secondary" icon="remove" text="Serie" onPress={()=>adjustLiveSets(-1)} />
+          {mode==='weight_reps' && <Btn small variant="secondary" text="−2,5 kg" onPress={()=>adjustAll('weightKg',-2.5)} />}
+          {mode==='weight_reps' && <Btn small variant="secondary" text="+2,5 kg" onPress={()=>adjustAll('weightKg',2.5)} />}
         </View>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginTop:10}} keyboardShouldPersistTaps="handled">
-          <Chip icon="swap-horizontal" label={`Sostituisci (${toArray(ex.alternatives).length})`} onPress={()=>setSheet({type:'picker', action:'replace'})} />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginTop:12}} keyboardShouldPersistTaps="handled">
+          <Chip icon="swap-horizontal" label={`Alternative (${toArray(ex.alternatives).length})`} onPress={()=>setSheet({type:'picker', action:'replace'})} />
           <Chip icon="time-outline" label="Come l’ultima volta" onPress={copyLastSession} />
-          <Chip icon="flame-outline" label="Riscaldamento" onPress={addWarmups} />
-          <Chip icon="analytics-outline" label="Storico" onPress={()=>setSheet({type:'exercise', block:ex})} />
-          <Chip icon="add" label="Serie" onPress={()=>adjustLiveSets(1)} />
-          <Chip icon="remove" label="Serie" onPress={()=>adjustLiveSets(-1)} />
+          {mode==='weight_reps' && <Chip icon="flame-outline" label="Riscaldamento" onPress={addWarmups} />}
+          <Chip icon="timer-outline" label={`Timer ${ex.restSeconds}s`} onPress={()=>startTimer(num(ex.restSeconds, settings.defaultRestSeconds))} />
+          <Chip icon="remove" label="15s" onPress={()=>mutateLive(e=>{ e.restSeconds = Math.max(0, num(e.restSeconds,60)-15); })} />
+          <Chip icon="add" label="15s" onPress={()=>mutateLive(e=>{ e.restSeconds = num(e.restSeconds,60)+15; })} />
           <Chip icon="arrow-up" label="Sposta" onPress={()=>moveLive(-1)} />
           <Chip icon="arrow-down" label="Sposta" onPress={()=>moveLive(1)} />
           <Chip icon="trash-outline" label="Rimuovi" danger onPress={removeLive} />
         </ScrollView>
 
-        {!!ex.execution && <Text style={S.exec}>{ex.execution}</Text>}
-        {!!ex.notes && <Text style={S.note}>📝 {ex.notes}</Text>}
+        {(!!ex.execution || !!ex.notes || !!ex.videoUrl) && <View style={[S.targetBox,{marginTop:12}]}>
+          <Text style={S.tiny}>COME SI ESEGUE</Text>
+          <Collapsible text={stripUrls(ex.execution)} />
+          {!!ex.notes && <Collapsible text={stripUrls(ex.notes)} style={{color:C.muted}} />}
+          {!!ex.videoUrl && <TouchableOpacity onPress={()=>Linking.openURL(ex.videoUrl).catch(()=>null)} style={{flexDirection:'row',alignItems:'center',gap:6,marginTop:8}}>
+            <Icon name="logo-youtube" color={C.danger} size={20} /><Text style={S.linkText}>Guarda il video</Text>
+          </TouchableOpacity>}
+        </View>}
         {toArray(ex.circuit).length > 0 && <View style={S.targetBox}>
-          <Text style={S.label}>Circuito</Text>
+          <Text style={S.tiny}>CIRCUITO</Text>
           {toArray(ex.circuit).map((c:any,i:number)=><Text key={i} style={S.body}>• {c.exerciseName} — {c.reps}</Text>)}
         </View>}
-
-        {toArray(ex.log).map((log:any,i:number)=>{
-          const isWarm = log.setType === 'warmup'; if (!isWarm) workIdx++;
-          const pIdx = workIdx;
-          return <View key={i} style={[S.setRow, log.done && S.setRowDone, isWarm && S.setRowWarm]}>
-            <View style={S.setTop}>
-              <TouchableOpacity onPress={()=>cycleSetType(i)} style={[S.setType, log.setType==='failure' && {backgroundColor:C.dangerBg}, isWarm && {backgroundColor:C.warnBg}]}><Text style={S.setTypeText}>{SET_TYPE_LABEL[log.setType] || 'Lavoro'}</Text></TouchableOpacity>
-              <Text style={S.setNumber}>Serie {i+1}</Text>
-              {i > 0 && !log.done && <TouchableOpacity onPress={()=>copyFromAbove(i)} hitSlop={8}><Icon name="arrow-down-circle-outline" size={20} color={C.muted} /></TouchableOpacity>}
-              <Text style={S.prevMini}>{isWarm ? '' : prevText(pIdx)}</Text>
-            </View>
-            <SetMetricInputs tracking={ex.tracking} log={log} onUpdate={(k:string,v:string)=>updateSet(i,k,v)} onAdjust={(k:string,d:number)=>adjustSet(i,k,d)} />
-            <View style={S.setBottom}>
-              <Text style={S.tiny}>RPE</Text>
-              <TouchableOpacity onPress={()=>adjustSet(i,'rpe',-1)} style={[S.restBtn,{paddingHorizontal:9}]}><Text style={S.restBtnText}>−</Text></TouchableOpacity>
-              <TextInput selectTextOnFocus keyboardType="number-pad" maxLength={3} style={S.rpeInput} value={txt(log.rpe)} placeholder="–" placeholderTextColor={C.faint} onChangeText={v=>updateSet(i,'rpe',v)} />
-              <TouchableOpacity onPress={()=>adjustSet(i,'rpe',1)} style={[S.restBtn,{paddingHorizontal:9}]}><Text style={S.restBtnText}>+</Text></TouchableOpacity>
-              <TouchableOpacity onPress={()=>toggleSet(i)} style={[S.check, log.done && S.checkDone]} accessibilityLabel="Serie fatta">
-                <Icon name={log.done ? 'checkmark' : 'checkmark-outline'} size={28} color={log.done ? C.accentInk : C.muted} />
-              </TouchableOpacity>
-            </View>
-            <TextInput style={S.noteInline} value={txt(log.note ?? log.fatigue)} placeholder="Nota serie (facoltativa)" placeholderTextColor={C.faint} onChangeText={v=>updateSet(i,'note',v)} />
-          </View>;
-        })}
-
-        <View style={S.row}>
-          <Btn small variant="secondary" icon="timer-outline" text={`Recupero ${ex.restSeconds}s`} onPress={()=>startTimer(num(ex.restSeconds, settings.defaultRestSeconds))} />
-          <Btn small variant="secondary" icon="remove" text="15s" onPress={()=>mutateLive(e=>{ e.restSeconds = Math.max(0, num(e.restSeconds,60)-15); })} />
-          <Btn small variant="secondary" icon="add" text="15s" onPress={()=>mutateLive(e=>{ e.restSeconds = num(e.restSeconds,60)+15; })} />
-        </View>
+        <TextInput style={[S.input,{marginTop:10,fontSize:13}]} value={txt(ex.sessionNote)} placeholder="Nota su questo esercizio (sella, impugnatura, sensazioni…)" placeholderTextColor={C.faint}
+          onChangeText={(v:string)=>mutateLive(e=>{ e.sessionNote = v; })} multiline />
       </Card>}
 
       <View style={S.rowNoWrap}>
@@ -1110,7 +1150,7 @@ function Main() {
             </TouchableOpacity>
             {open && <View style={{marginTop:8}}>
               <Text style={S.tiny}>{h.programTitle} · {h.summary}{h.editedAt ? ' · modificato' : ''}</Text>
-              {toArray(h.exercises).map((e:any,i:number)=><Text key={i} style={[S.body,{marginTop:4}]}>• {e.exerciseName}: <Text style={{color:C.muted}}>{bestSetSummary(e.log, e.tracking?.mode)}</Text></Text>)}
+              {toArray(h.exercises).map((e:any,i:number)=><Text key={i} style={[S.body,{marginTop:4}]}>• {e.exerciseName}: <Text style={{color:C.muted}}>{bestSetSummary(e.log, e.tracking?.mode)}{e.sessionNote ? ` · ${e.sessionNote}` : ''}</Text></Text>)}
               {toArray(h.prs).map((p:any,i:number)=><Text key={'pr'+i} style={[S.tiny,{color:C.gold}]}>🏆 {p.exercise} · {p.type} {p.value}</Text>)}
               {!!h.note && <Text style={S.note}>{h.note}</Text>}
               <View style={S.row}>
@@ -1169,7 +1209,32 @@ function Main() {
 
   // ---------------------------------------------------------------- ALTRO
   function renderTools() {
+    const setTheme = (patch:any) => setSettings((x:any)=>({...x, ...patch}));
     return <View>
+      <Card title="Aspetto" right={<Icon name="color-palette-outline" color={C.accent} />}>
+        <Text style={S.label}>Colore principale</Text>
+        <View style={{flexDirection:'row',flexWrap:'wrap',gap:10,marginTop:4}}>
+          {ACCENTS.map(a=>{ const on = settings.themeAccent === a.key;
+            return <TouchableOpacity key={a.key} onPress={()=>setTheme({themeAccent:a.key})} style={{alignItems:'center',width:56}}>
+              <View style={{width:40,height:40,borderRadius:20,backgroundColor:a.accent,borderWidth:on ? 3 : 0,borderColor:C.text,alignItems:'center',justifyContent:'center'}}>
+                {on && <Icon name="checkmark" size={20} color={a.key==='bianco' || a.key==='lime' || a.key==='oro' ? '#111' : '#fff'} />}
+              </View>
+              <Text style={[S.tiny,{marginTop:3}, on && {color:C.text}]}>{a.label}</Text>
+            </TouchableOpacity>; })}
+        </View>
+        <View style={{flexDirection:'row',gap:8,alignItems:'flex-end'}}>
+          <Field style={{flex:1}} label="Oppure un colore a scelta (es. #ff00aa)" value={customHex} onChange={setCustomHex} placeholder={isValidHex(settings.themeAccent) && !ACCENTS.some(a=>a.key===settings.themeAccent) ? settings.themeAccent : '#ff00aa'} />
+          <Btn small text="Usa" onPress={()=>{ if (!isValidHex(customHex)) return Alert.alert('Colore non valido', 'Scrivi un colore esadecimale, ad esempio #ff00aa.'); setTheme({themeAccent:customHex.trim().startsWith('#') ? customHex.trim() : '#'+customHex.trim()}); setCustomHex(''); Keyboard.dismiss(); }} />
+        </View>
+        <Text style={[S.label,{marginTop:12}]}>Sfondo</Text>
+        <View style={{flexDirection:'row',gap:8}}>
+          {BACKGROUNDS.map(b=>{ const on = settings.themeBg === b.key;
+            return <TouchableOpacity key={b.key} onPress={()=>setTheme({themeBg:b.key})} style={{flex:1,height:54,borderRadius:14,backgroundColor:b.surface,borderWidth:on ? 2 : 1,borderColor:on ? C.accent : b.borderStrong,alignItems:'center',justifyContent:'center'}}>
+              <Text style={{color:'#f4f5f7',fontWeight:'800',fontSize:12}}>{b.label}</Text>
+            </TouchableOpacity>; })}
+        </View>
+      </Card>
+
       <Card title="Dati e backup" right={<Icon name={saveStatus.error ? 'warning' : 'shield-checkmark'} color={saveStatus.error ? C.danger : C.accent} />}>
         <Text style={S.body}>{saveStatus.error ? `⚠ Ultimo salvataggio fallito: ${saveStatus.error}` : `Dati salvati sul telefono${saveStatus.at ? ` · ${new Date(saveStatus.at).toLocaleTimeString()}` : ''}. Restano anche quando installi una nuova versione dell’APK.`}</Text>
         <Text style={[S.muted,{marginTop:6}]}>{backupDirectoryUri ? `✓ Backup esterno attivo${lastExternalBackupAt ? ` · ultimo ${new Date(lastExternalBackupAt).toLocaleString()}` : ''}` : '⚠ Nessuna cartella esterna: se disinstalli l’app perdi i dati. Collegane una (es. Download/GymCoachMarco).'}</Text>
@@ -1196,6 +1261,7 @@ function Main() {
         <SettingToggle label="Notifica a fine recupero (anche a schermo bloccato)" value={settings.timerNotification} onPress={()=>setSettings({...settings, timerNotification:!settings.timerNotification})} />
         <SettingToggle label="Vibrazione a fine recupero" value={settings.timerHaptics} onPress={()=>setSettings({...settings, timerHaptics:!settings.timerHaptics})} />
         <SettingToggle label="Schermo sempre acceso durante l’allenamento" value={settings.keepAwake} onPress={()=>setSettings({...settings, keepAwake:!settings.keepAwake})} />
+ <SettingToggle label="Mostra colonna RPE nelle serie" value={settings.showRpe} onPress={()=>setSettings({...settings, showRpe:!settings.showRpe})} />
         <SettingToggle label="Conferma prima di salvare la sessione" value={settings.confirmFinish} onPress={()=>setSettings({...settings, confirmFinish:!settings.confirmFinish})} />
         <View style={{flexDirection:'row',gap:8}}>
           <Field style={{flex:1}} label="Allenamenti / settimana" numeric value={String(settings.weeklyGoal)} onChange={(v:string)=>setSettings({...settings, weeklyGoal:Math.max(1, num(v,3))})} />
@@ -1245,23 +1311,27 @@ function Main() {
     if (sheet.type === 'picker') {
       const replace = sheet.action === 'replace';
       const alts = replace ? toArray(live?.alternatives) : [];
-      return <Sheet visible title={replace ? `Sostituisci: ${live?.exerciseName}` : 'Aggiungi esercizio'} onClose={()=>setSheet(null)}>
+      return <Sheet visible title={replace ? `Alternative a ${live?.exerciseName}` : 'Aggiungi esercizio'} onClose={()=>setSheet(null)}>
         {replace && <>
-          <Text style={S.sectionSub}>Alternative della scheda</Text>
-          {!alts.length && <Text style={S.muted}>Nessuna alternativa prevista: scegli dalla libreria.</Text>}
+          {!alts.length && <>
+            <Warn text="Questo esercizio non ha alternative nella scheda. Rigenera la scheda con ChatGPT: il file contiene la scheda attuale e la richiesta di almeno 3 alternative per esercizio." />
+            <Btn icon="paper-plane-outline" text="Rigenera scheda con ChatGPT" onPress={()=>exportRegenRequest(`manca l'alternativa per ${live?.exerciseName}`)} />
+          </>}
           {alts.map((a:any,i:number)=><TouchableOpacity key={(a.id||'')+i} style={S.listItem} onPress={()=>replaceLive(a)}>
             <View style={S.between}>
+              <ExerciseImage block={a} />
               <View style={{flex:1}}>
                 <Text style={S.itemTitle}>{a.exerciseName}</Text>
-                <Text style={S.muted}>{a.equipmentName || 'Corpo libero'} · {a.sets}×{a.reps} · {trackingLabel(a)}</Text>
+                <Text style={S.muted}>{a.equipmentName || 'Corpo libero'} · {a.sets}×{a.reps}</Text>
                 {!!a.reason && <Text style={S.tiny}>{a.reason}</Text>}
+                {!!records[exerciseKey(a)]?.lastWeight && <Text style={S.tiny}>Ultima volta {records[exerciseKey(a)].lastWeight} kg × {records[exerciseKey(a)].lastReps}</Text>}
               </View>
               <Text style={S.accentText}>Usa</Text>
             </View>
           </TouchableOpacity>)}
-          <Text style={S.sectionSub}>Dalla libreria</Text>
+          {alts.length > 0 && alts.length < 3 && <TouchableOpacity onPress={()=>exportRegenRequest('alternative insufficienti')}><Text style={S.linkText}>Meno di 3 alternative: rigenera la scheda</Text></TouchableOpacity>}
         </>}
-        {renderLibraryList((b:any)=>replace ? replaceLive(b) : addLive(b), 60, replace ? 'Usa' : 'Aggiungi')}
+        {!replace && renderLibraryList((b:any)=>addLive(b), 60, 'Aggiungi')}
       </Sheet>;
     }
     if (sheet.type === 'finish') {
