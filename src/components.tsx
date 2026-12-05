@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { C, S } from './theme';
 import { fmt, parseDurationInput, toArray, trackingLabel, txt } from './logic';
 import { EXERCISE_TYPES, TRACKING_MODES } from './data';
 import { catalogImageFor } from './equipment';
+import { demoFrames, videoSearchUrl } from './demos';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -136,7 +137,7 @@ export function SetMetricInputs({tracking, log, onUpdate, onAdjust}:any) {
 // ---------- Esercizi ----------
 export function ExerciseImage({block, big}:any) {
   // priorità: foto ufficiale indicata nella scheda → catalogo produttore → foto personale
-  const uri = block?.imageUrl || catalogImageFor(block) || block?.localImageUri;
+  const uri = block?.imageUrl || catalogImageFor(block) || demoFrames(block)[0] || block?.localImageUri;
   const [failed, setFailed] = useState(false);
   useEffect(()=>setFailed(false), [uri]);
   if (uri && !failed) return <Image source={{uri}} style={big ? S.bigImage : S.exImage} resizeMode="cover" onError={()=>setFailed(true)} />;
@@ -369,5 +370,39 @@ export function TechSheet({block, stripUrls}:any) {
       <Text style={[S.tiny,{letterSpacing:0.6}]}>{label}</Text>
       <Collapsible text={text} lines={label==='ESECUZIONE' ? 4 : 2} style={{marginTop:2}} />
     </View>)}
+  </View>;
+}
+
+/** Mini-video: alterna posizione iniziale e finale dell'esercizio. */
+export function DemoPlayer({block, height=170}:any) {
+  const frames = demoFrames(block);
+  const [i, setI] = useState(0);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { setI(0); setFailed(false); if (frames.length < 2) return; const id = setInterval(()=>setI(x=>(x+1)%2), 1100); return () => clearInterval(id); }, [frames[0]]);
+  if (!frames.length || failed) return null;
+  return <View style={{marginTop:10}}>
+    <View style={{height, borderRadius:14, overflow:'hidden', backgroundColor:'#ffffff'}}>
+      {frames.map((f:string, k:number)=><Image key={f} source={{uri:f}} resizeMode="contain" onError={()=>setFailed(true)}
+        style={{position:'absolute', top:0, left:0, right:0, bottom:0, opacity: i===k ? 1 : 0}} />)}
+      <View style={{position:'absolute', left:8, bottom:8, backgroundColor:'rgba(0,0,0,0.6)', borderRadius:8, paddingHorizontal:8, paddingVertical:3}}>
+        <Text style={{color:'#fff', fontSize:11, fontWeight:'800'}}>{i===0 ? '1 · Inizio' : '2 · Fine'}</Text>
+      </View>
+    </View>
+    <Text style={[S.tiny,{marginTop:3}]}>Dimostrazione generica del movimento (Free Exercise DB, dominio pubblico)</Text>
+  </View>;
+}
+
+export function VideoButtons({block}:any) {
+  const official = String(block?.videoUrl || '');
+  const technogym = /technogym/i.test(String(block?.brand || block?.equipmentName || ''));
+  return <View style={{marginTop:10, gap:6}}>
+    <TouchableOpacity onPress={()=>Linking.openURL(official || videoSearchUrl(block)).catch(()=>null)} style={{flexDirection:'row',alignItems:'center',gap:8}}>
+      <Icon name="logo-youtube" color={C.danger} size={22} />
+      <Text style={S.linkText}>{official ? 'Guarda il video' : 'Video su YouTube (ricerca per questo esercizio)'}</Text>
+    </TouchableOpacity>
+    {technogym && <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+      <Icon name="qr-code-outline" color={C.accent} size={20} />
+      <Text style={[S.tiny,{flex:1}]}>Video ufficiale: inquadra il QR code sulla macchina con l’app Technogym</Text>
+    </View>}
   </View>;
 }

@@ -189,3 +189,12 @@ test('catalogo foto: mai la foto di una macchina di un altro marchio', () => {
   assert.equal(catalogImageFor({equipmentName:'Panatta Horizontal Leg Press'}), '');
   assert.equal(catalogImageFor({equipmentName:'Manubri + panca', exerciseName:'Chest press manubri'}), '');
 });
+
+import { demoIdFor } from '../src/demos.ts';
+test('ogni esercizio della scheda ha una foto ufficiale o una dimostrazione', () => {
+  const b = normalizeBundle(JSON.parse(readFileSync(new URL('../schede/IperGym_rotazione_5_giorni.json', import.meta.url), 'utf8')));
+  for (const d of b.programs[0].days) for (const x of d.blocks) {
+    assert.ok(x.imageUrl || catalogImageFor(x) || demoIdFor(x), `${x.exerciseName}: nessuna immagine`);
+    assert.ok(demoIdFor(x), `${x.exerciseName}: nessuna dimostrazione`);
+  }
+});

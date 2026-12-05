@@ -1,6 +1,9 @@
 # Changelog
 
 ## v0.13.0 — 2026-12-05
+- Dimostrazione animata per ogni esercizio: posizione iniziale e finale in loop, con immagini del Free Exercise DB (dominio pubblico) mappate in `src/demos.ts`. Tutti i 39 esercizi principali della scheda ne hanno una; le alternative che non hanno un movimento identico nel database restano senza, per non mostrare immagini sbagliate.
+- Pulsante video per ogni esercizio: il link ufficiale se presente nella scheda, altrimenti una ricerca YouTube sul nome esatto. Sulle macchine Technogym, rimando al QR code della macchina per il video ufficiale.
+- Immagine dell'esercizio: foto ufficiale della macchina, altrimenti il fotogramma della dimostrazione, altrimenti la foto personale.
 - Nuova scheda `schede/IperGym_rotazione_5_giorni.json`: rotazione di 5 giorni (Upper A spinta, Lower A quadricipiti, Upper B trazione, Lower B femorali e glutei, Full body metabolico), 39 esercizi, ognuno con almeno 3 alternative.
 - Foto ufficiali delle macchine: catalogo Technogym Selection (14 macchine) in `src/equipment.ts`. Ordine delle foto: quella indicata nella scheda, poi il catalogo, poi la foto personale. Non viene mai mostrata la foto di una macchina di un altro marchio.
 - Scheda tecnica per ogni esercizio: regolazione, esecuzione, respirazione, errori da evitare, progressione (campi `setup`, `breathing`, `commonMistakes`, `progression`, `brand`/`line`/`model`, `secondaryMuscles`).
