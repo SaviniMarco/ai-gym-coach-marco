@@ -20,7 +20,7 @@ import * as Store from './src/storage';
 import { cancelRestEnd, scheduleRestEnd } from './src/notify';
 import { ACCENTS, BACKGROUNDS, C, S, applyTheme, isValidHex } from './src/theme';
 import {
-  BarList, Btn, Card, Chip, ChipRow, Collapsible, ColumnChart, DemoPlayer, Empty, ExerciseCard, SetTable, TechSheet, VideoButtons, ExerciseImage, Field, Icon, Kpi, MuscleChips, RestBar,
+  BarList, Btn, Card, Chip, ChipRow, Collapsible, ColumnChart, Empty, HowTo, ExerciseCard, SetTable, TechSheet, VideoButtons, ExerciseImage, Field, Icon, Kpi, MuscleChips, RestBar,
   SettingToggle, Sheet, TabBar, Warn, needsAlternatives
 } from './src/components';
 
@@ -1066,7 +1066,7 @@ function Main() {
 
         <View style={[S.targetBox,{marginTop:12}]}>
           <Text style={S.itemTitle}>Come si fa{ex.model || ex.brand ? ` · ${[ex.brand, ex.line, ex.model].filter(Boolean).join(' ')}` : ''}</Text>
-          <DemoPlayer block={ex} />
+          <HowTo block={ex} />
           <TechSheet block={ex} stripUrls={stripUrls} />
           <VideoButtons block={ex} />
         </View>
@@ -1361,7 +1361,7 @@ function Main() {
         <Text style={S.muted}>{b.equipmentName || 'Corpo libero'} · {b.sets}×{b.reps} · rec. {b.restSeconds}s · {trackingLabel(b)}</Text>
         <MuscleChips muscles={b.targetMuscles} />
         {!!toArray(b.secondaryMuscles).length && <Text style={S.tiny}>Secondari: {toArray(b.secondaryMuscles).join(', ')}</Text>}
-        <DemoPlayer block={b} />
+        <HowTo block={b} />
         <TechSheet block={b} stripUrls={stripUrls} />
         <VideoButtons block={b} />
         {r && <><Text style={S.sectionSub}>Record</Text>

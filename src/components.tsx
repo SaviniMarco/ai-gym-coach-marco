@@ -6,6 +6,8 @@ import { fmt, parseDurationInput, toArray, trackingLabel, txt } from './logic';
 import { EXERCISE_TYPES, TRACKING_MODES } from './data';
 import { catalogImageFor } from './equipment';
 import { demoFrames, videoSearchUrl } from './demos';
+import { frameFor, patternFor, PATTERNS } from './figure';
+import Svg, { Circle, Line, Rect } from 'react-native-svg';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -142,7 +144,7 @@ export function ExerciseImage({block, big}:any) {
   useEffect(()=>setFailed(false), [uri]);
   if (uri && !failed) return <Image source={{uri}} style={big ? S.bigImage : S.exImage} resizeMode="cover" onError={()=>setFailed(true)} />;
   if (big) return null;
-  return <View style={S.exPlaceholder}><Text style={S.exLabel}>{block?.imageLabel || 'EX'}</Text></View>;
+  return <View style={[S.exPlaceholder,{overflow:'hidden'}]}><FigureStill block={block} /></View>;
 }
 
 export function MuscleChips({muscles}:any) {
@@ -404,5 +406,55 @@ export function VideoButtons({block}:any) {
       <Icon name="qr-code-outline" color={C.accent} size={20} />
       <Text style={[S.tiny,{flex:1}]}>Video ufficiale: inquadra il QR code sulla macchina con l’app Technogym</Text>
     </View>}
+  </View>;
+}
+
+// ---------- Omino stilizzato ----------
+function toneColor(t:string) {
+  return t === 'body' ? C.text : t === 'far' ? C.faint : t === 'accent' ? C.accent : t === 'ground' ? C.borderStrong : C.muted;
+}
+function Shapes({shapes}:any) {
+  return <>{shapes.map((sh:any, i:number) => {
+    const col = toneColor(sh.tone);
+    if (sh.k === 'line') return <Line key={i} x1={sh.a[0]} y1={sh.a[1]} x2={sh.b[0]} y2={sh.b[1]} stroke={col} strokeWidth={sh.w || 4.5} strokeLinecap="round" />;
+    if (sh.k === 'rect') return <Rect key={i} x={sh.x} y={sh.y} width={sh.w} height={sh.h} rx={sh.r || 0} fill={col} />;
+    return <Circle key={i} cx={sh.c[0]} cy={sh.c[1]} r={sh.r} fill={sh.fill ? col : 'none'} stroke={col} strokeWidth={2} />;
+  })}</>;
+}
+
+/** Fotogramma fisso, per le miniature senza foto. */
+export function FigureStill({block}:any) {
+  return <Svg width="100%" height="100%" viewBox="30 20 140 115"><Shapes shapes={frameFor(block, 0.35)} /></Svg>;
+}
+
+/** Animazione in loop dell'esercizio (circa 2,6 s per ripetizione). */
+export function FigureAnim({block, height=180}:any) {
+  const [t, setT] = useState(0);
+  const [playing, setPlaying] = useState(true);
+  useEffect(() => {
+    if (!playing) return;
+    const start = Date.now() - t*2600;
+    const id = setInterval(() => setT(((Date.now() - start) % 2600) / 2600), 40);
+    return () => clearInterval(id);
+  }, [playing, block?.exerciseName]);
+  const name = patternFor(block);
+  return <TouchableOpacity activeOpacity={0.9} onPress={()=>setPlaying(!playing)} style={{marginTop:10}}>
+    <View style={{height, borderRadius:14, overflow:'hidden', backgroundColor:C.surface3}}>
+      <Svg width="100%" height="100%" viewBox="0 0 200 140"><Shapes shapes={frameFor(block, t)} /></Svg>
+      <View style={{position:'absolute', left:8, top:8, backgroundColor:'rgba(0,0,0,0.55)', borderRadius:8, paddingHorizontal:8, paddingVertical:3}}>
+        <Text style={{color:'#fff', fontSize:11, fontWeight:'800'}}>{PATTERNS[name]?.label || 'Movimento'}{playing ? '' : ' · pausa'}</Text>
+      </View>
+    </View>
+  </TouchableOpacity>;
+}
+
+/** Sezione "Come si fa": animazione + foto reali a richiesta. */
+export function HowTo({block}:any) {
+  const [photos, setPhotos] = useState(false);
+  const hasPhotos = demoFrames(block).length > 0;
+  return <View>
+    <FigureAnim block={block} />
+    {hasPhotos && <TouchableOpacity onPress={()=>setPhotos(!photos)}><Text style={S.linkText}>{photos ? 'Nascondi foto reali' : 'Mostra foto reali del movimento'}</Text></TouchableOpacity>}
+    {photos && <DemoPlayer block={block} />}
   </View>;
 }

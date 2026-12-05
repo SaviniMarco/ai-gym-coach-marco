@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.14.0 — 2026-12-06
+- Omino stilizzato animato per ogni esercizio, disegnato dall'app (`src/figure.ts`, react-native-svg). Funziona senza internet.
+  - 46 schemi di movimento: spinte, trazioni, rematori, squat, stacchi, affondi, leg press, leg extension/curl, curl, estensioni, alzate, chiusure, crunch, plank, dead bug, swing, carry, bici, vogatore, ellittica, camminata…
+  - Disegna l'attrezzo giusto: sedile, panca, cavo, pedana, manubri, bilanciere, kettlebell.
+  - Ogni esercizio viene ricondotto al suo schema (dal nome, dall'attrezzo e infine dai muscoli). Tutti i 39 esercizi della scheda e tutte le alternative hanno uno schema specifico (test).
+  - Tocca l'animazione per metterla in pausa. Le foto reali restano disponibili con "Mostra foto reali".
+- Le miniature senza foto mostrano l'omino al posto della sigla.
+
 ## v0.13.0 — 2026-12-05
 - Dimostrazione animata per ogni esercizio: posizione iniziale e finale in loop, con immagini del Free Exercise DB (dominio pubblico) mappate in `src/demos.ts`. Tutti i 39 esercizi principali della scheda ne hanno una; le alternative che non hanno un movimento identico nel database restano senza, per non mostrare immagini sbagliate.
 - Pulsante video per ogni esercizio: il link ufficiale se presente nella scheda, altrimenti una ricerca YouTube sul nome esatto. Sulle macchine Technogym, rimando al QR code della macchina per il video ufficiale.

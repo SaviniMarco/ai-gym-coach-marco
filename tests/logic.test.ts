@@ -198,3 +198,21 @@ test('ogni esercizio della scheda ha una foto ufficiale o una dimostrazione', ()
     assert.ok(demoIdFor(x), `${x.exerciseName}: nessuna dimostrazione`);
   }
 });
+
+import { PATTERNS, frame, patternFor } from '../src/figure.ts';
+test('omino animato: ogni schema produce coordinate valide', () => {
+  for (const k of Object.keys(PATTERNS)) for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+    const json = JSON.stringify(frame(k, t));
+    assert.ok(!json.includes('null') && !json.includes('NaN'), `${k} @${t}`);
+  }
+});
+test('omino animato: ogni esercizio e alternativa della scheda ha uno schema specifico', () => {
+  const b = normalizeBundle(JSON.parse(readFileSync(new URL('../schede/IperGym_rotazione_5_giorni.json', import.meta.url), 'utf8')));
+  for (const d of b.programs[0].days) for (const x of d.blocks) for (const e of [x, ...x.alternatives]) {
+    assert.notEqual(patternFor(e), 'generic', `${e.exerciseName}`);
+  }
+  assert.equal(patternFor({exerciseName:'Leg Press'}), 'leg_press');
+  assert.equal(patternFor({exerciseName:'Calf su Leg Press'}), 'calf_press');
+  assert.equal(patternFor({exerciseName:'Panca inclinata manubri'}), 'incline_press');
+  assert.equal(patternFor({exerciseName:'Croci ai cavi'}), 'fly');
+});
