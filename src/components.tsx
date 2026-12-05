@@ -1,0 +1,291 @@
+import React, { useEffect, useState } from 'react';
+import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { C, S } from './theme';
+import { fmt, parseDurationInput, toArray, trackingLabel, txt } from './logic';
+import { EXERCISE_TYPES, TRACKING_MODES } from './data';
+
+type IconName = React.ComponentProps<typeof Ionicons>['name'];
+
+export function Icon({name, size=18, color=C.text}:{name:IconName,size?:number,color?:string}) {
+  return <Ionicons name={name} size={size} color={color} />;
+}
+
+export function Card({title, right, children, style}:any) {
+  return <View style={[S.card, style]}>
+    {(title || right) && <View style={S.cardHead}>{!!title && <Text style={S.cardTitle}>{title}</Text>}{right}</View>}
+    {children}
+  </View>;
+}
+
+export function Btn({text, icon, onPress, variant='primary', small, flex, disabled, style}:any) {
+  const v = variant === 'secondary' ? S.btnSecondary : variant === 'danger' ? S.btnDanger : variant === 'ghost' ? S.btnGhost : null;
+  const tc = variant === 'primary' ? C.accentInk : variant === 'danger' ? '#fecaca' : C.text;
+  return <TouchableOpacity disabled={disabled} onPress={onPress} activeOpacity={0.75}
+    style={[S.btn, v, small && S.btnSmall, flex && {flex:1}, disabled && S.btnDisabled, style]}>
+    {!!icon && <Icon name={icon} size={small ? 15 : 18} color={tc} />}
+    {!!text && <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[S.btnText, {color:tc}, small && {fontSize:12}]}>{text}</Text>}
+  </TouchableOpacity>;
+}
+
+export function Chip({label, active, onPress, icon, danger}:any) {
+  return <TouchableOpacity onPress={onPress} style={[S.chip, active && S.chipActive, danger && {backgroundColor:C.dangerBg,borderColor:C.dangerBorder}]}>
+    {!!icon && <Icon name={icon} size={14} color={active ? C.accentInk : danger ? '#fecaca' : C.textSoft} />}
+    <Text style={[S.chipText, active && S.chipTextActive, danger && {color:'#fecaca'}]}>{label}</Text>
+  </TouchableOpacity>;
+}
+
+export function ChipRow({options, value, onChange, style}:any) {
+  return <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[{marginTop:6}, style]} keyboardShouldPersistTaps="handled">
+    {options.map((o:any)=>{
+      const val = typeof o === 'string' ? o : o.value; const lab = typeof o === 'string' ? o : o.label;
+      return <Chip key={val} label={lab} active={value===val} onPress={()=>onChange(val)} />;
+    })}
+  </ScrollView>;
+}
+
+export function Kpi({label, value, accent}:any) {
+  return <View style={S.kpi}><Text style={[S.kpiValue, accent && {color:C.accent}]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text><Text style={S.kpiLabel}>{label}</Text></View>;
+}
+
+export function Warn({text, icon='alert-circle'}:any) {
+  return <View style={S.warn}><Icon name={icon} size={16} color={C.warnText} /><Text style={S.warnText}>{text}</Text></View>;
+}
+
+export function Empty({icon='sparkles-outline', text}:any) {
+  return <View style={{alignItems:'center',paddingVertical:18,gap:8}}><Icon name={icon} size={30} color={C.faint} /><Text style={[S.muted,{textAlign:'center'}]}>{text}</Text></View>;
+}
+
+/** Campo testo. Con `numeric` usa tastiera numerica e seleziona tutto al tocco (niente valori da cancellare a mano). */
+export function Field({label, value, onChange, multi, numeric, placeholder, style}:any) {
+  return <View style={[{marginTop:8}, style]}>
+    {!!label && <Text style={S.label}>{label}</Text>}
+    <TextInput style={[S.input, multi && S.multi]} value={txt(value)} onChangeText={onChange} multiline={!!multi}
+      keyboardType={numeric ? 'decimal-pad' : 'default'} selectTextOnFocus={!!numeric}
+      placeholder={placeholder} placeholderTextColor={C.faint} />
+  </View>;
+}
+
+export function SettingToggle({label, value, onPress}:any) {
+  return <TouchableOpacity onPress={onPress} style={S.settingRow}>
+    <Text style={S.settingLabel}>{label}</Text>
+    <View style={[S.toggle, value && S.toggleOn]}><View style={[S.toggleDot, value && S.toggleDotOn]} /></View>
+  </TouchableOpacity>;
+}
+
+export function Sheet({visible, title, onClose, children, footer}:any) {
+  return <Modal visible={!!visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+    <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <View style={S.sheetBackdrop}>
+        <Pressable style={{flex:1}} onPress={onClose} />
+        <View style={S.sheet}>
+          <View style={S.sheetHandle} />
+          <View style={S.sheetHead}>
+            <Text style={[S.cardTitle,{flex:1}]} numberOfLines={2}>{title}</Text>
+            <TouchableOpacity onPress={onClose} hitSlop={12}><Icon name="close" size={24} /></TouchableOpacity>
+          </View>
+          <ScrollView contentContainerStyle={{padding:16,paddingBottom:24}} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+          {footer && <View style={{padding:12,paddingBottom:28,borderTopWidth:1,borderTopColor:C.border}}>{footer}</View>}
+        </View>
+      </View>
+    </KeyboardAvoidingView>
+  </Modal>;
+}
+
+// ---------- Input metriche serie ----------
+function MetricBox({label, value, placeholder, onChange, onMinus, onPlus, onBlur}:any) {
+  return <View style={S.metricBox}>
+    <Text style={S.metricLabel}>{label}</Text>
+    <View style={S.metricValueRow}>
+      <TouchableOpacity onPress={onMinus} style={S.metricStep} hitSlop={4}><Text style={S.metricStepText}>−</Text></TouchableOpacity>
+      <TextInput selectTextOnFocus keyboardType={label==='TEMPO' ? 'numbers-and-punctuation' : 'decimal-pad'} style={S.metricInput}
+        value={txt(value)} placeholder={placeholder} placeholderTextColor={C.faint} onChangeText={onChange} onBlur={onBlur} />
+      <TouchableOpacity onPress={onPlus} style={S.metricStep} hitSlop={4}><Text style={S.metricStepText}>+</Text></TouchableOpacity>
+    </View>
+  </View>;
+}
+
+export function SetMetricInputs({tracking, log, onUpdate, onAdjust}:any) {
+  const mode = txt(tracking?.mode,'weight_reps');
+  const durationProps = (step:number) => ({
+    label:'TEMPO', value:log.durationSec, placeholder:'m:ss',
+    onChange:(v:string)=>onUpdate('durationSec', v),
+    onBlur:()=>{ const s = parseDurationInput(log.durationSec); onUpdate('durationSec', s ? fmt(s) : ''); },
+    onMinus:()=>onUpdate('durationSec', fmt(Math.max(0, parseDurationInput(log.durationSec)-step))),
+    onPlus:()=>onUpdate('durationSec', fmt(parseDurationInput(log.durationSec)+step))
+  });
+  return <View style={S.metricGrid}>
+    {mode==='weight_reps' && <>
+      <MetricBox label="KG" value={log.weightKg ?? log.kg} placeholder="kg" onChange={(v:string)=>onUpdate('weightKg',v)} onMinus={()=>onAdjust('weightKg',-2.5)} onPlus={()=>onAdjust('weightKg',2.5)} />
+      <MetricBox label="RIP." value={log.reps ?? log.repsDone} placeholder="rip." onChange={(v:string)=>onUpdate('reps',v)} onMinus={()=>onAdjust('reps',-1)} onPlus={()=>onAdjust('reps',1)} />
+    </>}
+    {mode==='reps' && <MetricBox label="RIPETIZIONI" value={log.reps ?? log.repsDone} placeholder="rip." onChange={(v:string)=>onUpdate('reps',v)} onMinus={()=>onAdjust('reps',-1)} onPlus={()=>onAdjust('reps',1)} />}
+    {mode==='duration' && <MetricBox {...durationProps(15)} />}
+    {mode==='distance_time' && <>
+      <MetricBox label="KM" value={log.distanceKm} placeholder="km" onChange={(v:string)=>onUpdate('distanceKm',v)} onMinus={()=>onAdjust('distanceKm',-0.1)} onPlus={()=>onAdjust('distanceKm',0.1)} />
+      <MetricBox {...durationProps(30)} />
+    </>}
+    {mode==='rounds_time' && <>
+      <MetricBox label="ROUND" value={log.rounds} placeholder="round" onChange={(v:string)=>onUpdate('rounds',v)} onMinus={()=>onAdjust('rounds',-1)} onPlus={()=>onAdjust('rounds',1)} />
+      <MetricBox {...durationProps(30)} />
+    </>}
+  </View>;
+}
+
+// ---------- Esercizi ----------
+export function ExerciseImage({block, big}:any) {
+  const uri = block?.localImageUri || block?.imageUrl;
+  const [failed, setFailed] = useState(false);
+  useEffect(()=>setFailed(false), [uri]);
+  if (uri && !failed) return <Image source={{uri}} style={big ? S.bigImage : S.exImage} resizeMode="cover" onError={()=>setFailed(true)} />;
+  if (big) return null;
+  return <View style={S.exPlaceholder}><Text style={S.exLabel}>{block?.imageLabel || 'EX'}</Text></View>;
+}
+
+export function MuscleChips({muscles}:any) {
+  const list = toArray(muscles);
+  if (!list.length) return null;
+  return <View style={S.chips}>{list.map((m:string)=><Text key={m} style={S.muscleChip}>{m}</Text>)}</View>;
+}
+
+const MAIN_TYPES = ['strength','bodyweight','cardio'];
+export function needsAlternatives(block:any) { return MAIN_TYPES.includes(txt(block?.type).toLowerCase()) && toArray(block?.alternatives).length < 3; }
+
+/** Card esercizio della scheda con editor completo (anche alternative). */
+export function ExerciseCard({block, index, edit, record, onPress, onUpdate, onDelete, onDuplicate, onMove, onGallery, onCamera, onCircuitUpdate, onCircuitAdd, onCircuitDelete, onAltUpdate, onAltAdd, onAltDelete}:any) {
+  const alts = toArray(block.alternatives);
+  return <View style={S.listItem}>
+    <TouchableOpacity activeOpacity={0.8} onPress={onPress} style={S.exRow}>
+      <ExerciseImage block={block} />
+      <View style={{flex:1}}>
+        <Text style={S.itemTitle}>{index+1}. {block.exerciseName}</Text>
+        <Text style={S.muted}>{block.equipmentName || 'Attrezzo non indicato'}</Text>
+        <Text style={[S.muted,{color:C.textSoft}]}>{block.sets} × {block.reps} · rec. {block.restSeconds}s · {trackingLabel(block)}</Text>
+        {!!record?.lastWeight && <Text style={S.muted}>Ultimo {record.lastWeight} kg × {record.lastReps || '-'} · prossimo {record.nextSuggestedWeight || '-'} kg</Text>}
+        <View style={[S.chips,{alignItems:'center'}]}>
+          {!!block.supersetGroup && <Text style={[S.tag,{backgroundColor:C.violetBg,color:C.violet}]}>Superset {block.supersetGroup}</Text>}
+          <Text style={[S.tag, needsAlternatives(block) && {backgroundColor:C.warnBg,color:C.warnText}]}>{alts.length} alternative{needsAlternatives(block) ? ' · min 3' : ''}</Text>
+        </View>
+      </View>
+    </TouchableOpacity>
+    {edit && <View style={S.editBox}>
+      <Field label="Nome" value={block.exerciseName} onChange={(v:string)=>onUpdate(index,'exerciseName',v)} />
+      <Field label="Attrezzo" value={block.equipmentName} onChange={(v:string)=>onUpdate(index,'equipmentName',v)} />
+      <Text style={[S.label,{marginTop:10}]}>Tipo</Text>
+      <ChipRow options={EXERCISE_TYPES} value={block.type} onChange={(v:string)=>onUpdate(index,'type',v)} />
+      <Text style={[S.label,{marginTop:10}]}>Cosa registro</Text>
+      <ChipRow options={TRACKING_MODES} value={block.tracking?.mode || 'weight_reps'} onChange={(v:string)=>onUpdate(index,'trackingMode',v)} />
+      <View style={{flexDirection:'row',gap:8}}>
+        <Field style={{flex:1}} label="Serie" numeric value={String(block.sets)} onChange={(v:string)=>onUpdate(index,'sets',v)} />
+        <Field style={{flex:1}} label="Reps / durata" value={block.reps} onChange={(v:string)=>onUpdate(index,'reps',v)} placeholder="8-12" />
+      </View>
+      <View style={{flexDirection:'row',gap:8}}>
+        <Field style={{flex:1}} label="Peso target" value={block.targetWeight} onChange={(v:string)=>onUpdate(index,'targetWeight',v)} />
+        <Field style={{flex:1}} label="Recupero sec" numeric value={String(block.restSeconds)} onChange={(v:string)=>onUpdate(index,'restSeconds',v)} />
+      </View>
+      <Field label="Muscoli (separati da virgola)" value={toArray(block.targetMuscles).join(', ')} onChange={(v:string)=>onUpdate(index,'targetMuscles',v)} />
+      <Field label="Istruzioni esecuzione" value={block.execution} onChange={(v:string)=>onUpdate(index,'execution',v)} multi />
+      <Field label="Note" value={block.notes} onChange={(v:string)=>onUpdate(index,'notes',v)} multi />
+      <View style={{flexDirection:'row',gap:8}}>
+        <Field style={{flex:1}} label="Gruppo superset" value={block.supersetGroup} onChange={(v:string)=>onUpdate(index,'supersetGroup',v)} placeholder="es. A" />
+        <Field style={{flex:1}} label="Brand / zona" value={block.brand} onChange={(v:string)=>onUpdate(index,'brand',v)} />
+      </View>
+      <Field label="URL immagine" value={block.imageUrl} onChange={(v:string)=>onUpdate(index,'imageUrl',v)} />
+
+      <Text style={S.sectionSub}>Alternative ({alts.length}{alts.length < 3 ? ' — consigliate almeno 3' : ''})</Text>
+      {alts.map((a:any, ai:number)=><View key={a.id || ai} style={S.altBox}>
+        <Field label={`Alternativa ${ai+1}`} value={a.exerciseName} onChange={(v:string)=>onAltUpdate(index, ai, 'exerciseName', v)} />
+        <Field label="Attrezzo" value={a.equipmentName} onChange={(v:string)=>onAltUpdate(index, ai, 'equipmentName', v)} />
+        <View style={{flexDirection:'row',gap:8}}>
+          <Field style={{flex:1}} label="Serie" numeric value={String(a.sets)} onChange={(v:string)=>onAltUpdate(index, ai, 'sets', v)} />
+          <Field style={{flex:1}} label="Reps" value={a.reps} onChange={(v:string)=>onAltUpdate(index, ai, 'reps', v)} />
+        </View>
+        <ChipRow options={TRACKING_MODES} value={a.tracking?.mode || 'weight_reps'} onChange={(v:string)=>onAltUpdate(index, ai, 'trackingMode', v)} />
+        <Field label="Quando usarla" value={a.reason} onChange={(v:string)=>onAltUpdate(index, ai, 'reason', v)} />
+        <View style={S.row}><Btn small variant="danger" icon="trash-outline" text="Rimuovi" onPress={()=>onAltDelete(index, ai)} /></View>
+      </View>)}
+      <View style={S.row}><Btn small variant="secondary" icon="add" text="Aggiungi alternativa" onPress={()=>onAltAdd(index)} /></View>
+
+      {(toArray(block.circuit).length > 0 || block.type === 'circuit') && <>
+        <Text style={S.sectionSub}>Circuito</Text>
+        {toArray(block.circuit).map((c:any, ci:number)=><View key={ci} style={[S.altBox,{flexDirection:'row',gap:8,alignItems:'flex-end'}]}>
+          <Field style={{flex:2}} label="Esercizio" value={c.exerciseName} onChange={(v:string)=>onCircuitUpdate(index, ci, 'exerciseName', v)} />
+          <Field style={{flex:1}} label="Reps/tempo" value={c.reps} onChange={(v:string)=>onCircuitUpdate(index, ci, 'reps', v)} />
+          <Btn small variant="danger" icon="trash-outline" onPress={()=>onCircuitDelete(index, ci)} />
+        </View>)}
+        <View style={S.row}><Btn small variant="secondary" icon="add" text="Riga circuito" onPress={()=>onCircuitAdd(index)} /></View>
+      </>}
+
+      <Text style={S.sectionSub}>Azioni</Text>
+      <View style={[S.row,{marginTop:0}]}>
+        <Btn small variant="secondary" icon="arrow-up" onPress={()=>onMove(index,-1)} />
+        <Btn small variant="secondary" icon="arrow-down" onPress={()=>onMove(index,1)} />
+        <Btn small variant="secondary" icon="copy-outline" text="Duplica" onPress={()=>onDuplicate(index)} />
+        <Btn small variant="secondary" icon="images-outline" text="Galleria" onPress={onGallery} />
+        <Btn small variant="secondary" icon="camera-outline" text="Foto" onPress={onCamera} />
+        <Btn small variant="danger" icon="trash-outline" text="Elimina" onPress={()=>onDelete(index)} />
+      </View>
+    </View>}
+  </View>;
+}
+
+// ---------- Grafici semplici (senza librerie) ----------
+export function BarList({data, unit=''}:any) {
+  const list = toArray(data);
+  if (!list.length) return <Text style={S.muted}>Nessun dato.</Text>;
+  const max = Math.max(1, ...list.map((d:any)=>Number(d.value)||0));
+  return <View>{list.map((d:any, i:number)=><View key={d.label+i} style={S.barRow}>
+    <Text style={S.barLabel} numberOfLines={1}>{d.label}</Text>
+    <View style={S.barTrack}><View style={[S.barFill,{width:`${Math.max(3,(Number(d.value)||0)/max*100)}%`}]} /></View>
+    <Text style={S.barValue}>{d.display ?? `${Math.round(d.value)}${unit}`}</Text>
+  </View>)}</View>;
+}
+
+export function ColumnChart({data, height=120}:any) {
+  const list = toArray(data);
+  if (!list.length) return <Text style={S.muted}>Nessun dato.</Text>;
+  const max = Math.max(1, ...list.map((d:any)=>Number(d.value)||0));
+  return <View style={[S.colChart,{height}]}>
+    {list.map((d:any, i:number)=><View key={d.label+i} style={S.colWrap}>
+      {!!d.value && <Text style={S.colValue} numberOfLines={1}>{d.display ?? Math.round(d.value)}</Text>}
+      <View style={[S.col,{height:`${Math.max(2,(Number(d.value)||0)/max*78)}%`}, d.highlight && {backgroundColor:C.gold}]} />
+      <Text style={S.colLabel} numberOfLines={1}>{d.label}</Text>
+    </View>)}
+  </View>;
+}
+
+// ---------- Navigazione ----------
+const TABS:{key:string,label:string,icon:IconName,iconOn:IconName}[] = [
+  {key:'home',label:'Home',icon:'home-outline',iconOn:'home'},
+  {key:'schede',label:'Schede',icon:'list-outline',iconOn:'list'},
+  {key:'live',label:'Allenamento',icon:'barbell-outline',iconOn:'barbell'},
+  {key:'progress',label:'Progressi',icon:'stats-chart-outline',iconOn:'stats-chart'},
+  {key:'tools',label:'Altro',icon:'settings-outline',iconOn:'settings'}
+];
+
+export function TabBar({tab, onChange, liveActive, bottomInset}:any) {
+  return <View style={[S.nav,{paddingBottom:Math.max(bottomInset, 8)}]}>
+    {TABS.map(t=>{
+      const on = tab === t.key;
+      return <TouchableOpacity key={t.key} style={S.tab} onPress={()=>onChange(t.key)} accessibilityRole="tab" accessibilityState={{selected:on}}>
+        <Icon name={on ? t.iconOn : t.icon} size={23} color={on ? C.accent : C.muted} />
+        <Text style={[S.tabText, on && S.tabTextActive]} numberOfLines={1}>{t.label}</Text>
+        {t.key === 'live' && liveActive && <View style={S.tabDot} />}
+      </TouchableOpacity>;
+    })}
+  </View>;
+}
+
+export function RestBar({seconds, finished, onAdd, onSkip, onOpen}:any) {
+  return <TouchableOpacity activeOpacity={0.9} onPress={onOpen} style={[S.restBar, finished && S.restBarDone]}>
+    <Icon name={finished ? 'flash' : 'timer-outline'} size={22} color={finished ? C.accentInk : C.accent} />
+    {finished
+      ? <Text style={[S.restTime,{color:C.accentInk,fontSize:18,flex:1}]}>Recupero finito: vai!</Text>
+      : <View style={{flex:1}}><Text style={S.restTime}>{fmt(seconds)}</Text><Text style={S.restLabel}>recupero</Text></View>}
+    {!finished && <>
+      <TouchableOpacity style={S.restBtn} onPress={()=>onAdd(-15)}><Text style={S.restBtnText}>−15</Text></TouchableOpacity>
+      <TouchableOpacity style={S.restBtn} onPress={()=>onAdd(15)}><Text style={S.restBtnText}>+15</Text></TouchableOpacity>
+    </>}
+    <TouchableOpacity style={[S.restBtn, finished && {backgroundColor:C.accentInk}]} onPress={onSkip}><Text style={S.restBtnText}>{finished ? 'OK' : 'Salta'}</Text></TouchableOpacity>
+  </TouchableOpacity>;
+}

@@ -1,17 +1,34 @@
 {
   "expo": {
-    "name": "AI Gym Coach Marco",
+    "name": "Gym Coach Marco",
     "slug": "ai-gym-coach-marco",
-    "version": "0.10.0",
+    "version": "0.11.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
+    "backgroundColor": "#07101e",
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#07101e"
+    },
     "android": {
       "package": "com.marcosavini.aigymcoach",
-      "versionCode": 10,
+      "versionCode": 11,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#07101e"
+      },
+      "softwareKeyboardLayoutMode": "resize",
       "permissions": [
         "CAMERA",
         "READ_MEDIA_IMAGES",
-        "READ_EXTERNAL_STORAGE"
+        "READ_EXTERNAL_STORAGE",
+        "POST_NOTIFICATIONS",
+        "VIBRATE",
+        "WAKE_LOCK",
+        "SCHEDULE_EXACT_ALARM",
+        "USE_EXACT_ALARM"
       ]
     },
     "plugins": [
@@ -20,6 +37,12 @@
         {
           "photosPermission": "Serve accesso alla galleria per associare foto agli esercizi.",
           "cameraPermission": "Serve accesso alla fotocamera per fotografare attrezzi ed esercizi."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#5eead4"
         }
       ]
     ]

@@ -1,0 +1,244 @@
+{
+  "schema": "ai_gym_coach_request_v4",
+  "createdAt": "",
+  "purpose": "Brief per ChatGPT Coach. Genera una scheda JSON v4 con metriche strutturate e almeno 3 alternative per ogni esercizio principale.",
+  "coachInstructions": {
+    "role": "Agisci come coach palestra personale.",
+    "firstStep": "Fai domande su obiettivo, peso, altezza, età, livello, giorni disponibili, tempo seduta, problemi fisici, attrezzi, preferenze, esercizi da evitare.",
+    "secondStep": "Quando hai abbastanza dati, genera SOLO un JSON valido ai_gym_coach_bundle_v4. Ogni esercizio deve dichiarare tracking.mode e almeno 3 alternatives equivalenti e realistiche.",
+    "safety": "Evita carichi massimali e tecniche complesse non supervisionate. Progressione graduale."
+  },
+  "athleteQuestions": [
+    "Qual è il tuo obiettivo principale?",
+    "Età, altezza e peso attuale?",
+    "Livello reale in palestra?",
+    "Quanti giorni a settimana puoi allenarti?",
+    "Quanto tempo hai per ogni seduta?",
+    "Hai dolori, infortuni, operazioni recenti, limitazioni o esercizi da evitare?",
+    "Preferisci macchine guidate, pesi liberi, corpo libero o mix?",
+    "Che attrezzi sono presenti nella palestra?",
+    "Vuoi anche una scheda tipo CrossFit/corpo libero oltre alla sala attrezzi?",
+    "Vuoi progressione carichi automatica prudente?"
+  ],
+  "athlete": {
+    "name": "Marco",
+    "age": "",
+    "heightCm": "",
+    "weightKg": "",
+    "goal": "",
+    "level": "",
+    "availableDaysPerWeek": "",
+    "sessionMinutes": "",
+    "constraints": "",
+    "preferences": "",
+    "notes": ""
+  },
+  "gym": {
+    "name": "",
+    "availableEquipment": "",
+    "equipmentBrands": "",
+    "missingEquipment": "",
+    "notes": ""
+  },
+  "requestedPrograms": {
+    "strengthRoom": true,
+    "crossfitStyle": true,
+    "bodyweight": true,
+    "mobility": true,
+    "warmup": true,
+    "cooldown": true
+  },
+  "appReadableSchema": {
+    "schema": "ai_gym_coach_bundle_v4",
+    "rootFields": [
+      "schema",
+      "createdAt",
+      "athlete",
+      "programs"
+    ],
+    "programFields": [
+      "id",
+      "title",
+      "durationWeeks",
+      "goal",
+      "style",
+      "days"
+    ],
+    "dayFields": [
+      "name",
+      "blocks"
+    ],
+    "exerciseBlockFields": [
+      "type",
+      "id",
+      "exerciseName",
+      "equipmentName",
+      "brand",
+      "line",
+      "imageUrl",
+      "localImageUri",
+      "imageLabel",
+      "targetMuscles",
+      "sets",
+      "reps",
+      "targetWeight",
+      "targetDurationSec",
+      "targetDistanceKm",
+      "targetRounds",
+      "restSeconds",
+      "execution",
+      "notes",
+      "supersetGroup",
+      "tracking",
+      "alternatives",
+      "circuit"
+    ],
+    "supportedTypes": [
+      "strength",
+      "bodyweight",
+      "amrap",
+      "emom",
+      "for_time",
+      "mobility",
+      "warmup",
+      "cooldown",
+      "circuit"
+    ],
+    "rules": [
+      "programs deve essere un array",
+      "days deve essere un array",
+      "blocks deve essere un array di esercizi",
+      "ogni esercizio deve avere id univoco",
+      "sets deve essere numero",
+      "restSeconds deve essere numero in secondi",
+      "targetMuscles deve essere array di stringhe",
+      "circuit deve essere array, anche vuoto",
+      "imageUrl e localImageUri possono restare vuoti",
+      "tracking.mode deve essere uno tra weight_reps, reps, duration, distance_time, rounds_time",
+      "i valori numerici reali vengono registrati separatamente: peso in kg, ripetizioni, secondi, km o round",
+      "targetWeight può essere testo descrittivo ma deve contenere solo il riferimento di programmazione, non note operative",
+      "ogni esercizio principale deve avere almeno 3 alternatives",
+      "ogni alternativa deve indicare id, exerciseName, equipmentName, targetMuscles, sets, reps, restSeconds, tracking e reason",
+      "le alternative devono allenare lo stesso pattern/muscolo e poter essere usate se attrezzo occupato o non disponibile",
+      "reps può restare un range di programmazione tipo 8-10, ma il live workout registra un numero effettivo separato"
+    ],
+    "importableExample": {
+      "schema": "ai_gym_coach_bundle_v4",
+      "createdAt": "2026-06-11T00:00:00.000Z",
+      "athlete": {
+        "name": "Marco",
+        "goal": "ricomposizione corporea",
+        "level": "base/intermedio",
+        "notes": ""
+      },
+      "programs": [
+        {
+          "id": "sala-attrezzi-3g",
+          "title": "Sala attrezzi — 3 giorni",
+          "durationWeeks": 6,
+          "goal": "dimagrimento progressivo, forza generale, tono muscolare",
+          "style": "strength_machines",
+          "days": [
+            {
+              "name": "Giorno 1 — Push",
+              "blocks": [
+                {
+                  "type": "strength",
+                  "id": "push-chest-press",
+                  "exerciseName": "Chest Press Machine",
+                  "equipmentName": "macchina chest press",
+                  "brand": "",
+                  "line": "",
+                  "imageUrl": "",
+                  "localImageUri": "",
+                  "imageLabel": "CP",
+                  "targetMuscles": [
+                    "Petto",
+                    "Tricipiti",
+                    "Spalle"
+                  ],
+                  "sets": 4,
+                  "reps": "8-10",
+                  "targetWeight": "40",
+                  "targetDurationSec": 0,
+                  "targetDistanceKm": 0,
+                  "targetRounds": 0,
+                  "restSeconds": 90,
+                  "tracking": {
+                    "mode": "weight_reps",
+                    "weightUnit": "kg",
+                    "repsUnit": "reps",
+                    "durationUnit": "sec",
+                    "distanceUnit": "km",
+                    "roundsUnit": "round"
+                  },
+                  "execution": "Schiena aderente, scapole stabili, spingi senza bloccare completamente i gomiti.",
+                  "notes": "RPE 7, lascia 2 ripetizioni di margine.",
+                  "supersetGroup": "",
+                  "alternatives": [
+                    {
+                      "id": "push-chest-press-panatta",
+                      "exerciseName": "Chest Press Panatta",
+                      "equipmentName": "Chest Press Panatta",
+                      "targetMuscles": [
+                        "Petto",
+                        "Tricipiti",
+                        "Spalle"
+                      ],
+                      "sets": 4,
+                      "reps": "8-10",
+                      "targetWeight": "",
+                      "restSeconds": 90,
+                      "tracking": {
+                        "mode": "weight_reps"
+                      },
+                      "reason": "Usa se la macchina principale è occupata."
+                    },
+                    {
+                      "id": "push-dumbbell-press",
+                      "exerciseName": "Distensioni manubri su panca",
+                      "equipmentName": "Panca + manubri",
+                      "targetMuscles": [
+                        "Petto",
+                        "Tricipiti",
+                        "Spalle"
+                      ],
+                      "sets": 4,
+                      "reps": "8-10",
+                      "targetWeight": "",
+                      "restSeconds": 90,
+                      "tracking": {
+                        "mode": "weight_reps"
+                      },
+                      "reason": "Alternativa a pesi liberi con stesso pattern di spinta."
+                    },
+                    {
+                      "id": "push-pushup",
+                      "exerciseName": "Push-up",
+                      "equipmentName": "Corpo libero",
+                      "targetMuscles": [
+                        "Petto",
+                        "Tricipiti",
+                        "Spalle"
+                      ],
+                      "sets": 4,
+                      "reps": "10-15",
+                      "targetWeight": "corpo libero",
+                      "restSeconds": 60,
+                      "tracking": {
+                        "mode": "reps"
+                      },
+                      "reason": "Usa se non sono disponibili macchine o panche."
+                    }
+                  ],
+                  "circuit": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "outputRequired": "Genera SOLO JSON valido ai_gym_coach_bundle_v4 importabile nell’app. Nessun markdown, nessun commento fuori dal JSON. Ogni esercizio principale deve avere almeno 3 alternatives e tracking.mode esplicito."
+}

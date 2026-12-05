@@ -1,0 +1,48 @@
+// Notifica locale di fine recupero: arriva anche con app in background o schermo bloccato.
+// Con app aperta non mostra banner (c'è già la barra timer + vibrazione).
+import { Platform } from 'react-native';
+import * as Notifications from 'expo-notifications';
+
+const CHANNEL = 'rest-timer';
+let scheduledId:string|null = null;
+let ready = false;
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({shouldShowBanner:false, shouldShowList:false, shouldPlaySound:false, shouldSetBadge:false})
+});
+
+async function setup() {
+  if (ready) return true;
+  try {
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync(CHANNEL, {
+        name:'Timer recupero',
+        importance: Notifications.AndroidImportance.HIGH,
+        vibrationPattern:[0,300,150,300],
+        sound:'default',
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC
+      });
+    }
+    let perm = await Notifications.getPermissionsAsync();
+    if (!perm.granted && perm.canAskAgain) perm = await Notifications.requestPermissionsAsync();
+    ready = !!perm.granted;
+  } catch { ready = false; }
+  return ready;
+}
+
+export async function scheduleRestEnd(seconds:number, body:string) {
+  await cancelRestEnd();
+  if (seconds < 5) return;
+  if (!(await setup())) return;
+  try {
+    scheduledId = await Notifications.scheduleNotificationAsync({
+      content:{title:'⏱ Recupero finito', body, sound:'default'},
+      trigger:{type:Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds:Math.round(seconds), channelId:CHANNEL}
+    });
+  } catch { scheduledId = null; }
+}
+
+export async function cancelRestEnd() {
+  const id = scheduledId; scheduledId = null;
+  if (id) { try { await Notifications.cancelScheduledNotificationAsync(id); } catch {} }
+}

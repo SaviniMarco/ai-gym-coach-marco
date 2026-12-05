@@ -1,50 +1,30 @@
-# AI Gym Coach Marco v6 Rebuild
+# Gym Coach Marco
 
-Versione rifatta da zero, non patchata dalla v5.
+App Android personale per l'allenamento: schede generate con ChatGPT (JSON v4), allenamento live con timer e notifiche, storico, record e progressi. Tutti i dati restano sul telefono, con backup esterno.
 
-## Principi
-- Nessuna demo e nessuna scheda precaricata.
-- JSON importato trasformato in vista leggibile.
-- Niente schermata JSON come esperienza principale.
-- Layout mobile con barra inferiore non coperta dai comandi Android.
-- Flusso palestra: Scheda > Giorno > Inizia allenamento > Set > Salva progressi.
+**Versione:** 0.11.0 · Expo SDK 58 · vedi [CHANGELOG](CHANGELOG.md) · stato funzioni in [docs/BACKLOG.md](docs/BACKLOG.md) · struttura in [docs/ARCHITETTURA.md](docs/ARCHITETTURA.md)
 
-## Funzioni
-- Import JSON scheda.
-- Import backup.
-- Export richiesta per ChatGPT.
-- Export backup.
-- Export storico.
-- Multi-scheda.
-- Selezione giorno.
-- Allenamento live esercizio per esercizio.
-- Timer recupero.
-- Log kg/reps/score/fatica.
-- Salvataggio progressi e pesi.
-- Progressione base.
-- Calendario.
-- Foto esercizio da galleria.
-- Foto esercizio da fotocamera.
-- Immagini via URL.
-- Editor esercizi leggibile.
-- Aggiunta/eliminazione esercizio.
-- Warm-up calculator.
-- Plate calculator.
-- Storico e grafico volume semplice.
-- Build APK release via GitHub Actions.
+## Flusso d'uso
+1. **Altro → Profilo per ChatGPT Coach → Esporta richiesta.** Passa il file a ChatGPT: risponde con un JSON `ai_gym_coach_bundle_v4`.
+2. **Schede → Importa.** Puoi aggiungere la scheda a quelle esistenti o sostituirle; lo storico non viene toccato.
+3. **Home → Inizia scheda.** Per ogni serie: kg/rip. precompilati, ✓, timer automatico, notifica a fine recupero.
+4. **Termina → Riepilogo → Salva.** Record e progressione si aggiornano da soli.
 
+## Dati e backup
+- Salvataggio automatico su file nell'app (resta quando aggiorni l'APK).
+- **Collega una cartella** (Altro → Dati, ad esempio `Download/GymCoachMarco`): backup automatico `latest` + una copia al giorno per gli ultimi 7 giorni. Questo backup sopravvive anche alla disinstallazione.
+- **Snapshot interni**: uno al giorno, più uno prima di ogni operazione rischiosa.
+- **Backup + foto**: file unico con dentro anche le foto.
 
-## v6.1
-Fix Android bottom navigation: menu alzato sopra i comandi di sistema, padding fondo aumentato e versione visibile aggiornata.
+## Build APK
+Basta un push su `main` (o l'avvio manuale da Actions → *Build Android Release APK*). L'APK si scarica dagli Artifacts della run. Anche le PR producono un APK di prova.
 
+```bash
+npm ci
+npm run typecheck   # controllo TypeScript
+npm test            # logica, record, migrazione dati
+npm start           # sviluppo con Expo
+```
 
-## v6.2
-Live allenamento precompilato: kg e reps partono da target/suggerimento, modificabili e salvati nello storico/progressi.
-
-
-## v6.3
-Export richiesta rifatto come brief per ChatGPT Coach: domande utente, dati personali, attrezzi, obiettivi e schema esatto ai_gym_coach_bundle_v3 leggibile dall’app.
-
-
-## v6.4
-Editor completo: modifica scheda, giorno, esercizi, circuito, tipo, serie, reps, peso, recupero, muscoli, istruzioni, note, foto; aggiunta/duplicazione/eliminazione/spostamento esercizi; aggiunta/duplicazione/eliminazione giorni e schede.
+## Formato scheda
+Template: [`schemas/ai_gym_coach_bundle_v4_template.json`](schemas/ai_gym_coach_bundle_v4_template.json). Ogni esercizio deve avere un `tracking.mode` e almeno 3 `alternatives`.

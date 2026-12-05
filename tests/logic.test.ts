@@ -1,0 +1,124 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  normalizeBundle, computeRecord, rebuildRecords, defaultLogFor, repRange, localDateKey, mondayKey,
+  logVolume, plateList, parseDurationTarget, inferTracking
+} from '../src/logic.ts';
+
+const set = (w:number, r:number, extra:any = {}) => ({weightKg:w, reps:r, done:true, setType:'work', ...extra});
+
+test('repRange legge range e numeri', () => {
+  assert.deepEqual(repRange('8-10'), {low:8, high:10});
+  assert.deepEqual(repRange('12'), {low:12, high:12});
+  assert.deepEqual(repRange('10 per lato'), {low:10, high:10});
+  assert.equal(repRange('30-45 sec'), null);
+});
+
+test('date in ora locale e lunedì della settimana', () => {
+  assert.equal(localDateKey(new Date(2026, 11, 5, 23, 30)), '2026-12-05');
+  assert.equal(mondayKey(new Date(2026, 11, 6, 10)), '2026-11-30'); // domenica → lunedì precedente
+  assert.equal(mondayKey(new Date(2026, 11, 7, 0, 30)), '2026-12-07');
+});
+
+test('il volume esclude il riscaldamento e le serie non fatte', () => {
+  assert.equal(logVolume([set(20,10,{setType:'warmup'}), set(50,10), {weightKg:50, reps:10, done:false}]), 500);
+});
+
+test('record: best di sempre, non solo della sessione', () => {
+  const first = computeRecord({tracking:{mode:'weight_reps'}, reps:'8-10', log:[set(60,8), set(60,8)]}, null);
+  assert.equal(first.bestWeight, 60);
+  assert.equal(first.prs.weight, false, 'la prima sessione non è un PR');
+  const lighter = computeRecord({tracking:{mode:'weight_reps'}, reps:'8-10', log:[set(50,10)]}, first);
+  assert.equal(lighter.bestWeight, 60);
+  assert.equal(lighter.lastWeight, 50);
+  const heavier = computeRecord({tracking:{mode:'weight_reps'}, reps:'8-10', log:[set(65,8)]}, lighter);
+  assert.equal(heavier.prs.weight, true);
+});
+
+test('doppia progressione: aumenta solo al top del range', () => {
+  const mid = computeRecord({tracking:{mode:'weight_reps'}, reps:'8-10', log:[set(40,10), set(40,9)]});
+  assert.equal(mid.nextSuggestedWeight, '40');
+  const top = computeRecord({tracking:{mode:'weight_reps'}, reps:'8-10', log:[set(40,10), set(40,10)]});
+  assert.equal(top.nextSuggestedWeight, '41');
+  const fail = computeRecord({tracking:{mode:'weight_reps'}, reps:'8-10', log:[set(40,6,{setType:'failure'})]});
+  assert.equal(fail.nextSuggestedWeight, '38');
+});
+
+test('rebuildRecords ricostruisce in ordine cronologico', () => {
+  const history = [
+    {kind:'exercise', exerciseId:'a', date:'2026-12-03T10:00:00', targetReps:'8-10', log:[{...set(70,8), trackingMode:'weight_reps'}]},
+    {kind:'workout', id:'w1', date:'2026-12-03T10:00:00'},
+    {kind:'exercise', exerciseId:'a', date:'2026-12-01T10:00:00', targetReps:'8-10', log:[{...set(60,8), trackingMode:'weight_reps'}]}
+  ];
+  const r = rebuildRecords(history);
+  assert.equal(r.a.bestWeight, 70);
+  assert.equal(r.a.lastWeight, 70);
+  assert.equal(r.a.sessions, 2);
+  assert.equal(r.a.prs.weight, true);
+});
+
+test('prefill serie: peso suggerito e minimo del range', () => {
+  const log = defaultLogFor({id:'x', sets:3, reps:'8-12', targetWeight:'40', tracking:{mode:'weight_reps'}}, {});
+  assert.equal(log.length, 3);
+  assert.equal(log[0].weightKg, '40');
+  assert.equal(log[0].reps, '8');
+});
+
+test('normalizeBundle accetta v4 e rende univoci gli id duplicati', () => {
+  const b = normalizeBundle({schema:'ai_gym_coach_bundle_v4', programs:[{title:'A', days:[{name:'G1', blocks:[{id:'x', exerciseName:'Panca'}, {id:'x', exerciseName:'Panca 2'}]}]}]});
+  const ids = b.programs[0].days[0].blocks.map((x:any)=>x.id);
+  assert.equal(new Set(ids).size, 2);
+  assert.throws(() => normalizeBundle({schema:'altro'}));
+});
+
+test('tracking dedotto e durate', () => {
+  assert.equal(inferTracking({reps:'30-45 sec'}).mode, 'duration');
+  assert.equal(inferTracking({equipmentName:'Tapis roulant'}).mode, 'distance_time');
+  assert.equal(parseDurationTarget('20 min'), 1200);
+});
+
+test('calcolo dischi', () => {
+  assert.deepEqual(plateList(100, 20), ['1 × 25 kg', '1 × 15 kg']);
+});
+
+import { parseDurationInput, migrateState, mergeHistory } from '../src/logic.ts';
+
+test('durata minuti:secondi', () => {
+  assert.equal(parseDurationInput('1:30'), 90);
+  assert.equal(parseDurationInput("2'05"), 125);
+  assert.equal(parseDurationInput('90'), 90);
+  assert.equal(parseDurationInput('2 min'), 120);
+});
+
+test('migrazione: i dati vecchi non si perdono', () => {
+  const legacy = {
+    bundle: {schema:'ai_gym_coach_bundle_v3', programs:[{title:'Vecchia', days:[{name:'G1', blocks:[{id:'cp', exerciseName:'Chest'}]}]}]},
+    history: [
+      {id:'w1', date:'2026-10-01T10:00:00', dayName:'G1', exercises:[{id:'cp', exerciseName:'Chest', tracking:{mode:'weight_reps'}, reps:'8-10', log:[{weightKg:40, reps:10, done:true}]}]}
+    ],
+    unknownField: 'resta'
+  };
+  const m = migrateState(legacy);
+  assert.equal(m.dataVersion, 11);
+  assert.equal(m.unknownField, 'resta');
+  assert.equal(m.bundle.programs[0].title, 'Vecchia');
+  assert.equal(m.history.filter((h:any)=>h.kind==='workout').length, 1);
+  assert.equal(m.history.filter((h:any)=>h.kind==='exercise').length, 1, 'voce esercizio ricreata');
+  assert.equal(migrateState(m).history.length, m.history.length, 'migrazione idempotente');
+});
+
+test('merge storico senza duplicati', () => {
+  const a = [{id:'1', date:'2026-01-01'}];
+  const b = [{id:'1', date:'2026-01-01'}, {id:'2', date:'2026-02-01'}];
+  assert.deepEqual(mergeHistory(a, b).map((x:any)=>x.id), ['2','1']);
+});
+
+import { readFileSync } from 'node:fs';
+test('il template schemas/ v4 si importa con alternative e tracking', () => {
+  const tpl = JSON.parse(readFileSync(new URL('../schemas/ai_gym_coach_bundle_v4_template.json', import.meta.url), 'utf8'));
+  const b = normalizeBundle(tpl);
+  const ex = b.programs[0].days[0].blocks[0];
+  assert.equal(ex.tracking.mode, 'weight_reps');
+  assert.ok(ex.alternatives.length >= 3);
+  assert.equal(ex.alternatives[2].tracking.mode, 'reps');
+});
