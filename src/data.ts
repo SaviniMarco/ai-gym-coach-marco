@@ -1,6 +1,6 @@
 // Dati statici: brief per ChatGPT Coach e libreria esercizi di base.
 
-export const VERSION = 'v12.0';
+export const VERSION = 'v13.0';
 export const STORE_KEY = 'AI_GYM_COACH_MARCO_V6';
 
 export const DEFAULT_SETTINGS = {weeklyGoal:3, autoRest:true, timerHaptics:true, timerNotification:true, keepAwake:true, confirmFinish:true, defaultRestSeconds:90, showRpe:false, themeAccent:'lime', themeBg:'grafite'};
@@ -60,7 +60,7 @@ export const EMPTY_REQUEST = {
     rootFields: ['schema', 'createdAt', 'athlete', 'programs'],
     programFields: ['id', 'title', 'durationWeeks', 'goal', 'style', 'days'],
     dayFields: ['name', 'blocks'],
-    exerciseBlockFields: ['type','id','exerciseName','equipmentName','brand','line','imageUrl','localImageUri','imageLabel','targetMuscles','sets','reps','targetWeight','targetDurationSec','targetDistanceKm','targetRounds','restSeconds','execution','notes','supersetGroup','videoUrl','tracking','alternatives','circuit'],
+    exerciseBlockFields: ['type','id','exerciseName','equipmentName','brand','line','imageUrl','localImageUri','imageLabel','targetMuscles','sets','reps','targetWeight','targetDurationSec','targetDistanceKm','targetRounds','restSeconds','execution','notes','supersetGroup','videoUrl','tracking','alternatives','circuit','brand','line','model','setup','breathing','commonMistakes','progression','secondaryMuscles'],
     supportedTypes: ['strength','bodyweight','amrap','emom','for_time','mobility','warmup','cooldown','circuit'],
     rules: [
       'programs deve essere un array',
@@ -82,7 +82,9 @@ export const EMPTY_REQUEST = {
       'targetWeight deve essere SOLO un numero in kg (es. 40) oppure vuoto: niente testo, niente unità, niente frasi tipo "carico di prova"',
       'le alternative vanno SOLO nell’array alternatives, mai scritte dentro execution o notes',
       'execution contiene solo la tecnica (max 2-3 frasi); i link video vanno in videoUrl; indicazioni di carico/RIR vanno in notes (1 frase)',
-      'i giorni vanno in ordine di esecuzione: l’app propone automaticamente il giorno successivo all’ultimo fatto'
+      'i giorni vanno in ordine di esecuzione: l’app propone automaticamente il giorno successivo all’ultimo fatto',
+      'per ogni esercizio compila setup (regolazione macchina), breathing, commonMistakes, progression; brand/line/model della macchina reale',
+      'imageUrl: solo foto ufficiali del produttore per quel modello esatto; se non sei sicuro lascialo vuoto (l’app usa il suo catalogo)'
     ],
     importableExample: {
       schema: 'ai_gym_coach_bundle_v4',

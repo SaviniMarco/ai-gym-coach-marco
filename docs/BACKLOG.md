@@ -37,7 +37,7 @@ Legenda: ✅ fatto · 🟡 parziale · ⬜ da fare · 📱 da verificare sul tel
 | Editor completo esercizi + alternative | ✅ | Schede → Modifica |
 | Controllo ≥ 3 alternative | ✅ | Avviso all'import, nel giorno e su ogni esercizio |
 | Compatibilità `ai_gym_coach_bundle_v4` | ✅ | Template in `schemas/`, testato |
-| Libreria esercizi con foto e istruzioni | 🟡 | Dettaglio con istruzioni, record e grafico. Le foto ci sono solo se impostate (URL, galleria o fotocamera): la libreria di base non ha immagini proprie |
+| Libreria esercizi con foto e istruzioni | ✅ 📱 | v0.13: foto ufficiali Technogym da catalogo + scheda tecnica completa. Panatta e attrezzi generici senza foto. Prima: 🟡 | Dettaglio con istruzioni, record e grafico. Le foto ci sono solo se impostate (URL, galleria o fotocamera): la libreria di base non ha immagini proprie |
 
 ## P2 — Storico, statistiche, grafica
 

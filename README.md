@@ -2,7 +2,7 @@
 
 App Android personale per l'allenamento: schede generate con ChatGPT (JSON v4), allenamento live con timer e notifiche, storico, record e progressi. Tutti i dati restano sul telefono, con backup esterno.
 
-**Versione:** 0.12.0 · Expo SDK 58 · vedi [CHANGELOG](CHANGELOG.md) · stato funzioni in [docs/BACKLOG.md](docs/BACKLOG.md) · struttura in [docs/ARCHITETTURA.md](docs/ARCHITETTURA.md)
+**Versione:** 0.13.0 · Expo SDK 58 · vedi [CHANGELOG](CHANGELOG.md) · stato funzioni in [docs/BACKLOG.md](docs/BACKLOG.md) · struttura in [docs/ARCHITETTURA.md](docs/ARCHITETTURA.md)
 
 ## Flusso d'uso
 1. **Altro → Profilo per ChatGPT Coach → Esporta richiesta.** Passa il file a ChatGPT: risponde con un JSON `ai_gym_coach_bundle_v4`.

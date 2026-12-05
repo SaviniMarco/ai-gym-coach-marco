@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.13.0 — 2026-12-05
+- Nuova scheda `schede/IperGym_rotazione_5_giorni.json`: rotazione di 5 giorni (Upper A spinta, Lower A quadricipiti, Upper B trazione, Lower B femorali e glutei, Full body metabolico), 39 esercizi, ognuno con almeno 3 alternative.
+- Foto ufficiali delle macchine: catalogo Technogym Selection (14 macchine) in `src/equipment.ts`. Ordine delle foto: quella indicata nella scheda, poi il catalogo, poi la foto personale. Non viene mai mostrata la foto di una macchina di un altro marchio.
+- Scheda tecnica per ogni esercizio: regolazione, esecuzione, respirazione, errori da evitare, progressione (campi `setup`, `breathing`, `commonMistakes`, `progression`, `brand`/`line`/`model`, `secondaryMuscles`).
+- Il brief per ChatGPT chiede i nuovi campi e foto solo ufficiali.
+
 ## v0.12.0 — 2026-12-05
 
 ### Inserimento serie

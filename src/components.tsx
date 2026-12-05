@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { C, S } from './theme';
 import { fmt, parseDurationInput, toArray, trackingLabel, txt } from './logic';
 import { EXERCISE_TYPES, TRACKING_MODES } from './data';
+import { catalogImageFor } from './equipment';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -134,7 +135,8 @@ export function SetMetricInputs({tracking, log, onUpdate, onAdjust}:any) {
 
 // ---------- Esercizi ----------
 export function ExerciseImage({block, big}:any) {
-  const uri = block?.localImageUri || block?.imageUrl;
+  // priorità: foto ufficiale indicata nella scheda → catalogo produttore → foto personale
+  const uri = block?.imageUrl || catalogImageFor(block) || block?.localImageUri;
   const [failed, setFailed] = useState(false);
   useEffect(()=>setFailed(false), [uri]);
   if (uri && !failed) return <Image source={{uri}} style={big ? S.bigImage : S.exImage} resizeMode="cover" onError={()=>setFailed(true)} />;
@@ -353,4 +355,19 @@ export function Collapsible({text, lines=3, style}:any) {
     <Text style={[S.exec, style]} numberOfLines={open || !long ? undefined : lines}>{t}</Text>
     {long && <Text style={S.linkText}>{open ? 'Mostra meno' : 'Mostra tutto'}</Text>}
   </TouchableOpacity>;
+}
+
+/** Scheda tecnica dell'esercizio: regolazione, esecuzione, respirazione, errori, progressione. */
+export function TechSheet({block, stripUrls}:any) {
+  const rows = [
+    ['REGOLAZIONE', block?.setup], ['ESECUZIONE', stripUrls(block?.execution)], ['RESPIRAZIONE', block?.breathing],
+    ['ERRORI DA EVITARE', block?.commonMistakes], ['PROGRESSIONE', block?.progression], ['NOTE', stripUrls(block?.notes)]
+  ].filter(r=>txt(r[1]).trim());
+  if (!rows.length) return null;
+  return <View>
+    {rows.map(([label, text]:any)=><View key={label} style={{marginTop:8}}>
+      <Text style={[S.tiny,{letterSpacing:0.6}]}>{label}</Text>
+      <Collapsible text={text} lines={label==='ESECUZIONE' ? 4 : 2} style={{marginTop:2}} />
+    </View>)}
+  </View>;
 }

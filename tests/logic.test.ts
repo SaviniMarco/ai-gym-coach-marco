@@ -165,3 +165,27 @@ test('prossimo allenamento = giorno dopo l’ultimo fatto', () => {
   assert.equal(nextWorkoutFor(bundle, [{kind:'workout', date:'2026-12-03', programTitle:'A', dayName:'G3'}]).dayIndex, 0);
   assert.equal(nextWorkoutFor(bundle, []).dayIndex, 0);
 });
+
+import { catalogImageFor } from '../src/equipment.ts';
+test('scheda IperGym: importabile, 3+ alternative ovunque, foto ufficiali solo Technogym', () => {
+  const raw = JSON.parse(readFileSync(new URL('../schede/IperGym_rotazione_5_giorni.json', import.meta.url), 'utf8'));
+  const b = normalizeBundle(raw);
+  const days = b.programs[0].days;
+  assert.equal(days.length, 5);
+  const blocks = days.flatMap((d:any)=>d.blocks);
+  assert.equal(new Set(blocks.map((x:any)=>x.id)).size, blocks.length, 'id univoci');
+  for (const x of blocks) {
+    assert.ok(x.alternatives.length >= 3, `${x.exerciseName}: alternative`);
+    assert.ok(['weight_reps','reps','duration','distance_time','rounds_time'].includes(x.tracking.mode));
+    assert.ok(x.targetWeight === '' || /^\d+(\.\d+)?$/.test(x.targetWeight), `${x.exerciseName}: peso numerico`);
+    assert.ok(x.execution && x.breathing && x.commonMistakes && x.progression, `${x.exerciseName}: scheda tecnica`);
+    if (/technogym/i.test(x.brand)) assert.ok(x.imageUrl.startsWith('https://webapi-prod.technogym.com/'), `${x.exerciseName}: foto`);
+  }
+  assert.ok(!blocks.some((x:any)=>/kickback/i.test(x.exerciseName)), 'niente glute kickback');
+});
+
+test('catalogo foto: mai la foto di una macchina di un altro marchio', () => {
+  assert.ok(catalogImageFor({equipmentName:'Technogym Selection Leg Press'}).includes('leg_press'));
+  assert.equal(catalogImageFor({equipmentName:'Panatta Horizontal Leg Press'}), '');
+  assert.equal(catalogImageFor({equipmentName:'Manubri + panca', exerciseName:'Chest press manubri'}), '');
+});

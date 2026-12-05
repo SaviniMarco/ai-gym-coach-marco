@@ -20,7 +20,7 @@ import * as Store from './src/storage';
 import { cancelRestEnd, scheduleRestEnd } from './src/notify';
 import { ACCENTS, BACKGROUNDS, C, S, applyTheme, isValidHex } from './src/theme';
 import {
-  BarList, Btn, Card, Chip, ChipRow, Collapsible, ColumnChart, Empty, ExerciseCard, SetTable, ExerciseImage, Field, Icon, Kpi, MuscleChips, RestBar,
+  BarList, Btn, Card, Chip, ChipRow, Collapsible, ColumnChart, Empty, ExerciseCard, SetTable, TechSheet, ExerciseImage, Field, Icon, Kpi, MuscleChips, RestBar,
   SettingToggle, Sheet, TabBar, Warn, needsAlternatives
 } from './src/components';
 
@@ -1026,7 +1026,7 @@ function Main() {
           <View style={{flex:1}}>
             <Text style={S.tiny}>ESERCIZIO {currentIndex+1} DI {activeWorkout.blocks.length}{ex.supersetGroup ? ` · SUPERSET ${ex.supersetGroup}` : ''}</Text>
             <Text style={S.h2}>{ex.exerciseName}</Text>
-            <Text style={S.muted}>{ex.equipmentName || 'Corpo libero'}{ex.brand ? ` · ${ex.brand}` : ''}</Text>
+            <Text style={S.muted}>{ex.equipmentName || 'Corpo libero'}{ex.brand && !txt(ex.equipmentName).toLowerCase().includes(txt(ex.brand).toLowerCase()) ? ` · ${ex.brand}` : ''}</Text>
           </View>
           <TouchableOpacity onPress={()=>setSheet({type:'exercise', block:ex})} hitSlop={10}><Icon name="stats-chart" size={22} color={C.accent} /></TouchableOpacity>
         </View>
@@ -1064,10 +1064,9 @@ function Main() {
           <Chip icon="trash-outline" label="Rimuovi" danger onPress={removeLive} />
         </ScrollView>
 
-        {(!!ex.execution || !!ex.notes || !!ex.videoUrl) && <View style={[S.targetBox,{marginTop:12}]}>
-          <Text style={S.tiny}>COME SI ESEGUE</Text>
-          <Collapsible text={stripUrls(ex.execution)} />
-          {!!ex.notes && <Collapsible text={stripUrls(ex.notes)} style={{color:C.muted}} />}
+        {(!!ex.execution || !!ex.notes || !!ex.videoUrl || !!ex.setup) && <View style={[S.targetBox,{marginTop:12}]}>
+          <Text style={S.itemTitle}>Scheda tecnica{ex.model || ex.brand ? ` · ${[ex.brand, ex.line, ex.model].filter(Boolean).join(' ')}` : ''}</Text>
+          <TechSheet block={ex} stripUrls={stripUrls} />
           {!!ex.videoUrl && <TouchableOpacity onPress={()=>Linking.openURL(ex.videoUrl).catch(()=>null)} style={{flexDirection:'row',alignItems:'center',gap:6,marginTop:8}}>
             <Icon name="logo-youtube" color={C.danger} size={20} /><Text style={S.linkText}>Guarda il video</Text>
           </TouchableOpacity>}
@@ -1362,8 +1361,8 @@ function Main() {
         <ExerciseImage block={b} big />
         <Text style={S.muted}>{b.equipmentName || 'Corpo libero'} · {b.sets}×{b.reps} · rec. {b.restSeconds}s · {trackingLabel(b)}</Text>
         <MuscleChips muscles={b.targetMuscles} />
-        {!!b.execution && <><Text style={S.sectionSub}>Esecuzione</Text><Text style={S.body}>{b.execution}</Text></>}
-        {!!b.notes && <Text style={S.note}>{b.notes}</Text>}
+        {!!toArray(b.secondaryMuscles).length && <Text style={S.tiny}>Secondari: {toArray(b.secondaryMuscles).join(', ')}</Text>}
+        <TechSheet block={b} stripUrls={stripUrls} />
         {r && <><Text style={S.sectionSub}>Record</Text>
           <View style={S.kpis}>
             {mode==='weight_reps' ? <><Kpi label="miglior peso" value={`${r.bestWeight}`} /><Kpi label="1RM stimato" value={r.estimated1RM} /><Kpi label="prossimo" value={r.nextSuggestedWeight || '-'} accent /></>
