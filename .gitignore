@@ -1,6 +1,9 @@
 node_modules/
 .expo/
+android/
+ios/
 build/
 dist/
+web-build/
 .env
 *.log

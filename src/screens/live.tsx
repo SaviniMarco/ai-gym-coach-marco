@@ -1,0 +1,168 @@
+// Generato dalla divisione di App.tsx: ogni schermata riceve lo stato e le azioni tramite ctx.
+/* eslint-disable */
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, AppState, BackHandler, Image, Keyboard, Linking, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, Vibration, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import * as DocumentPicker from 'expo-document-picker';
+import * as Haptics from 'expo-haptics';
+import * as ImagePicker from 'expo-image-picker';
+import * as Sharing from 'expo-sharing';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+
+import { BUILTIN_EXERCISES, DEFAULT_SETTINGS, EMPTY_REQUEST, LIBRARY_FILTERS, VERSION } from '../data';
+import {
+  addDays, bestSetSummary, computeRecord, dateFromKey, defaultLogFor, estimate1RM, exerciseEntry, exerciseKey, flattenBlocks, fmt,
+  formatDate, isWorkSet, localDateKey, logVolume, mergeHistory, migrateState, mondayKey, mondayOf, normalizeBundle, normalizeExercise,
+  num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, serializeSet, setDistanceValue, setDurationValue,
+  setRepsValue, setRoundsValue, setWeightValue, suggestedWeightFor, toArray, todayKey, trackingLabel, txt, warmupList, weekdayShort,
+  workoutVolume, flattenBlocksAll, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock
+} from '../logic';
+import * as Store from '../storage';
+import { cancelRestEnd, scheduleRestEnd } from '../notify';
+import { say, setVoiceEnabled, spokenSet } from '../voice';
+import { GYM_GROUPS, GYM_ITEMS, gymSummary, isAvailable } from '../gym';
+import { prefetchAll, setImageCacheEnabled } from '../imagecache';
+import { catalogImageFor } from '../equipment';
+import { demoFrames } from '../demos';
+import { ACCENTS, BACKGROUNDS, C, S, applyTheme, isValidHex } from '../theme';
+import {
+  wodElapsed, WodPanel, BarList, Btn, Card, Chip, ChipRow, Collapsible, ColumnChart, Empty, HowTo, ExerciseCard, SetTable, TechSheet, VideoButtons, ExerciseImage, Field, Icon, Kpi, MuscleChips, RestBar,
+  SettingToggle, Sheet, TabBar, Warn, needsAlternatives
+} from '../components';
+
+
+type Tab = 'home' | 'schede' | 'live' | 'progress' | 'tools';
+const SET_TYPES = ['work','warmup','drop','failure'];
+const SET_TYPE_LABEL:any = {work:'Lavoro', warmup:'Risc.', drop:'Drop', failure:'Cedim.'};
+const clone = (x:any) => JSON.parse(JSON.stringify(x));
+
+export function renderLive(ctx:any, ...args:any[]):any {
+  const {activeWorkout, addWarmups, adjustAll, adjustLiveSets, copyLastSession, copyPrevSession, currentIndex, cycleSetType, discardWorkout, editingWorkoutId, goToExercise, gym, live, moveLive, mutateLive, previousLogFor, program, programIndex, records, removeLive, setSheet, settings, startFreeWorkout, startTimer, startWorkout, stats, toggleSet, updateSet, wodStart, wodPause, wodReset, wodRound, wodExtra, wodFinish, showMove, wodRunOf} = ctx;
+  return ((function renderLive() {
+    if (!activeWorkout) return <Card title="Allenamento">
+      <Empty icon="barbell-outline" text="Nessun allenamento attivo." />
+      {program && <>
+        <Text style={S.sectionSub}>{program.title}</Text>
+        {toArray(program.days).map((d:any,i:number)=><TouchableOpacity key={i} style={S.listItem} onPress={()=>startWorkout(programIndex, i)}>
+          <View style={S.between}><View style={{flex:1}}><Text style={S.itemTitle}>{d.name}</Text><Text style={S.muted}>{toArray(d.blocks).length} esercizi</Text></View><Icon name="play-circle" size={30} color={C.accent} /></View>
+        </TouchableOpacity>)}
+      </>}
+      <View style={S.row}><Btn flex variant="secondary" icon="flash-outline" text="Allenamento libero" onPress={startFreeWorkout} /></View>
+    </Card>;
+  
+    const ex = live;
+    const rec = ex ? records[exerciseKey(ex)] : null;
+    const prevLog = ex ? previousLogFor(exerciseKey(ex)) : [];
+    const prevWork = toArray(prevLog).filter((x:any)=>x.setType !== 'warmup');
+    const exDone = ex && toArray(ex.log).length > 0 && toArray(ex.log).every((x:any)=>x.done);
+    const isLast = currentIndex >= activeWorkout.blocks.length - 1;
+    const mode = txt(ex?.tracking?.mode, 'weight_reps');
+    const prevText = (i:number) => {
+      const p = prevWork[i]; if (!p) return '';
+      if (mode==='weight_reps') return `${setWeightValue(p)||'-'}×${setRepsValue(p)||'-'}`;
+      if (mode==='reps') return `${setRepsValue(p)}`;
+      if (mode==='duration') return fmt(setDurationValue(p));
+      if (mode==='distance_time') return `${setDistanceValue(p)} km`;
+      return `${setRoundsValue(p)} r`;
+    };
+  
+    return <View>
+      {activeWorkout.manualEntry && <Warn icon="time-outline" text={`Inserimento manuale del ${formatDate(activeWorkout.sessionDate)} · ${activeWorkout.durationMinutesOverride} min. Il timer non parte.`} />}
+      {editingWorkoutId && <Warn icon="create-outline" text={`Stai modificando l’allenamento del ${formatDate(activeWorkout.sessionDate)}. Data e durata originali restano invariate.`} />}
+      <View style={S.liveStats}>
+        <View><Text style={S.liveStatBig}>{stats.minutes}′</Text><Text style={S.liveStatLabel}>durata</Text></View>
+        <View><Text style={S.liveStatBig}>{stats.doneSets}/{stats.totalSets}</Text><Text style={S.liveStatLabel}>serie</Text></View>
+        <View><Text style={S.liveStatBig}>{stats.doneEx}/{stats.totalEx}</Text><Text style={S.liveStatLabel}>esercizi</Text></View>
+        <View><Text style={S.liveStatBig}>{stats.volume}</Text><Text style={S.liveStatLabel}>kg volume</Text></View>
+      </View>
+  
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginBottom:10}} keyboardShouldPersistTaps="handled">
+        {activeWorkout.blocks.map((b:any,i:number)=>{ const all = toArray(b.log).length && toArray(b.log).every((x:any)=>x.done);
+          return <TouchableOpacity key={b.id+'-'+i} onPress={()=>goToExercise(i)} style={[S.jump, all && S.jumpDone, i===currentIndex && S.jumpActive]}>
+            {all ? <Icon name="checkmark-circle" size={14} color={i===currentIndex ? C.accentInk : C.accent} /> : null}
+            <Text style={[S.jumpText, i===currentIndex && S.jumpTextActive]} numberOfLines={1}>{i+1}. {b.exerciseName}</Text>
+          </TouchableOpacity>; })}
+        <TouchableOpacity onPress={()=>setSheet({type:'picker', action:'add'})} style={S.jump}><Icon name="add" size={16} color={C.accent} /><Text style={S.jumpText}>Esercizio</Text></TouchableOpacity>
+      </ScrollView>
+  
+      {!ex ? <Card><Empty icon="add-circle-outline" text="Aggiungi il primo esercizio." /><Btn icon="add" text="Scegli dalla libreria" onPress={()=>setSheet({type:'picker', action:'add'})} /></Card> :
+      <Card>
+        <ExerciseImage block={ex} big />
+        <View style={S.between}>
+          <View style={{flex:1}}>
+            <Text style={S.tiny}>ESERCIZIO {currentIndex+1} DI {activeWorkout.blocks.length}{ex.supersetGroup ? ` · SUPERSET ${ex.supersetGroup}` : ''}</Text>
+            <Text style={S.h2}>{ex.exerciseName}</Text>
+            <Text style={S.muted}>{ex.equipmentName || 'Corpo libero'}{ex.brand && !txt(ex.equipmentName).toLowerCase().includes(txt(ex.brand).toLowerCase()) ? ` · ${ex.brand}` : ''}</Text>
+          </View>
+          <TouchableOpacity onPress={()=>setSheet({type:'exercise', block:ex})} hitSlop={10}><Icon name="stats-chart" size={22} color={C.accent} /></TouchableOpacity>
+        </View>
+        <MuscleChips muscles={ex.targetMuscles} />
+        {!isAvailable(ex, gym) && <TouchableOpacity onPress={()=>setSheet({type:'picker', action:'replace'})}><Warn icon="construct-outline" text="Attrezzo segnato come non disponibile nella tua palestra: tocca per scegliere un’alternativa." /></TouchableOpacity>}
+        {!!txt(ex.supersetGroup).trim() && (()=>{ const g = txt(ex.supersetGroup).trim(); const mem = activeWorkout.blocks.filter((b:any)=>txt(b.supersetGroup).trim() === g);
+          return mem.length > 1 ? <View style={[S.warn,{backgroundColor:C.violetBg,borderColor:C.violet}]}>
+            <Icon name="swap-vertical" size={16} color={C.violet} />
+            <Text style={[S.warnText,{color:C.text}]}>Superset {g}: {mem.map((b:any)=>b.exerciseName).join(' ⇄ ')}. {settings.supersetGuide !== false ? 'Spunta la serie e l’app passa da sola all’altro; il recupero parte a fine giro.' : 'Alterna gli esercizi; recupero a fine giro.'}</Text>
+          </View> : null; })()}
+  
+        <View style={[S.targetBox,{flexDirection:'row',flexWrap:'wrap',gap:14}]}>
+          <View><Text style={S.tiny}>OBIETTIVO</Text><Text style={S.itemTitle}>{ex.sets} × {ex.reps || '—'}</Text></View>
+          <View><Text style={S.tiny}>RECUPERO</Text><Text style={S.itemTitle}>{ex.restSeconds}s</Text></View>
+          {mode==='weight_reps' && !!rec?.nextSuggestedWeight && <View><Text style={S.tiny}>SUGGERITO</Text><Text style={[S.itemTitle,{color:C.accent}]}>{rec.nextSuggestedWeight} kg</Text></View>}
+          {mode==='weight_reps' && !!rec?.bestWeight && <View><Text style={S.tiny}>RECORD</Text><Text style={S.itemTitle}>{rec.bestWeight} kg</Text></View>}
+          {mode!=='weight_reps' && !!rec && <View><Text style={S.tiny}>MIGLIORE</Text><Text style={S.itemTitle}>{mode==='duration' ? fmt(rec.bestDurationSec) : mode==='distance_time' ? `${rec.bestDistanceKm} km` : mode==='reps' ? rec.bestReps : rec.bestRounds}</Text></View>}
+        </View>
+        {mode==='weight_reps' && !!rec?.reason && !rec?.deload && <Text style={[S.tiny,{marginTop:4}]}>{rec.reason}</Text>}
+        {mode==='weight_reps' && rec?.deload && <Warn icon="trending-down" text={`Scarico: ${rec.reason}. Peso suggerito ${rec.nextSuggestedWeight} kg.`} />}
+  
+        {!!ex.wod && <WodPanel block={ex} run={wodRunOf(ex)} onStart={wodStart} onPause={wodPause} onReset={wodReset} onRound={wodRound} onExtra={wodExtra} onFinish={wodFinish} onShowMove={showMove} />}
+        {!!ex.wod && <Text style={[S.tiny,{marginTop:10}]}>Punteggio registrato (modificabile):</Text>}
+        <SetTable mode={mode} log={ex.log} prevText={prevText} showRpe={settings.showRpe}
+          onUpdate={updateSet} onToggle={toggleSet} onCycle={cycleSetType} onCopyPrev={copyPrevSession} />
+        <Text style={[S.tiny,{marginTop:4}]}>Il grigio è il valore suggerito: tocca ✓ per usarlo, oppure scrivi il tuo. Tocca il numero per riscaldamento/drop/cedimento, tocca “prima” per copiare l’ultima volta.</Text>
+  
+        <View style={S.row}>
+          <Btn small variant="secondary" icon="add" text="Serie" onPress={()=>adjustLiveSets(1)} />
+          <Btn small variant="secondary" icon="remove" text="Serie" onPress={()=>adjustLiveSets(-1)} />
+          {mode==='weight_reps' && <Btn small variant="secondary" text="−2,5 kg" onPress={()=>adjustAll('weightKg',-2.5)} />}
+          {mode==='weight_reps' && <Btn small variant="secondary" text="+2,5 kg" onPress={()=>adjustAll('weightKg',2.5)} />}
+        </View>
+  
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginTop:12}} keyboardShouldPersistTaps="handled">
+          <Chip icon="swap-horizontal" label={`Alternative (${toArray(ex.alternatives).length})`} onPress={()=>setSheet({type:'picker', action:'replace'})} />
+          <Chip icon="time-outline" label="Come l’ultima volta" onPress={copyLastSession} />
+          {mode==='weight_reps' && <Chip icon="flame-outline" label="Riscaldamento" onPress={addWarmups} />}
+          <Chip icon="timer-outline" label={`Timer ${ex.restSeconds}s`} onPress={()=>startTimer(num(ex.restSeconds, settings.defaultRestSeconds))} />
+          <Chip icon="remove" label="15s" onPress={()=>mutateLive(e=>{ e.restSeconds = Math.max(0, num(e.restSeconds,60)-15); })} />
+          <Chip icon="add" label="15s" onPress={()=>mutateLive(e=>{ e.restSeconds = num(e.restSeconds,60)+15; })} />
+          <Chip icon="arrow-up" label="Sposta" onPress={()=>moveLive(-1)} />
+          <Chip icon="arrow-down" label="Sposta" onPress={()=>moveLive(1)} />
+          <Chip icon="trash-outline" label="Rimuovi" danger onPress={removeLive} />
+        </ScrollView>
+  
+        <View style={[S.targetBox,{marginTop:12}]}>
+          <Text style={S.itemTitle}>Come si fa{ex.model || ex.brand ? ` · ${[ex.brand, ex.line, ex.model].filter(Boolean).join(' ')}` : ''}</Text>
+          {!ex.wod && <HowTo block={ex} />}
+          <TechSheet block={ex} stripUrls={stripUrls} />
+          <VideoButtons block={ex} />
+        </View>
+        {toArray(ex.circuit).length > 0 && <View style={S.targetBox}>
+          <Text style={S.tiny}>CIRCUITO</Text>
+          {toArray(ex.circuit).map((c:any,i:number)=><Text key={i} style={S.body}>• {c.exerciseName} — {c.reps}</Text>)}
+        </View>}
+        <TextInput style={[S.input,{marginTop:10,fontSize:13}]} value={txt(ex.sessionNote)} placeholder="Nota su questo esercizio (sella, impugnatura, sensazioni…)" placeholderTextColor={C.faint}
+          onChangeText={(v:string)=>mutateLive(e=>{ e.sessionNote = v; })} multiline />
+      </Card>}
+  
+      <View style={S.rowNoWrap}>
+        <Btn flex variant="secondary" icon="chevron-back" text="Prec." disabled={currentIndex===0} onPress={()=>goToExercise(currentIndex-1)} />
+        {isLast || !ex
+          ? <Btn flex icon="flag" text="Termina" onPress={()=>setSheet({type:'finish'})} />
+          : <Btn flex variant={exDone ? 'primary' : 'secondary'} icon="chevron-forward" text="Succ." onPress={()=>goToExercise(currentIndex+1)} />}
+      </View>
+      <View style={S.rowNoWrap}>
+        {!isLast && ex && <Btn flex variant="ghost" icon="flag-outline" text="Termina" onPress={()=>setSheet({type:'finish'})} />}
+        <Btn flex variant="danger" icon="close" text={editingWorkoutId ? 'Annulla modifica' : 'Abbandona'} onPress={discardWorkout} />
+      </View>
+    </View>;
+  }) as any)(...args);
+}
