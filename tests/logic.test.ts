@@ -216,3 +216,57 @@ test('omino animato: ogni esercizio e alternativa della scheda ha uno schema spe
   assert.equal(patternFor({exerciseName:'Panca inclinata manubri'}), 'incline_press');
   assert.equal(patternFor({exerciseName:'Croci ai cavi'}), 'fly');
 });
+
+import { supersetStep } from '../src/logic.ts';
+test('superset guidati: alterna A/B e recupera a fine giro', () => {
+  const mk = (g:string, done:boolean[]) => ({supersetGroup:g, log:done.map(d=>({done:d}))});
+  // A serie 1 fatta → vai a B senza recupero
+  let blocks = [mk('', [true]), mk('A', [true,false,false]), mk('A', [false,false,false])];
+  assert.deepEqual(supersetStep(blocks, 1), {group:'A', next:2, rest:false});
+  // B serie 1 fatta → fine giro: recupero e torna ad A
+  blocks = [mk('', [true]), mk('A', [true,false,false]), mk('A', [true,false,false])];
+  assert.deepEqual(supersetStep(blocks, 2), {group:'A', next:1, rest:true});
+  // tutto fatto → null
+  blocks = [mk('A', [true]), mk('A', [true])];
+  assert.equal(supersetStep(blocks, 1), null);
+  assert.equal(supersetStep([mk('', [true])], 0), null);
+});
+
+import { weeklyReport } from '../src/logic.ts';
+test('scarico automatico dopo 3 sedute senza progressi, poi si riparte', () => {
+  const s = (d:string, w:number, r:number) => ({kind:'exercise', exerciseId:'x', exercise:'Chest', date:d, targetReps:'8-10', trackingMode:'weight_reps', log:[{weightKg:w, reps:r, done:true, setType:'work'}]});
+  const h = [s('2026-11-01',60,8), s('2026-11-04',60,7), s('2026-11-07',60,7), s('2026-11-10',60,6)];
+  const r = rebuildRecords(h);
+  assert.equal(r.x.deload, true);
+  assert.equal(r.x.nextSuggestedWeight, '54');
+  // dopo la seduta di scarico non scatta di nuovo
+  const r2 = rebuildRecords([...h, s('2026-11-13',54,10)]);
+  assert.ok(!r2.x.deload);
+  // chi progredisce non va in scarico
+  const r3 = rebuildRecords([s('2026-11-01',60,8), s('2026-11-04',60,9), s('2026-11-07',62.5,8), s('2026-11-10',62.5,9)]);
+  assert.ok(!r3.x.deload);
+});
+
+test('report settimanale: confronto con la settimana prima', () => {
+  const w = (d:string, vol:number) => ({kind:'workout', id:d, date:d, volume:vol, durationMinutes:50, prs:[{exercise:'Leg Press', type:'Peso', value:'120 kg'}]});
+  const e = (d:string) => ({kind:'exercise', date:d, muscles:['Petto'], log:[{done:true, setType:'work'},{done:true, setType:'work'}]});
+  const h = [w('2026-11-24T18:00:00', 1000), w('2026-11-26T18:00:00', 1000), w('2026-11-18T18:00:00', 1500), e('2026-11-24T18:00:00'), e('2026-11-18T18:00:00')];
+  const r = weeklyReport(h, {}, new Date(2026, 10, 25), 3);
+  assert.equal(r.weekKey, '2026-11-23');
+  assert.equal(r.workouts, 2);
+  assert.equal(r.volume, 2000);
+  assert.equal(r.volumeDelta, 33);
+  assert.equal(r.prs.length, 2);
+  assert.deepEqual(r.muscles[0], {muscle:'Petto', sets:2, prev:2});
+});
+
+import { isAvailable, itemsFor } from '../src/gym.ts';
+test('inventario palestra: alternative con attrezzi non disponibili vengono riconosciute', () => {
+  const gym = {'pn-row':false, 'bench':false};
+  assert.equal(isAvailable({exerciseName:'Rematore iso-laterale', equipmentName:'Panatta Row iso-laterale'}, gym), false);
+  assert.equal(isAvailable({exerciseName:'Rematore manubrio su panca', equipmentName:'Manubrio + panca'}, gym), false, 'serve la panca');
+  assert.equal(isAvailable({exerciseName:'Pulley basso', equipmentName:'Cavo basso'}, gym), true);
+  assert.equal(isAvailable({exerciseName:'Esercizio sconosciuto', equipmentName:'Attrezzo strano'}, gym), true, 'non riconosciuto = disponibile');
+  assert.deepEqual(itemsFor({exerciseName:'Leg Press', equipmentName:'Technogym Selection Leg Press'}).map(i=>i.key), ['tg-leg-press']);
+  assert.deepEqual(itemsFor({exerciseName:'Leg Press orizzontale', equipmentName:'Panatta Horizontal Leg Press'}).map(i=>i.key), ['pn-leg-press']);
+});

@@ -3,7 +3,14 @@
 App Expo (React Native) per Android. È solo locale: niente server e niente account.
 
 ```
-App.tsx              Stato, azioni e schermate (Home, Schede, Allenamento, Progressi, Altro) + pannelli modali
+App.tsx              Stato e azioni (hook, salvataggio, timer, profili); costruisce `ctx` e lo passa alle schermate
+src/screens/         Schermate: home, schede, live, progress, tools, sheets (render puri che leggono da ctx)
+src/figure.ts        Omino animato: schemi di movimento + cinematica inversa (puro, testato)
+src/demos.ts         Dimostrazioni fotografiche (Free Exercise DB, dominio pubblico)
+src/equipment.ts     Catalogo foto ufficiali macchine Technogym
+src/gym.ts           Inventario attrezzi della palestra (puro, testato)
+src/imagecache.ts    Cache immagini nella memoria del telefono
+src/voice.ts         Indicazioni vocali (expo-speech)
 src/data.ts          Costanti: versione, impostazioni di default, brief ChatGPT, libreria esercizi di base
 src/logic.ts         Logica pura (nessun import React): normalizzazione JSON, serie, record, date, migrazione dati
 src/storage.ts       Persistenza su file, snapshot, foto, backup esterno (SAF)
@@ -38,6 +45,8 @@ tests/               Test della logica (node:test): `npm test`
 ## Regole per chi modifica il codice (ChatGPT o Claude)
 
 - **Mai** cambiare `STORE_KEY`, il nome del file dati o `android.package`: i dati dell'utente sono legati a questi valori.
+- Profili: il profilo `default` usa i nomi storici (`gymcoach_data.json`, `STORE_KEY`, `snapshots/`, `GymCoachMarco_backup_*`); gli altri profili hanno i suffissi `_<id>` (`profilePaths()` in `src/storage.ts`). Il registro è `gymcoach_profiles.json`.
+- Schermate: per aggiungere stato o azioni, definiscili in `Main` (App.tsx): finiscono in `ctx` automaticamente solo se aggiunti all'elenco `ctx`. Le schermate li destrutturano in testa.
 - Ogni cambio nella struttura dei dati va gestito in `migrateState()` e coperto da un test in `tests/logic.test.ts`. `DATA_VERSION` va incrementato.
 - `npm run typecheck && npm test` devono passare: la CI blocca la build se falliscono.
 - Annota le modifiche in `CHANGELOG.md` e lo stato delle funzioni in `docs/BACKLOG.md`.

@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.15.0 — 2026-12-06
+- **Superset guidati:** spuntata la serie di A, l'app passa da sola a B. Il recupero (il più lungo del gruppo) parte a fine giro, poi si torna al primo esercizio. Disattivabile.
+- **Indicazioni vocali** in italiano, con la voce del telefono e senza internet: inizio allenamento, "dieci secondi", fine recupero con esercizio, serie, peso e ripetizioni, cambio esercizio, passaggio nel superset. Disattivabili.
+- **Scarico automatico:** se il 1RM stimato di un esercizio cala nelle ultime 3 sedute senza mai superare il livello di partenza, il peso suggerito scende del 10% per una seduta, poi si riparte. Avviso in allenamento e nel report.
+- **Report settimanale:** allenamenti contro obiettivo, volume e variazione rispetto alla settimana prima, serie per muscolo, record, esercizi in scarico. Scheda in Progressi (con le settimane precedenti) e riepilogo in Home dal lunedì al mercoledì.
+- **Profili multipli:** più persone sullo stesso telefono, ognuna con dati, schede, impostazioni, colori, snapshot e backup separati. Il profilo principale usa gli stessi file di prima, quindi nessuna migrazione. Un profilo eliminato viene archiviato, non cancellato. Si cambia toccando il logo.
+- **Immagini senza internet:** foto delle macchine e dimostrazioni vengono salvate sul telefono, in automatico all'import o con il pulsante.
+- **La mia palestra:** inventario di 37 attrezzi (Technogym, Panatta, pesi liberi, cavi e accessori, cardio). Le alternative con attrezzi assenti vengono nascoste, l'esercizio non disponibile viene segnalato e la richiesta a ChatGPT include l'inventario.
+- **Backup automatico con foto:** le foto vengono copiate nella cartella esterna in modo incrementale (`…_foto`) e ripristinate dalla cartella.
+- **Codice:** `App.tsx` passa da circa 1.650 a 930 righe; le schermate sono in `src/screens/` (home, schede, live, progress, tools, sheets).
+
 ## v0.14.0 — 2026-12-06
 - Omino stilizzato animato per ogni esercizio, disegnato dall'app (`src/figure.ts`, react-native-svg). Funziona senza internet.
   - 46 schemi di movimento: spinte, trazioni, rematori, squat, stacchi, affondi, leg press, leg extension/curl, curl, estensioni, alzate, chiusure, crunch, plank, dead bug, swing, carry, bici, vogatore, ellittica, camminata…

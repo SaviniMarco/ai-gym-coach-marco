@@ -7,6 +7,7 @@ import { EXERCISE_TYPES, TRACKING_MODES } from './data';
 import { catalogImageFor } from './equipment';
 import { demoFrames, videoSearchUrl } from './demos';
 import { frameFor, patternFor, PATTERNS } from './figure';
+import { useCachedUri } from './imagecache';
 import Svg, { Circle, Line, Rect } from 'react-native-svg';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -139,7 +140,7 @@ export function SetMetricInputs({tracking, log, onUpdate, onAdjust}:any) {
 // ---------- Esercizi ----------
 export function ExerciseImage({block, big}:any) {
   // priorità: foto ufficiale indicata nella scheda → catalogo produttore → foto personale
-  const uri = block?.imageUrl || catalogImageFor(block) || demoFrames(block)[0] || block?.localImageUri;
+  const uri = useCachedUri(block?.imageUrl || catalogImageFor(block) || demoFrames(block)[0] || block?.localImageUri);
   const [failed, setFailed] = useState(false);
   useEffect(()=>setFailed(false), [uri]);
   if (uri && !failed) return <Image source={{uri}} style={big ? S.bigImage : S.exImage} resizeMode="cover" onError={()=>setFailed(true)} />;
@@ -384,8 +385,7 @@ export function DemoPlayer({block, height=170}:any) {
   if (!frames.length || failed) return null;
   return <View style={{marginTop:10}}>
     <View style={{height, borderRadius:14, overflow:'hidden', backgroundColor:'#ffffff'}}>
-      {frames.map((f:string, k:number)=><Image key={f} source={{uri:f}} resizeMode="contain" onError={()=>setFailed(true)}
-        style={{position:'absolute', top:0, left:0, right:0, bottom:0, opacity: i===k ? 1 : 0}} />)}
+      {frames.map((f:string, k:number)=><CachedImage key={f} url={f} onError={()=>setFailed(true)} visible={i===k} />)}
       <View style={{position:'absolute', left:8, bottom:8, backgroundColor:'rgba(0,0,0,0.6)', borderRadius:8, paddingHorizontal:8, paddingVertical:3}}>
         <Text style={{color:'#fff', fontSize:11, fontWeight:'800'}}>{i===0 ? '1 · Inizio' : '2 · Fine'}</Text>
       </View>
@@ -457,4 +457,9 @@ export function HowTo({block}:any) {
     {hasPhotos && <TouchableOpacity onPress={()=>setPhotos(!photos)}><Text style={S.linkText}>{photos ? 'Nascondi foto reali' : 'Mostra foto reali del movimento'}</Text></TouchableOpacity>}
     {photos && <DemoPlayer block={block} />}
   </View>;
+}
+
+function CachedImage({url, onError, visible}:any) {
+  const uri = useCachedUri(url);
+  return <Image source={{uri}} resizeMode="contain" onError={onError} style={{position:'absolute', top:0, left:0, right:0, bottom:0, opacity: visible ? 1 : 0}} />;
 }

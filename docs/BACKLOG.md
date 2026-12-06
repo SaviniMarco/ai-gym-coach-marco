@@ -11,7 +11,7 @@ Legenda: ✅ fatto · 🟡 parziale · ⬜ da fare · 📱 da verificare sul tel
 | Errore di salvataggio non più silenzioso | ✅ | Icona ⚠ nell'header e messaggio in Altro → Dati |
 | Backup esterno indipendente dall'installazione | ✅ 📱 | Cartella scelta dall'utente (SAF), backup automatico |
 | Rotazione automatica dei backup | ✅ | Esterni: `latest` + ultimi 7 giorni. Interni: ultimi 10 snapshot |
-| Foto nei backup | 🟡 | Incluse nel "Backup + foto" manuale (base64). Il backup automatico esterno non le include, per tenerlo leggero |
+| Foto nei backup | ✅ | v0.15: copia incrementale automatica nella cartella esterna + "Backup + foto" manuale |
 | Importazione e ripristino completo dello storico | ✅ | Sostituisci oppure unisci senza duplicati; snapshot automatico prima di ogni operazione |
 | Compatibilità con le versioni precedenti | ✅ | `migrateState()` in `src/logic.ts`, coperta da test |
 | Controllo dipendenze e migrazioni | ✅ | Versioni fisse (Expo SDK 58) + `package-lock.json` + `npm ci`; test in CI prima della build |
@@ -54,13 +54,17 @@ Legenda: ✅ fatto · 🟡 parziale · ⬜ da fare · 📱 da verificare sul tel
 | Progressione intelligente | 🟡 | Doppia progressione sui carichi (aumenta solo al top del range). Da fare: progressione per ripetizioni e tempo |
 | Grafica, navigazione, layout Android | ✅ 📱 | Safe area reale, tab con icone, pannelli modali, tasto indietro gestito |
 
-## P3 — Evolutive (da fare)
+## P3 — Evolutive
 
-- ⬜ Deload automatico dopo N sessioni ferme
-- ⬜ Suggerimento alternativa automatico se l'attrezzo è stato segnato "occupato" più volte
-- ⬜ Foto di base nella libreria esercizi
-- ⬜ Backup esterno automatico con foto (incrementale)
-- ⬜ Test UI end-to-end (oggi sono testati la logica e la migrazione dati)
+- ✅ Scarico automatico dopo 3 sedute senza progressi (v0.15)
+- ✅ Superset guidati, indicazioni vocali, report settimanale (v0.15)
+- ✅ Profili multipli, immagini offline, inventario palestra (v0.15)
+- ✅ Foto e omino animato per ogni esercizio (v0.13-0.14)
+- ✅ Backup esterno automatico con foto (v0.15)
+- ⬜ Suggerimento automatico dell'alternativa se un attrezzo viene sostituito spesso
+- ⬜ Progressione per ripetizioni e tempo (oggi la doppia progressione vale per i carichi)
+- ⬜ Test UI end-to-end (oggi sono testati la logica, la migrazione dati, la scheda e gli schemi di movimento)
+- 📱 Da verificare sul telefono: voce, superset, cambio profilo, cache immagini, copia foto nella cartella esterna
 
 ## Bug noti / da verificare sul telefono
 

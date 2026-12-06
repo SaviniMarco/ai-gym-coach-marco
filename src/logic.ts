@@ -321,19 +321,78 @@ export function computeRecord(ex:any, previous:any = null) {
   };
 }
 
-/** Ricostruisce tutti i record dallo storico (dal più vecchio al più recente). Fonte unica di verità. */
+/** 1RM stimato della serie migliore di una sessione (solo serie di lavoro). */
+export function sessionE1RM(log:any[]) {
+  return toArray(log).filter(isWorkSet).reduce((m:number,x:any)=>Math.max(m, estimate1RM(setWeightValue(x), setRepsValue(x))), 0);
+}
+
+/**
+ * Ricostruisce tutti i record dallo storico (dal più vecchio al più recente). Fonte unica di verità.
+ * Scarico automatico (solo peso + ripetizioni): se nelle ultime 3 sedute il 1RM stimato non è mai
+ * salito sopra quello di 3 sedute prima ed è sceso, il prossimo peso suggerito è −10% (una seduta),
+ * poi si riparte. Dopo uno scarico il conteggio ricomincia.
+ */
 export function rebuildRecords(history:any[]) {
   const out:any = {};
+  const scores:any = {};
   toArray(history)
     .filter((h:any)=>h?.kind === 'exercise' && toArray(h.log).length)
     .sort((a:any,b:any)=>new Date(a.date||0).getTime() - new Date(b.date||0).getTime())
     .forEach((h:any)=>{
       const key = exerciseKey(h);
       if (!key) return;
-      const ex = {tracking:{mode: txt(h.trackingMode || h.log?.[0]?.trackingMode, 'weight_reps')}, log:h.log, reps:h.targetReps, targetWeight:'', exerciseName:h.exercise, date:h.date};
-      out[key] = computeRecord(ex, out[key]);
+      const mode = txt(h.trackingMode || h.log?.[0]?.trackingMode, 'weight_reps');
+      const ex = {tracking:{mode}, log:h.log, reps:h.targetReps, targetWeight:'', exerciseName:h.exercise, date:h.date};
+      const prev = out[key];
+      const rec:any = computeRecord(ex, prev);
+      if (mode === 'weight_reps') {
+        const list = prev?.deload ? [] : (scores[key] || []); // la seduta di scarico azzera la finestra
+        const sc = sessionE1RM(h.log);
+        if (sc > 0 && !prev?.deload) list.push(sc);
+        scores[key] = list;
+        if (list.length >= 4) {
+          const base = list[list.length-4], last3 = list.slice(-3);
+          if (Math.max(...last3) <= base && last3[2] < base && rec.lastWeight) {
+            rec.deload = true;
+            rec.nextSuggestedWeight = String(Math.round(rec.lastWeight*0.9*2)/2);
+            rec.reason = 'fermo da 3 sedute: scarico −10% per una seduta, poi riparti';
+          }
+        }
+      }
+      out[key] = rec;
     });
   return out;
+}
+
+// ---------- Report settimanale ----------
+/** Report della settimana che inizia a weekStart (lunedì), confrontato con quella precedente. */
+export function weeklyReport(history:any[], records:any, weekStart:any, goal:number = 3) {
+  const start = mondayOf(weekStart); const end = addDays(start, 7); const prevStart = addDays(start, -7);
+  const inRange = (d:any, a:Date, b:Date) => { const t = new Date(d).getTime(); return t >= a.getTime() && t < b.getTime(); };
+  const hist = toArray(history);
+  const wk = hist.filter((h:any)=>h.kind==='workout' && inRange(h.date, start, end));
+  const pw = hist.filter((h:any)=>h.kind==='workout' && inRange(h.date, prevStart, start));
+  const vol = (list:any[]) => Math.round(list.reduce((a:number,w:any)=>a + (Number(w.volume) || workoutVolume(w)), 0));
+  const muscles = (a:Date, b:Date) => {
+    const m:any = {};
+    hist.filter((h:any)=>h.kind==='exercise' && inRange(h.date, a, b)).forEach((h:any)=>{
+      const n = toArray(h.log).filter(isWorkSet).length;
+      toArray(h.muscles).slice(0,1).forEach((x:any)=>{ const k = txt(x) || 'Altro'; m[k] = (m[k]||0) + n; });
+    });
+    return m;
+  };
+  const mNow = muscles(start, end), mPrev = muscles(prevStart, start);
+  const volume = vol(wk), volumePrev = vol(pw);
+  return {
+    weekKey: localDateKey(start),
+    label: `${formatDate(start).slice(4)} – ${formatDate(addDays(start, 6)).slice(4)}`,
+    workouts: wk.length, workoutsPrev: pw.length, goal,
+    minutes: wk.reduce((a:number,w:any)=>a+(Number(w.durationMinutes)||0),0),
+    volume, volumePrev, volumeDelta: volumePrev ? Math.round((volume - volumePrev)/volumePrev*100) : null,
+    muscles: Array.from(new Set([...Object.keys(mNow), ...Object.keys(mPrev)])).map(k=>({muscle:k, sets:mNow[k]||0, prev:mPrev[k]||0})).sort((a,b)=>b.sets-a.sets),
+    prs: wk.flatMap((w:any)=>toArray(w.prs)),
+    deload: Object.values(records || {}).filter((r:any)=>r?.deload).map((r:any)=>r.exerciseName)
+  };
 }
 
 export function prList(exerciseName:string, rec:any) {
@@ -418,6 +477,27 @@ export function extractTextAlternatives(text:string) {
       .forEach((name:string)=>{ if (!out.some(o=>o.exerciseName.toLowerCase()===name.toLowerCase())) out.push({exerciseName:name, fromText:true}); });
   }
   return out;
+}
+
+// ---------- Superset guidati ----------
+/**
+ * Dopo una serie fatta nell'esercizio i (con supersetGroup): dove andare.
+ * - next: indice dell'esercizio successivo del superset con serie ancora da fare
+ * - rest: true se il giro è finito (si recupera prima di ripartire dal primo del gruppo)
+ * Restituisce null se l'esercizio non è in un superset o il superset è finito.
+ */
+export function supersetStep(blocks:any[], i:number) {
+  const g = txt(blocks?.[i]?.supersetGroup).trim();
+  if (!g) return null;
+  const members = toArray(blocks).map((b:any, k:number)=>({b, k})).filter(({b})=>txt(b?.supersetGroup).trim() === g).map(({k})=>k);
+  if (members.length < 2) return null;
+  const pending = (k:number) => toArray(blocks[k]?.log).some((x:any)=>!x.done);
+  const pos = members.indexOf(i);
+  const after = members.slice(pos+1).find(pending);
+  if (after !== undefined) return {group:g, next:after, rest:false};
+  const first = members.find(pending);
+  if (first !== undefined) return {group:g, next:first, rest:true};
+  return null;
 }
 
 // ---------- Prossimo allenamento ----------
@@ -561,3 +641,5 @@ export function mergeHistory(current:any[], incoming:any[]) {
   });
   return sortByDateDesc(Array.from(map.values()));
 }
+
+export function flattenBlocksAll(b:any) { return toArray(b?.programs).flatMap((p:any)=>flattenBlocks(p)); }
