@@ -228,6 +228,7 @@ export function normalizeBundle(input:any):any {
       return { name: txt(d?.name || d?.title || d?.dayName, `Giorno ${di+1}`), blocks };
     });
     return {
+      environment: programEnv({...p, days}),
       id: txt(p?.id, `program-${pi+1}`),
       title: txt(p?.title || p?.name, `Scheda ${pi+1}`),
       durationWeeks: num(p?.durationWeeks || p?.weeks, 4),
@@ -634,7 +635,7 @@ export function plateList(totalWeight:any, barWeight:any) {
 
 // ---------- Migrazione dati (v6 → v10 → v11) ----------
 // Porta qualsiasi stato salvato alla struttura corrente. Regola: non cancella mai dati sconosciuti.
-export const DATA_VERSION = 13;
+export const DATA_VERSION = 14;
 
 export function migrateState(saved:any) {
   const s = saved && typeof saved === 'object' ? {...saved} : {};
@@ -667,6 +668,9 @@ export function migrateState(saved:any) {
       if (p?.id) h.programId = p.id;
     }
   });
+
+  // v14: ogni sessione appartiene a un ambiente (palestra / crossfit)
+  history.forEach((h:any) => { if (h?.kind === 'workout' && !h.environment) h.environment = workoutEnv(h, programs); });
 
   // Le voci "exercise" mancanti (backup parziali) vengono ricreate dagli allenamenti
   const exerciseIds = new Set(history.filter((h:any)=>h.kind==='exercise').map((h:any)=>h.workoutId));
@@ -744,4 +748,35 @@ export function estimateDayMinutes(blocks:any[]) {
     return a + Math.max(1, num(b?.sets, 3)) * (45 + num(b?.restSeconds, 60));
   }, 0);
   return Math.round(sec / 60);
+}
+
+// ---------- Ambienti: Palestra / CrossFit ----------
+export type Env = 'palestra' | 'crossfit';
+export const ENVS:Env[] = ['palestra', 'crossfit'];
+/** Ambiente di una scheda: esplicito (environment) o dedotto da stile/titolo/WOD. */
+export function programEnv(p:any):Env {
+  const e = txt(p?.environment).toLowerCase();
+  if (e === 'palestra' || e === 'crossfit') return e as Env;
+  if (/funzional|crossfit|metcon|wod|hiit|functional/i.test(`${txt(p?.style)} ${txt(p?.title)}`)) return 'crossfit';
+  const blocks = toArray(p?.days).flatMap((d:any)=>toArray(d?.blocks));
+  const wods = blocks.filter((b:any)=>b?.wod || ['amrap','emom','for_time','tabata'].includes(txt(b?.type).toLowerCase())).length;
+  return blocks.length && wods / blocks.length >= 0.25 ? 'crossfit' : 'palestra';
+}
+export function workoutEnv(w:any, programs:any[] = []):Env {
+  const e = txt(w?.environment);
+  if (e === 'palestra' || e === 'crossfit') return e as Env;
+  const p = toArray(programs).find((x:any)=>w?.programId ? x.id === w.programId : x.title === w?.programTitle);
+  if (p) return programEnv(p);
+  return toArray(w?.exercises).some((x:any)=>x?.wod) ? 'crossfit' : 'palestra';
+}
+/** Storico del solo ambiente scelto (sessioni + voci esercizio collegate). */
+export function historyForEnv(history:any[], bundle:any, env:Env) {
+  const programs = toArray(bundle?.programs);
+  const envOf = new Map<string, Env>();
+  toArray(history).forEach((h:any)=>{ if (h?.kind === 'workout') envOf.set(h.id, workoutEnv(h, programs)); });
+  return toArray(history).filter((h:any)=>{
+    if (h?.kind === 'workout') return envOf.get(h.id) === env;
+    if (h?.kind === 'exercise') return (envOf.get(h.workoutId) ?? (h.wod ? 'crossfit' : 'palestra')) === env;
+    return true;
+  });
 }

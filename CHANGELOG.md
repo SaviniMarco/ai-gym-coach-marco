@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.17.0 — 2026-12-06
+- **Due ambienti separati, Palestra e CrossFit:** interruttore in cima alla Home.
+  - Ogni ambiente ha le sue schede, la sua scheda in uso, il suo prossimo allenamento, lo storico, i record, i grafici, il report e il calendario fatto.
+  - Colore principale diverso per ambiente (CrossFit arancio di base), modificabile in Altro → Aspetto mentre sei in quell'ambiente.
+  - Le schede importate vanno nel loro ambiente (riconosciuto dallo stile, dal titolo o dai WOD) e l'app ci passa da sola.
+  - Durante un allenamento non si può cambiare ambiente.
+- Dati v14: ogni scheda e ogni sessione hanno `environment`; quelle vecchie vengono assegnate in automatico (migrazione con test).
+
 ## v0.16.0 — 2026-12-06
 - **Più schede insieme:** scegli la scheda in uso (Schede → "Usa questa", oppure dai pulsanti in Home). Ogni scheda ha la sua traccia: sessioni fatte, ultimo giorno e data, prossimo giorno. La Home propone il prossimo giorno della scheda in uso. Lo storico in Progressi si filtra per scheda.
 - **Allenamenti funzionali / CrossFit:** timer dedicati per AMRAP, EMOM, For Time (con time cap), Tabata, intervalli e round non a tempo.

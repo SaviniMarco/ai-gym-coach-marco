@@ -14,7 +14,7 @@ import {
   formatDate, isWorkSet, localDateKey, logVolume, mergeHistory, migrateState, mondayKey, mondayOf, normalizeBundle, normalizeExercise,
   num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, serializeSet, setDistanceValue, setDurationValue,
   setRepsValue, setRoundsValue, setWeightValue, suggestedWeightFor, toArray, todayKey, trackingLabel, txt, warmupList, weekdayShort,
-  workoutVolume, flattenBlocksAll, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock
+  workoutVolume, flattenBlocksAll, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, programEnv, historyForEnv
 } from './src/logic';
 import * as Store from './src/storage';
 import * as Screens from './src/screens';
@@ -88,7 +88,9 @@ function Main() {
   const [, setTick] = useState(0);
 
   // tema scelto dall'utente: va applicato prima di disegnare
-  applyTheme(settings.themeAccent, settings.themeBg);
+  // ambiente attivo: Palestra o CrossFit (colore principale diverso per riconoscerlo a colpo d'occhio)
+  const env = settings.environment === 'crossfit' ? 'crossfit' : 'palestra';
+  applyTheme(env === 'crossfit' ? (settings.themeAccentCrossfit || 'arancio') : settings.themeAccent, settings.themeBg);
   const [customHex, setCustomHex] = useState('');
   const scrollRef = useRef<any>(null);
   const settingsRef = useRef(settings); settingsRef.current = settings;
@@ -97,7 +99,9 @@ function Main() {
   const liveRef = useRef<any>({w:null, i:0});
 
   // ---- derivati ----
-  const records = useMemo(()=>rebuildRecords(history), [history]);
+  const envHistory = useMemo(()=>historyForEnv(history, bundle, env), [history, bundle, env]);
+  const envProgramIdx = useMemo(()=>toArray(bundle?.programs).map((p:any,i:number)=>({p,i})).filter(({p})=>programEnv(p) === env).map(({i})=>i), [bundle, env]);
+  const records = useMemo(()=>rebuildRecords(envHistory), [envHistory]);
   const program = bundle?.programs?.[programIndex] ?? null;
   const day = program?.days?.[dayIndex] ?? null;
   const blocks = toArray(day?.blocks);
@@ -120,7 +124,7 @@ function Main() {
       return toArray(b.targetMuscles).some((m:any)=>txt(m).toLowerCase().includes(filter.toLowerCase()));
     });
   }, [library, search, filter]);
-  const workouts = useMemo(()=>history.filter((h:any)=>h.kind === 'workout'), [history]);
+  const workouts = useMemo(()=>envHistory.filter((h:any)=>h.kind === 'workout'), [envHistory]);
   const weeklyCount = useMemo(()=>{ const wk = mondayKey(new Date()); return workouts.filter((h:any)=>mondayKey(h.date) === wk).length; }, [workouts]);
   const streak = useMemo(() => {
     const goal = Math.max(1, Number(settings.weeklyGoal)||3);
@@ -138,7 +142,11 @@ function Main() {
   useEffect(() => { setVoiceEnabled(settings.voice !== false); }, [settings.voice]);
   useEffect(() => { setImageCacheEnabled(settings.offlineImages !== false); }, [settings.offlineImages]);
   const gym = settings.gymEquipment || {};
-  const next = useMemo(()=>nextWorkoutFor(bundle, history, settings.activeProgramId), [bundle, history, settings.activeProgramId]);
+  const next = useMemo(() => {
+    const envPrograms = envProgramIdx.map(i=>bundle.programs[i]);
+    const n = nextWorkoutFor({programs:envPrograms}, envHistory, settings.activeProgramByEnv?.[env] || '');
+    return n ? {...n, programIndex: envProgramIdx[n.programIndex] ?? 0} : null;
+  }, [bundle, envHistory, envProgramIdx, settings.activeProgramByEnv, env]);
   // all'avvio e dopo ogni allenamento seleziona da solo il giorno successivo all'ultimo fatto
   const autoPicked = useRef('');
   useEffect(() => {
@@ -361,9 +369,11 @@ function Main() {
       if (data?.schema === 'ai_gym_history_bundle_v2') return mergeImport(data);
       const normalized = normalizeBundle(data);
       const warnings = flattenBlocksAll(normalized).filter(needsAlternatives).length;
-      const replace = () => { setBundle(normalized); setProgramIndex(0); setDayIndex(0); goTab('schede'); };
-      const add = () => { setBundle((b:any)=>b ? {...b, programs:[...b.programs, ...normalized.programs]} : normalized); goTab('schede'); };
-      const msg = `${normalized.programs.length} schede · ${flattenBlocksAll(normalized).length} esercizi${warnings ? `\n⚠ ${warnings} esercizi con meno di 3 alternative` : ''}`;
+      const newEnv = programEnv(normalized.programs[0]);
+      const toEnv = () => { if (newEnv !== env) setSettings((x:any)=>({...x, environment:newEnv})); };
+      const replace = () => { setBundle(normalized); setProgramIndex(0); setDayIndex(0); toEnv(); goTab('schede'); };
+      const add = () => { const n = toArray(bundle?.programs).length; setBundle((b:any)=>b ? {...b, programs:[...b.programs, ...normalized.programs]} : normalized); setProgramIndex(n); setDayIndex(0); toEnv(); goTab('schede'); };
+      const msg = `Ambiente: ${newEnv === 'crossfit' ? 'CrossFit' : 'Palestra'} · ${normalized.programs.length} schede · ${flattenBlocksAll(normalized).length} esercizi${warnings ? `\n⚠ ${warnings} esercizi con meno di 3 alternative` : ''}`;
       if (!bundle) { replace(); return Alert.alert('Scheda importata', msg); }
       Alert.alert('Scheda letta', `${msg}\n\nAggiungere alle schede esistenti o sostituirle? Lo storico non viene toccato.`, [
         {text:'Annulla', style:'cancel'}, {text:'Aggiungi', onPress:add}, {text:'Sostituisci', onPress:replace}
@@ -455,8 +465,20 @@ function Main() {
   /** Sceglie la scheda da seguire: Home propone il suo prossimo giorno. */
   function selectProgram(i:number) {
     const p = bundle?.programs?.[i]; if (!p) return;
-    setSettings((x:any)=>({...x, activeProgramId:p.id}));
+    const e = programEnv(p);
+    setSettings((x:any)=>({...x, activeProgramId:p.id, environment:e, activeProgramByEnv:{...(x.activeProgramByEnv||{}), [e]:p.id}}));
     setProgramIndex(i); setDayIndex(programProgress(p, history).nextDayIndex);
+  }
+  /** Cambia ambiente (Palestra / CrossFit): schede, prossimo allenamento, storico, record e report separati. */
+  function selectEnv(e:string) {
+    if (e === env) return;
+    const programs = toArray(bundle?.programs);
+    const wanted = settings.activeProgramByEnv?.[e];
+    let i = programs.findIndex((p:any)=>p.id === wanted && programEnv(p) === e);
+    if (i < 0) i = programs.findIndex((p:any)=>programEnv(p) === e);
+    setSettings((x:any)=>({...x, environment:e}));
+    if (i >= 0) { setProgramIndex(i); setDayIndex(programProgress(programs[i], history).nextDayIndex); }
+    setHistoryFilter(''); say(e === 'crossfit' ? 'Ambiente CrossFit' : 'Ambiente palestra');
   }
 
   // ---------------- Immagini offline ----------------
@@ -540,8 +562,8 @@ function Main() {
   // =====================================================================
   // Allenamento live
   // =====================================================================
-  function previousLogFor(key:string) { return history.find((h:any)=>h.kind==='exercise' && exerciseKey(h)===key && toArray(h.log).length)?.log || []; }
-  function exerciseHistory(key:string) { return history.filter((h:any)=>h.kind==='exercise' && exerciseKey(h)===key); }
+  function previousLogFor(key:string) { return envHistory.find((h:any)=>h.kind==='exercise' && exerciseKey(h)===key && toArray(h.log).length)?.log || []; }
+  function exerciseHistory(key:string) { return envHistory.filter((h:any)=>h.kind==='exercise' && exerciseKey(h)===key); }
   function prepareBlock(b:any) { const key = exerciseKey(b); return {...b, log: defaultLogFor(b, records, previousLogFor(key))}; }
 
   function liveStats() {
@@ -563,6 +585,7 @@ function Main() {
   }
 
   function beginSession(w:any) {
+    if (!w.environment) w = {...w, environment: env};
     clearRest(); setActiveWorkout(w); setCurrentIndex(0); setWorkoutNote(w.note || ''); setEditingWorkoutId(w.editingId || null); goTab('live');
     if (!w.editingId && !w.manualEntry) say(`Si comincia: ${w.dayName}. ${w.blocks?.[0] ? `Primo esercizio: ${w.blocks[0].exerciseName}` : ''}`);
   }
@@ -762,7 +785,7 @@ function Main() {
     });
     const minutes = activeWorkout.durationMinutesOverride ? Number(activeWorkout.durationMinutesOverride) : Math.max(1, Math.round((Date.now()-new Date(activeWorkout.startedAt).getTime())/60000));
     const workout = {
-      id, kind:'workout', date, startedAt:activeWorkout.startedAt, programId:activeWorkout.programId || toArray(bundle?.programs).find((p:any)=>p.title === activeWorkout.programTitle)?.id || '', programTitle:activeWorkout.programTitle, dayName:activeWorkout.dayName,
+      id, kind:'workout', date, startedAt:activeWorkout.startedAt, programId:activeWorkout.programId || toArray(bundle?.programs).find((p:any)=>p.title === activeWorkout.programTitle)?.id || '', programTitle:activeWorkout.programTitle, dayName:activeWorkout.dayName, environment: activeWorkout.environment || env,
       exercises, summary:`${exercises.length}/${activeWorkout.blocks.length} esercizi`, note:workoutNote.trim(), durationMinutes:minutes,
       volume:Math.round(exercises.reduce((a:number,e:any)=>a+logVolume(e.log),0)),
       prs: exercises.flatMap((e:any)=>prList(e.exerciseName, e.record)), editedAt: editingId ? new Date().toISOString() : undefined
@@ -852,7 +875,7 @@ function Main() {
 
   function newProgram() {
     const b = bundle ? clone(bundle) : {schema:'ai_gym_coach_bundle_v4', createdAt:new Date().toISOString(), athlete:{name:'Marco'}, programs:[]};
-    b.programs.push({id:`program-${Date.now()}`, title:'Nuova scheda', durationWeeks:4, goal:'', style:'custom', days:[{name:'Giorno 1', blocks:[]}]});
+    b.programs.push({id:`program-${Date.now()}`, environment:env, title:env === 'crossfit' ? 'Nuova scheda CrossFit' : 'Nuova scheda', durationWeeks:4, goal:'', style:env === 'crossfit' ? 'funzionale' : 'custom', days:[{name:'Giorno 1', blocks:[]}]});
     setBundle(b); setProgramIndex(b.programs.length-1); setDayIndex(0); setEditMode(true);
   }
   function duplicateProgram() { mutateBundle(b=>{ const p = clone(program); p.id = `program-${Date.now()}`; p.title += ' (copia)'; b.programs.push(p); }); setProgramIndex(bundle.programs.length); setDayIndex(0); }
@@ -929,10 +952,10 @@ function Main() {
   // RENDER
   // =====================================================================
   const stats = liveStats();
-  const headerSub = activeWorkout ? `● In corso: ${activeWorkout.dayName} · ${stats.minutes} min` : (program ? program.title : 'Nessuna scheda caricata');
+  const headerSub = activeWorkout ? `● In corso: ${activeWorkout.dayName} · ${stats.minutes} min` : `${env === 'crossfit' ? 'CrossFit' : 'Palestra'} · ${program && programEnv(program) === env ? program.title : 'nessuna scheda'}`;
   const showRestBar = !!activeWorkout && (!!restEndAt || restDone) && !keyboardOpen;
 
-  const ctx:any = {wodStart, wodPause, wodReset, wodRound, wodExtra, wodFinish, showMove, wodRunOf, selectProgram, historyFilter, setHistoryFilter, activeProfile, activeWorkout, addAlt, addCircuit, addDay, addExercise, addFromLibrary, addLive, addProfile, addProgressPhoto, addRest, addWarmups, adjustAll, adjustLiveSets, adjustSet, announceNextSet, applyBackup, applyState, autoPicked, backupDirectoryUri, backupPayload, barWeight, beginSession, blocks, bodyMetrics, bundle, bundleImageUrls, calSelected, calWeek, calendar, clearRest, confirmReplaceActive, connectFolder, copyFromAbove, copyLastSession, copyPrevSession, currentIndex, currentState, customHex, cycleSetType, day, dayBlocks, dayIndex, deleteAlt, deleteCircuit, deleteDay, deleteExercise, deleteProfile, deleteProgram, deleteWorkout, discardWorkout, downloadImages, duplicateDay, duplicateExercise, duplicateProgram, editMode, editWorkout, editingWorkoutId, exerciseChart, exerciseHistory, expanded, exportFullBackup, exportHistory, exportRegenRequest, exportRequest, externalBackup, filter, finishWorkout, goTab, goToExercise, gym, headerSub, history, hydrated, importFile, insets, keyboardOpen, lastExternalBackupAt, library, libraryFiltered, live, liveRef, liveStats, manualDraft, mergeImport, metricDraft, moveExercise, moveLive, mutateBundle, mutateLive, newProgram, next, onRestFinished, openSnapshots, pickPhoto, planDay, prefetch, prepareBlock, previousLogFor, profileDraft, profiles, program, programIndex, progressPhotos, records, removeLive, removePlan, renameProfile, repeatWorkout, replaceLive, reportWeek, request, resetAll, rest, restDone, restEndAt, restNotified, restoreFromFolder, restoreSnapshot, saveMetric, saveStatus, scrollRef, scrollTop, search, sessionCopy, setActiveWorkout, setBackupDirectoryUri, setBarWeight, setBodyMetrics, setBundle, setCalSelected, setCalWeek, setCalendar, setCurrentIndex, setCustomHex, setDayIndex, setEditMode, setEditingWorkoutId, setExercisePhoto, setExpanded, setFilter, setHistory, setHydrated, setKeyboardOpen, setLastExternalBackupAt, setManualDraft, setMetricDraft, setPlanDone, setPrefetch, setProfileDraft, setProfiles, setProgramIndex, setProgressPhotos, setReportWeek, setReq, setRequest, setRest, setRestDone, setRestEndAt, setSaveStatus, setSearch, setSettings, setSheet, setShowUnavailable, setSnapshots, setTab, setWorkWeight, setWorkoutNote, settings, settingsRef, share, sheet, showRestBar, showUnavailable, snapshots, startFreeWorkout, startManualWorkout, startPlanned, startTimer, startWorkout, stateRef, stats, streak, switchProfile, syncRest, tab, toggleSet, updateAlt, updateCircuit, updateDayName, updateExercise, updateProgram, updateSet, warned10, weeklyCount, workWeight, workoutNote, workouts};
+  const ctx:any = {env, envHistory, envProgramIdx, selectEnv, wodStart, wodPause, wodReset, wodRound, wodExtra, wodFinish, showMove, wodRunOf, selectProgram, historyFilter, setHistoryFilter, activeProfile, activeWorkout, addAlt, addCircuit, addDay, addExercise, addFromLibrary, addLive, addProfile, addProgressPhoto, addRest, addWarmups, adjustAll, adjustLiveSets, adjustSet, announceNextSet, applyBackup, applyState, autoPicked, backupDirectoryUri, backupPayload, barWeight, beginSession, blocks, bodyMetrics, bundle, bundleImageUrls, calSelected, calWeek, calendar, clearRest, confirmReplaceActive, connectFolder, copyFromAbove, copyLastSession, copyPrevSession, currentIndex, currentState, customHex, cycleSetType, day, dayBlocks, dayIndex, deleteAlt, deleteCircuit, deleteDay, deleteExercise, deleteProfile, deleteProgram, deleteWorkout, discardWorkout, downloadImages, duplicateDay, duplicateExercise, duplicateProgram, editMode, editWorkout, editingWorkoutId, exerciseChart, exerciseHistory, expanded, exportFullBackup, exportHistory, exportRegenRequest, exportRequest, externalBackup, filter, finishWorkout, goTab, goToExercise, gym, headerSub, history, hydrated, importFile, insets, keyboardOpen, lastExternalBackupAt, library, libraryFiltered, live, liveRef, liveStats, manualDraft, mergeImport, metricDraft, moveExercise, moveLive, mutateBundle, mutateLive, newProgram, next, onRestFinished, openSnapshots, pickPhoto, planDay, prefetch, prepareBlock, previousLogFor, profileDraft, profiles, program, programIndex, progressPhotos, records, removeLive, removePlan, renameProfile, repeatWorkout, replaceLive, reportWeek, request, resetAll, rest, restDone, restEndAt, restNotified, restoreFromFolder, restoreSnapshot, saveMetric, saveStatus, scrollRef, scrollTop, search, sessionCopy, setActiveWorkout, setBackupDirectoryUri, setBarWeight, setBodyMetrics, setBundle, setCalSelected, setCalWeek, setCalendar, setCurrentIndex, setCustomHex, setDayIndex, setEditMode, setEditingWorkoutId, setExercisePhoto, setExpanded, setFilter, setHistory, setHydrated, setKeyboardOpen, setLastExternalBackupAt, setManualDraft, setMetricDraft, setPlanDone, setPrefetch, setProfileDraft, setProfiles, setProgramIndex, setProgressPhotos, setReportWeek, setReq, setRequest, setRest, setRestDone, setRestEndAt, setSaveStatus, setSearch, setSettings, setSheet, setShowUnavailable, setSnapshots, setTab, setWorkWeight, setWorkoutNote, settings, settingsRef, share, sheet, showRestBar, showUnavailable, snapshots, startFreeWorkout, startManualWorkout, startPlanned, startTimer, startWorkout, stateRef, stats, streak, switchProfile, syncRest, tab, toggleSet, updateAlt, updateCircuit, updateDayName, updateExercise, updateProgram, updateSet, warned10, weeklyCount, workWeight, workoutNote, workouts};
   ctx.renderHome = (...a:any[]) => Screens.renderHome(ctx, ...a);
   ctx.renderSchede = (...a:any[]) => Screens.renderSchede(ctx, ...a);
   ctx.renderLibraryList = (...a:any[]) => Screens.renderLibraryList(ctx, ...a);

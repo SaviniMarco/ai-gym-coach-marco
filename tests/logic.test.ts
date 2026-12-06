@@ -339,3 +339,24 @@ test('durata stimata dei giorni con WOD', () => {
   const b = normalizeBundle(JSON.parse(readFileSync(new URL('../schede/Funzionale_CrossFit_4_giorni.json', import.meta.url), 'utf8')));
   for (const d of b.programs[0].days) { const m = estimateDayMinutes(d.blocks); assert.ok(m >= 40 && m <= 75, `${d.name}: ${m} min`); }
 });
+
+import { programEnv, historyForEnv } from '../src/logic.ts';
+test('ambienti Palestra / CrossFit separati', () => {
+  const sala = normalizeBundle(JSON.parse(readFileSync(new URL('../schede/IperGym_rotazione_5_giorni.json', import.meta.url), 'utf8'))).programs[0];
+  const fx = normalizeBundle(JSON.parse(readFileSync(new URL('../schede/Funzionale_CrossFit_4_giorni.json', import.meta.url), 'utf8'))).programs[0];
+  assert.equal(programEnv(sala), 'palestra');
+  assert.equal(programEnv(fx), 'crossfit');
+  const bundle = {programs:[sala, fx]};
+  const h = [
+    {kind:'workout', id:'a', date:'2026-12-01', programId:sala.id, programTitle:sala.title, dayName:sala.days[0].name},
+    {kind:'exercise', workoutId:'a', date:'2026-12-01', exerciseId:'chest-press', log:[]},
+    {kind:'workout', id:'b', date:'2026-12-02', programId:fx.id, programTitle:fx.title, dayName:fx.days[0].name},
+    {kind:'exercise', workoutId:'b', date:'2026-12-02', exerciseId:'f1-amrap', log:[]},
+    {kind:'workout', id:'c', date:'2026-12-03', programTitle:'Allenamento libero', dayName:'Libero', exercises:[{wod:{format:'amrap'}}]},
+  ];
+  assert.deepEqual(historyForEnv(h, bundle, 'palestra').map((x:any)=>x.id || x.exerciseId), ['a','chest-press']);
+  assert.deepEqual(historyForEnv(h, bundle, 'crossfit').map((x:any)=>x.id || x.exerciseId), ['b','f1-amrap','c']);
+  const m = migrateState({bundle, history:h});
+  assert.equal(m.history.find((x:any)=>x.id==='b').environment, 'crossfit');
+  assert.equal(m.dataVersion, 14);
+});

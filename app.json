@@ -2,7 +2,7 @@
   "expo": {
     "name": "Gym Coach Marco",
     "slug": "ai-gym-coach-marco",
-    "version": "0.16.0",
+    "version": "0.17.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0b0c0f",

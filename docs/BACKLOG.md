@@ -76,6 +76,14 @@ Legenda: ✅ fatto · 🟡 parziale · ⬜ da fare · 📱 da verificare sul tel
 | Record WOD (round, tempo più basso nei For Time) | ✅ | |
 | Scheda funzionale personalizzata | ✅ | `schede/Funzionale_CrossFit_4_giorni.json` |
 
+## v0.17 — Ambienti separati
+
+| Voce | Stato | Note |
+|---|---|---|
+| Interruttore Palestra / CrossFit in Home | ✅ 📱 | `selectEnv`, `settings.environment` |
+| Schede, storico, record, report separati per ambiente | ✅ | `programEnv`, `workoutEnv`, `historyForEnv` (testati) |
+| Colore per ambiente | ✅ | `themeAccentCrossfit` |
+
 ## Bug noti / da verificare sul telefono
 
 - 📱 Permesso notifiche al primo avvio del timer (Android 13+). Se negato, il timer funziona lo stesso ma senza notifica a schermo bloccato.

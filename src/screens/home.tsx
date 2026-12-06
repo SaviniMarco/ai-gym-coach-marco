@@ -15,7 +15,7 @@ import {
   formatDate, isWorkSet, localDateKey, logVolume, mergeHistory, migrateState, mondayKey, mondayOf, normalizeBundle, normalizeExercise,
   num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, serializeSet, setDistanceValue, setDurationValue,
   setRepsValue, setRoundsValue, setWeightValue, suggestedWeightFor, toArray, todayKey, trackingLabel, txt, warmupList, weekdayShort,
-  workoutVolume, flattenBlocksAll, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, estimateDayMinutes
+  workoutVolume, flattenBlocksAll, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, programEnv, estimateDayMinutes
 } from '../logic';
 import * as Store from '../storage';
 import { cancelRestEnd, scheduleRestEnd } from '../notify';
@@ -37,7 +37,7 @@ const SET_TYPE_LABEL:any = {work:'Lavoro', warmup:'Risc.', drop:'Drop', failure:
 const clone = (x:any) => JSON.parse(JSON.stringify(x));
 
 export function renderHome(ctx:any, ...args:any[]):any {
-  const {activeWorkout, blocks, bundle, calSelected, calWeek, calendar, day, dayIndex, editingWorkoutId, goTab, history, importFile, live, next, planDay, program, programIndex, records, removePlan, renderReport, repeatWorkout, setCalSelected, setCalWeek, setDayIndex, setPlanDone, setReportWeek, setSettings, settings, startFreeWorkout, startPlanned, startWorkout, stats, streak, weeklyCount, workouts, selectProgram} = ctx;
+  const {activeWorkout, blocks, bundle, calSelected, calWeek, calendar, day, dayIndex, editingWorkoutId, goTab, envHistory: history, importFile, live, next, planDay, program, programIndex, records, removePlan, renderReport, repeatWorkout, setCalSelected, setCalWeek, setDayIndex, setPlanDone, setReportWeek, setSettings, settings, startFreeWorkout, startPlanned, startWorkout, stats, streak, weeklyCount, workouts, selectProgram, env, envProgramIdx, selectEnv} = ctx;
   return ((function renderHome() {
     const weekStart = addDays(mondayOf(new Date()), calWeek*7);
     const days = Array.from({length:7}, (_,i)=>addDays(weekStart, i));
@@ -45,7 +45,16 @@ export function renderHome(ctx:any, ...args:any[]):any {
     const selPlans = toArray(calendar[calSelected]);
     const selDone = toArray(doneByDay[calSelected]);
     const last = workouts[0];
+    const envLabel = env === 'crossfit' ? 'CrossFit' : 'Palestra';
     return <View>
+      {/* Interruttore ambiente: Palestra e CrossFit hanno schede, storico, record e report separati */}
+      <View style={{flexDirection:'row',backgroundColor:C.surface,borderRadius:16,padding:4,marginBottom:12,borderWidth:1,borderColor:C.border}}>
+        {([['palestra','barbell-outline','Palestra'],['crossfit','flame-outline','CrossFit']] as const).map(([k,ic,lb])=>{ const on = env === k;
+          return <TouchableOpacity key={k} disabled={!!activeWorkout && !on} onPress={()=>selectEnv(k)} accessibilityRole="tab" accessibilityState={{selected:on}} style={{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,paddingVertical:11,borderRadius:12,backgroundColor:on ? C.accent : 'transparent',opacity:!!activeWorkout && !on ? 0.35 : 1}}>
+            <Icon name={ic} size={18} color={on ? C.accentInk : C.muted} />
+            <Text style={{fontWeight:'900',fontSize:14,color:on ? C.accentInk : C.muted}}>{lb}</Text>
+          </TouchableOpacity>; })}
+      </View>
       {activeWorkout ? (
         <View style={S.heroCard}>
           <Text style={S.heroKicker}>{editingWorkoutId ? 'Modifica in corso' : 'Allenamento in corso'}</Text>
@@ -53,15 +62,15 @@ export function renderHome(ctx:any, ...args:any[]):any {
           <Text style={S.heroSub}>{stats.doneEx}/{stats.totalEx} esercizi · {stats.doneSets}/{stats.totalSets} serie · {stats.minutes} min</Text>
           <TouchableOpacity style={S.heroBtn} onPress={()=>goTab('live')}><Icon name="play" color={C.accent} size={20} /><Text style={S.heroBtnText}>Riprendi</Text></TouchableOpacity>
         </View>
-      ) : bundle && day ? (
+      ) : bundle && day && programEnv(program) === env ? (
         <View style={S.heroCard}>
           <Text style={S.heroKicker}>{next?.last && next.programIndex === programIndex && next.dayIndex === dayIndex ? 'Prossimo allenamento' : 'Allenamento scelto'}</Text>
           <Text style={S.heroTitle}>{day.name}</Text>
           <Text style={S.heroSub}>{program.title} · {blocks.length} esercizi · ~{estimateDayMinutes(blocks)} min</Text>
           {!!next?.last && <Text style={S.heroSub}>Ultimo fatto: {next.last.dayName} · {formatDate(next.last.date)}</Text>}
           <TouchableOpacity style={S.heroBtn} onPress={()=>startWorkout()}><Icon name="play" color={C.accent} size={20} /><Text style={S.heroBtnText}>Inizia</Text></TouchableOpacity>
-          {toArray(bundle.programs).length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginTop:12}}>
-            {toArray(bundle.programs).map((p:any,i:number)=><TouchableOpacity key={p.id+i} onPress={()=>selectProgram(i)} style={{paddingHorizontal:12,paddingVertical:7,borderRadius:999,marginRight:6,borderWidth:2,borderColor:C.accentInk,backgroundColor:i===programIndex ? C.accentInk : 'transparent'}}>
+          {envProgramIdx.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginTop:12}}>
+            {toArray(bundle.programs).map((p:any,i:number)=>programEnv(p) !== env ? null : <TouchableOpacity key={p.id+i} onPress={()=>selectProgram(i)} style={{paddingHorizontal:12,paddingVertical:7,borderRadius:999,marginRight:6,borderWidth:2,borderColor:C.accentInk,backgroundColor:i===programIndex ? C.accentInk : 'transparent'}}>
               <Text style={{fontWeight:'900',fontSize:12,color:i===programIndex ? C.accent : C.accentInk}}>{p.title}</Text>
             </TouchableOpacity>)}
           </ScrollView>}
@@ -72,8 +81,8 @@ export function renderHome(ctx:any, ...args:any[]):any {
           </ScrollView>
         </View>
       ) : (
-        <Card title="Inizia">
-          <Text style={S.body}>Importa una scheda generata con ChatGPT oppure parti con un allenamento libero.</Text>
+        <Card title={envProgramIdx.length ? `Scegli una scheda ${envLabel}` : `Nessuna scheda ${envLabel}`}>
+          <Text style={S.body}>{envProgramIdx.length ? `Hai ${envProgramIdx.length} schede ${envLabel}: sceglila da Schede.` : env === 'crossfit' ? 'Importa una scheda con WOD (AMRAP, EMOM, For Time…) oppure parti con un allenamento libero. Lo storico CrossFit resta separato da quello della palestra.' : 'Importa una scheda generata con ChatGPT oppure parti con un allenamento libero.'}</Text>
           <View style={S.row}>
             <Btn flex icon="download-outline" text="Importa scheda" onPress={importFile} />
             <Btn flex variant="secondary" icon="flash-outline" text="Libero" onPress={startFreeWorkout} />

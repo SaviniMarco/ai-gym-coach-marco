@@ -15,7 +15,7 @@ import {
   formatDate, isWorkSet, localDateKey, logVolume, mergeHistory, migrateState, mondayKey, mondayOf, normalizeBundle, normalizeExercise,
   num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, serializeSet, setDistanceValue, setDurationValue,
   setRepsValue, setRoundsValue, setWeightValue, suggestedWeightFor, toArray, todayKey, trackingLabel, txt, warmupList, weekdayShort,
-  workoutVolume, flattenBlocksAll, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock
+  workoutVolume, flattenBlocksAll, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, programEnv
 } from '../logic';
 import * as Store from '../storage';
 import { cancelRestEnd, scheduleRestEnd } from '../notify';
@@ -37,13 +37,13 @@ const SET_TYPE_LABEL:any = {work:'Lavoro', warmup:'Risc.', drop:'Drop', failure:
 const clone = (x:any) => JSON.parse(JSON.stringify(x));
 
 export function renderSchede(ctx:any, ...args:any[]):any {
-  const {addAlt, addCircuit, addDay, addExercise, blocks, bundle, calendar, day, dayIndex, deleteAlt, deleteCircuit, deleteDay, deleteExercise, deleteProgram, duplicateDay, duplicateExercise, duplicateProgram, editMode, exportRegenRequest, importFile, moveExercise, newProgram, planDay, program, programIndex, records, renderLibraryList, setDayIndex, setEditMode, setExercisePhoto, setProgramIndex, setSheet, startWorkout, updateAlt, updateCircuit, updateDayName, updateExercise, updateProgram, selectProgram, settings, next, history} = ctx;
+  const {addAlt, addCircuit, addDay, addExercise, blocks, bundle, calendar, day, dayIndex, deleteAlt, deleteCircuit, deleteDay, deleteExercise, deleteProgram, duplicateDay, duplicateExercise, duplicateProgram, editMode, exportRegenRequest, importFile, moveExercise, newProgram, planDay, program, programIndex, records, renderLibraryList, setDayIndex, setEditMode, setExercisePhoto, setProgramIndex, setSheet, startWorkout, updateAlt, updateCircuit, updateDayName, updateExercise, updateProgram, selectProgram, settings, next, envHistory: history, env, envProgramIdx, selectEnv, setSettings} = ctx;
   return ((function renderSchede() {
     const missingAlt = blocks.filter(needsAlternatives).length;
     return <View>
       <Card title="Le mie schede" right={<Btn small variant="secondary" icon="download-outline" text="Importa" onPress={importFile} />}>
         {!bundle && <Empty icon="document-text-outline" text="Nessuna scheda. Importa il JSON generato da ChatGPT oppure creane una a mano." />}
-        {toArray(bundle?.programs).map((p:any,i:number)=>{ const pr = programProgress(p, history); const active = (settings.activeProgramId || next?.last?.programId || toArray(bundle?.programs)[next?.programIndex ?? 0]?.id) === p.id;
+        {toArray(bundle?.programs).map((p:any,i:number)=>{ if (programEnv(p) !== env) return null; const pr = programProgress(p, history); const active = (settings.activeProgramByEnv?.[env] || toArray(bundle?.programs)[next?.programIndex ?? -1]?.id) === p.id;
           return <TouchableOpacity key={p.id+i} style={[S.listItem, i===programIndex && S.listActive]} onPress={()=>{ setProgramIndex(i); setDayIndex(pr.nextDayIndex); }}>
           <View style={S.between}>
             <Text style={[S.itemTitle,{flex:1}]}>{p.title}</Text>
@@ -103,7 +103,7 @@ export function renderSchede(ctx:any, ...args:any[]):any {
 }
 
 export function renderLibraryList(ctx:any, ...args:any[]):any {
-  const {filter, libraryFiltered, records, search, setFilter, setSearch, selectProgram, settings, next, history} = ctx;
+  const {filter, libraryFiltered, records, search, setFilter, setSearch, selectProgram, settings, next, envHistory: history, env, envProgramIdx, selectEnv, setSettings, bundle} = ctx;
   return ((function renderLibraryList(onPick:(b:any)=>void, limit:number, rightLabel?:string) {
     return <View>
       <TextInput style={S.input} value={search} placeholder="Cerca esercizio, muscolo o attrezzo" placeholderTextColor={C.faint} onChangeText={setSearch} />

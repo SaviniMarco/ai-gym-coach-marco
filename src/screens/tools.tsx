@@ -37,18 +37,21 @@ const SET_TYPE_LABEL:any = {work:'Lavoro', warmup:'Risc.', drop:'Drop', failure:
 const clone = (x:any) => JSON.parse(JSON.stringify(x));
 
 export function renderTools(ctx:any, ...args:any[]):any {
-  const {activeProfile, backupDirectoryUri, barWeight, connectFolder, customHex, downloadImages, exportFullBackup, exportHistory, exportRequest, externalBackup, gym, importFile, lastExternalBackupAt, openSnapshots, prefetch, profiles, request, resetAll, restoreFromFolder, saveStatus, setBarWeight, setCustomHex, setReq, setSettings, setSheet, setWorkWeight, settings, share, workWeight} = ctx;
+  const {activeProfile, backupDirectoryUri, barWeight, connectFolder, customHex, downloadImages, exportFullBackup, exportHistory, exportRequest, externalBackup, gym, importFile, lastExternalBackupAt, openSnapshots, prefetch, profiles, request, resetAll, restoreFromFolder, saveStatus, setBarWeight, setCustomHex, setReq, setSettings, setSheet, setWorkWeight, settings, share, workWeight, env} = ctx;
   return ((function renderTools() {
-    const setTheme = (patch:any) => setSettings((x:any)=>({...x, ...patch}));
+    // il colore principale è separato per ambiente: si modifica quello dell'ambiente attivo
+    const accentKey = env === 'crossfit' ? 'themeAccentCrossfit' : 'themeAccent';
+    const setTheme = (patch:any) => setSettings((x:any)=>{ const p = {...patch}; if ('themeAccent' in p && accentKey !== 'themeAccent') { p[accentKey] = p.themeAccent; delete p.themeAccent; } return {...x, ...p}; });
+    const curAccent = env === 'crossfit' ? (settings.themeAccentCrossfit || 'arancio') : settings.themeAccent;
     return <View>
       <Card title="Profilo" right={<Btn small variant="secondary" icon="people-outline" text="Cambia" onPress={()=>setSheet({type:'profiles'})} />}>
         <Text style={S.body}>Stai usando il profilo <Text style={S.accentText}>{activeProfile?.name}</Text>{profiles.list.length > 1 ? ` (${profiles.list.length} profili su questo telefono)` : ''}. Tocca il logo in alto per cambiare persona.</Text>
       </Card>
   
       <Card title="Aspetto" right={<Icon name="color-palette-outline" color={C.accent} />}>
-        <Text style={S.label}>Colore principale</Text>
+        <Text style={S.label}>Colore principale · ambiente {env === 'crossfit' ? 'CrossFit' : 'Palestra'}</Text>
         <View style={{flexDirection:'row',flexWrap:'wrap',gap:10,marginTop:4}}>
-          {ACCENTS.map(a=>{ const on = settings.themeAccent === a.key;
+          {ACCENTS.map(a=>{ const on = curAccent === a.key;
             return <TouchableOpacity key={a.key} onPress={()=>setTheme({themeAccent:a.key})} style={{alignItems:'center',width:56}}>
               <View style={{width:40,height:40,borderRadius:20,backgroundColor:a.accent,borderWidth:on ? 3 : 0,borderColor:C.text,alignItems:'center',justifyContent:'center'}}>
                 {on && <Icon name="checkmark" size={20} color={a.key==='bianco' || a.key==='lime' || a.key==='oro' ? '#111' : '#fff'} />}
@@ -57,7 +60,7 @@ export function renderTools(ctx:any, ...args:any[]):any {
             </TouchableOpacity>; })}
         </View>
         <View style={{flexDirection:'row',gap:8,alignItems:'flex-end'}}>
-          <Field style={{flex:1}} label="Oppure un colore a scelta (es. #ff00aa)" value={customHex} onChange={setCustomHex} placeholder={isValidHex(settings.themeAccent) && !ACCENTS.some(a=>a.key===settings.themeAccent) ? settings.themeAccent : '#ff00aa'} />
+          <Field style={{flex:1}} label="Oppure un colore a scelta (es. #ff00aa)" value={customHex} onChange={setCustomHex} placeholder={isValidHex(curAccent) && !ACCENTS.some(a=>a.key===curAccent) ? curAccent : '#ff00aa'} />
           <Btn small text="Usa" onPress={()=>{ if (!isValidHex(customHex)) return Alert.alert('Colore non valido', 'Scrivi un colore esadecimale, ad esempio #ff00aa.'); setTheme({themeAccent:customHex.trim().startsWith('#') ? customHex.trim() : '#'+customHex.trim()}); setCustomHex(''); Keyboard.dismiss(); }} />
         </View>
         <Text style={[S.label,{marginTop:12}]}>Sfondo</Text>

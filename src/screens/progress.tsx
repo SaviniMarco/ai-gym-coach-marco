@@ -15,7 +15,7 @@ import {
   formatDate, isWorkSet, localDateKey, logVolume, mergeHistory, migrateState, mondayKey, mondayOf, normalizeBundle, normalizeExercise,
   num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, serializeSet, setDistanceValue, setDurationValue,
   setRepsValue, setRoundsValue, setWeightValue, suggestedWeightFor, toArray, todayKey, trackingLabel, txt, warmupList, weekdayShort,
-  workoutVolume, flattenBlocksAll, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock
+  workoutVolume, flattenBlocksAll, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, programEnv
 } from '../logic';
 import * as Store from '../storage';
 import { cancelRestEnd, scheduleRestEnd } from '../notify';
@@ -37,7 +37,7 @@ const SET_TYPE_LABEL:any = {work:'Lavoro', warmup:'Risc.', drop:'Drop', failure:
 const clone = (x:any) => JSON.parse(JSON.stringify(x));
 
 export function renderReport(ctx:any, ...args:any[]):any {
-  const {history, records, settings, historyFilter, setHistoryFilter, bundle, workouts} = ctx;
+  const {envHistory: history, records, settings, historyFilter, setHistoryFilter, bundle, workouts, env, envProgramIdx, selectEnv, setSettings} = ctx;
   return ((function renderReport(weekOffset:number, compact:boolean) {
     const r = weeklyReport(history, records, addDays(new Date(), 7*weekOffset), settings.weeklyGoal);
     const delta = (a:number, b:number) => a === b ? '=' : a > b ? `+${a-b}` : `${a-b}`;
@@ -58,7 +58,7 @@ export function renderReport(ctx:any, ...args:any[]):any {
 }
 
 export function renderProgress(ctx:any, ...args:any[]):any {
-  const {addProgressPhoto, bodyMetrics, calendar, deleteWorkout, editWorkout, expanded, history, library, manualDraft, metricDraft, progressPhotos, records, renderReport, repeatWorkout, reportWeek, saveMetric, setBodyMetrics, setExpanded, setManualDraft, setMetricDraft, setProgressPhotos, setReportWeek, setSheet, settings, startManualWorkout, streak, workouts, historyFilter, setHistoryFilter, bundle} = ctx;
+  const {addProgressPhoto, bodyMetrics, calendar, deleteWorkout, editWorkout, expanded, envHistory: history, library, manualDraft, metricDraft, progressPhotos, records, renderReport, repeatWorkout, reportWeek, saveMetric, setBodyMetrics, setExpanded, setManualDraft, setMetricDraft, setProgressPhotos, setReportWeek, setSheet, settings, startManualWorkout, streak, workouts, historyFilter, setHistoryFilter, bundle, env, envProgramIdx, selectEnv, setSettings} = ctx;
   return ((function renderProgress() {
     const cutoff = Date.now() - 30*86400000;
     const last30 = workouts.filter((w:any)=>new Date(w.date).getTime() >= cutoff);
