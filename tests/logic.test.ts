@@ -105,7 +105,7 @@ test('migrazione: i dati vecchi non si perdono', () => {
     unknownField: 'resta'
   };
   const m = migrateState(legacy);
-  assert.equal(m.dataVersion, 12);
+  assert.equal(m.dataVersion, DATA_VERSION);
   assert.equal(m.unknownField, 'resta');
   assert.equal(m.bundle.programs[0].title, 'Vecchia');
   assert.equal(m.history.filter((h:any)=>h.kind==='workout').length, 1);
@@ -138,7 +138,7 @@ test('pulizia campi: niente testo nei numeri', () => {
 
 test('migrazione v12 ripulisce l’allenamento in corso', () => {
   const m = migrateState({activeWorkout:{blocks:[{log:[{weightKg:'51 kg', reps:'12-15', done:false}, {weightKg:50, reps:15, done:true}]}]}});
-  assert.equal(m.dataVersion, 12);
+  assert.equal(m.dataVersion, DATA_VERSION);
   assert.equal(m.activeWorkout.blocks[0].log[0].weightKg, '51');
   assert.equal(m.activeWorkout.blocks[0].log[0].reps, '');
   assert.equal(m.activeWorkout.blocks[0].log[1].reps, 15, 'le serie già fatte non si toccano');
@@ -269,4 +269,73 @@ test('inventario palestra: alternative con attrezzi non disponibili vengono rico
   assert.equal(isAvailable({exerciseName:'Esercizio sconosciuto', equipmentName:'Attrezzo strano'}, gym), true, 'non riconosciuto = disponibile');
   assert.deepEqual(itemsFor({exerciseName:'Leg Press', equipmentName:'Technogym Selection Leg Press'}).map(i=>i.key), ['tg-leg-press']);
   assert.deepEqual(itemsFor({exerciseName:'Leg Press orizzontale', equipmentName:'Panatta Horizontal Leg Press'}).map(i=>i.key), ['pn-leg-press']);
+});
+
+import { DATA_VERSION, programProgress, wodClock, normalizeWod } from '../src/logic.ts';
+test('più schede: ognuna ha la sua traccia e la scheda attiva decide il prossimo giorno', () => {
+  const bundle = {programs:[{id:'sala', title:'Sala', days:[{name:'A'},{name:'B'}]}, {id:'fx', title:'Funzionale', days:[{name:'F1'},{name:'F2'},{name:'F3'}]}]};
+  const h = [
+    {kind:'workout', date:'2026-12-01', programId:'sala', programTitle:'Sala', dayName:'A'},
+    {kind:'workout', date:'2026-12-02', programId:'fx', programTitle:'Funzionale', dayName:'F1'},
+    {kind:'workout', date:'2026-12-03', programId:'fx', programTitle:'Funzionale', dayName:'F2'},
+  ];
+  assert.deepEqual([programProgress(bundle.programs[0], h).nextDayIndex, programProgress(bundle.programs[0], h).sessions], [1, 1]);
+  assert.equal(programProgress(bundle.programs[1], h).nextDayIndex, 2);
+  assert.equal(nextWorkoutFor(bundle, h, 'sala').programIndex, 0);
+  assert.equal(nextWorkoutFor(bundle, h, 'sala').dayIndex, 1);
+  assert.equal(nextWorkoutFor(bundle, h).programIndex, 1, 'senza scelta: l’ultima scheda usata');
+  // le vecchie sessioni senza programId vengono collegate dalla migrazione
+  const m = migrateState({bundle, history:[{kind:'workout', id:'w', date:'2026-11-01', programTitle:'Funzionale', dayName:'F1', exercises:[]}]});
+  assert.equal(m.history.find((x:any)=>x.id==='w').programId, 'fx');
+});
+
+test('WOD: formati e timer', () => {
+  const amrap = normalizeWod({type:'amrap', wod:{minutes:16}}, 'amrap');
+  assert.equal(wodClock(amrap, 60).display, '15:00');
+  assert.equal(wodClock(amrap, 16*60).finished, true);
+  const emom = normalizeWod({wod:{format:'emom', minutes:20}}, 'circuit');
+  const c = wodClock(emom, 125, 4);
+  assert.equal(c.interval, 2); assert.equal(c.movement, 2); assert.equal(c.display, '00:55');
+  const tab = normalizeWod({type:'tabata'}, 'tabata');
+  assert.equal(wodClock(tab, 21, 1).phase, 'rest');
+  assert.equal(wodClock(tab, 30, 1).interval, 1);
+  assert.equal(normalizeWod({type:'strength'}, 'strength'), null);
+});
+
+test('For Time: il record è il tempo più basso', () => {
+  const s = (d:string, sec:number) => ({kind:'exercise', exerciseId:'ft', exercise:'21-15-9', type:'for_time', date:d, trackingMode:'rounds_time', log:[{rounds:3, durationSec:sec, done:true, setType:'work'}]});
+  const r = rebuildRecords([s('2026-11-01', 600), s('2026-11-05', 540), s('2026-11-09', 580)]);
+  assert.equal(r.ft.bestDurationSec, 540);
+  const r2 = rebuildRecords([s('2026-11-01', 600), s('2026-11-05', 540)]);
+  assert.equal(r2.ft.prs.duration, true);
+});
+
+test('scheda Funzionale: WOD validi, alternative per blocchi e movimenti, omino per ogni movimento', () => {
+  const b = normalizeBundle(JSON.parse(readFileSync(new URL('../schede/Funzionale_CrossFit_4_giorni.json', import.meta.url), 'utf8')));
+  const p = b.programs[0];
+  assert.equal(p.days.length, 4);
+  const blocks = p.days.flatMap((d:any)=>d.blocks);
+  assert.equal(new Set(blocks.map((x:any)=>x.id)).size, blocks.length);
+  const formats = new Set(blocks.filter((x:any)=>x.wod).map((x:any)=>x.wod.format));
+  for (const f of ['amrap','emom','for_time','tabata','rounds']) assert.ok(formats.has(f), `manca ${f}`);
+  for (const x of blocks) {
+    assert.ok(x.alternatives.length >= 3, `${x.exerciseName}: alternative`);
+    if (x.wod) {
+      assert.ok(x.circuit.length >= 1, `${x.exerciseName}: movimenti`);
+      for (const a of x.alternatives) assert.ok(a.wod && a.circuit.length, `${x.exerciseName} → ${a.exerciseName}: l’alternativa è un WOD completo`);
+      for (const m of x.circuit) {
+        assert.ok(m.alternatives.length >= 3, `${m.exerciseName}: alternative movimento`);
+        assert.notEqual(patternFor(m), 'generic', `${m.exerciseName}: omino`);
+      }
+    } else {
+      assert.notEqual(patternFor(x), 'generic', `${x.exerciseName}: omino`);
+    }
+  }
+  assert.ok(!blocks.some((x:any)=>/box jump|corsa|kipping/i.test(JSON.stringify(x.circuit || []) + x.exerciseName)), 'versione scalata');
+});
+
+import { estimateDayMinutes } from '../src/logic.ts';
+test('durata stimata dei giorni con WOD', () => {
+  const b = normalizeBundle(JSON.parse(readFileSync(new URL('../schede/Funzionale_CrossFit_4_giorni.json', import.meta.url), 'utf8')));
+  for (const d of b.programs[0].days) { const m = estimateDayMinutes(d.blocks); assert.ok(m >= 40 && m <= 75, `${d.name}: ${m} min`); }
 });

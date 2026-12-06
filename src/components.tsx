@@ -2,7 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { C, S } from './theme';
-import { fmt, parseDurationInput, toArray, trackingLabel, txt } from './logic';
+import { fmt, parseDurationInput, toArray, trackingLabel, txt, wodClock, wodLabel } from './logic';
+import { say } from './voice';
+import { Vibration } from 'react-native';
 import { EXERCISE_TYPES, TRACKING_MODES } from './data';
 import { catalogImageFor } from './equipment';
 import { demoFrames, videoSearchUrl } from './demos';
@@ -462,4 +464,78 @@ export function HowTo({block}:any) {
 function CachedImage({url, onError, visible}:any) {
   const uri = useCachedUri(url);
   return <Image source={{uri}} resizeMode="contain" onError={onError} style={{position:'absolute', top:0, left:0, right:0, bottom:0, opacity: visible ? 1 : 0}} />;
+}
+
+// ---------- WOD: AMRAP / EMOM / For Time / Tabata ----------
+/** run = {startAt:number|null, elapsedBefore:number, rounds:number, extra:number, finished?:boolean} salvato nel blocco. */
+export function wodElapsed(run:any, now:number = Date.now()) {
+  if (!run) return 0;
+  return (run.elapsedBefore || 0) + (run.startAt ? (now - run.startAt)/1000 : 0);
+}
+
+export function WodPanel({block, run, onStart, onPause, onReset, onRound, onExtra, onFinish, onShowMove}:any) {
+  const wod = block.wod; const moves = toArray(block.circuit);
+  const [, setTick] = useState(0);
+  const lastCue = React.useRef<string>('');
+  const finishedRef = React.useRef(false);
+  const running = !!run?.startAt;
+  useEffect(() => { if (!running) return; const id = setInterval(()=>setTick(x=>x+1), 250); return () => clearInterval(id); }, [running]);
+  useEffect(() => { finishedRef.current = !!run?.finished; }, [run?.finished]);
+  const e = wodElapsed(run);
+  const pre = e < 0; // conto alla rovescia di partenza
+  const c = wodClock(wod, Math.max(0, e), moves.length);
+  // segnali vocali (una volta per evento)
+  const cue = (key:string, text:string, vib = false) => { if (lastCue.current === key) return; lastCue.current = key; say(text); if (vib) Vibration.vibrate(250); };
+  if (running) {
+    const sec = Math.floor(e);
+    if (pre) { if (sec === -3) cue('p3', 'Tre'); if (sec === -2) cue('p2', 'Due'); if (sec === -1) cue('p1', 'Uno'); }
+    else if (c.finished && !finishedRef.current && wod.format !== 'for_time' && wod.format !== 'rounds') { finishedRef.current = true; cue('end', 'Tempo! Ottimo lavoro', true); setTimeout(()=>onFinish(true), 50); }
+    else if (c.finished && wod.format === 'for_time' && !finishedRef.current) { finishedRef.current = true; cue('cap', 'Time cap raggiunto', true); setTimeout(()=>onFinish(true), 50); }
+    else if ((wod.format === 'emom' || wod.format === 'tabata' || wod.format === 'intervals') && c.movement >= 0) {
+      const m = moves[c.movement];
+      const key = `${c.interval}-${c.phase}`;
+      if (c.phase === 'rest') cue(key, 'Riposo', true);
+      else cue(key, `${wod.format === 'emom' ? `Minuto ${c.interval+1}` : 'Via'}${m ? `: ${m.reps} ${m.exerciseName}` : ''}`, true);
+    } else if (sec === 0) cue('go', 'Via!', true);
+    if (!pre && c.remaining > 0 && Math.ceil(c.remaining) === 10 && wod.format !== 'tabata') cue(`10-${Math.floor(c.remaining)}`, 'Dieci secondi');
+  }
+  const score = (wod.format === 'amrap' || wod.format === 'rounds' || wod.format === 'for_time') ? `${run?.rounds || 0} round${run?.extra ? ` + ${run.extra} rip.` : ''}` : '';
+  const big = pre ? String(Math.ceil(-e)) : c.display;
+  const isRest = c.phase === 'rest';
+  return <View style={[S.targetBox,{marginTop:12, borderColor:C.accent}]}>
+    <Text style={[S.tiny,{letterSpacing:0.8}]}>{wod.format.toUpperCase().replace('_',' ')}</Text>
+    <Text style={S.itemTitle}>{wodLabel(wod)}</Text>
+    <View style={{alignItems:'center', marginVertical:10}}>
+      <Text style={{fontSize:64, fontWeight:'900', color: isRest ? C.warnText : C.accent, fontVariant:['tabular-nums']}}>{big}</Text>
+      <Text style={[S.muted,{fontWeight:'800'}]}>{pre ? 'Si parte…' : run?.finished ? 'Finito' : c.minuteLabel ? `${c.minuteLabel}${isRest ? ' · RIPOSO' : ''}` : wod.format === 'amrap' ? 'tempo rimasto' : 'tempo'}</Text>
+    </View>
+    {!!score && <View style={[S.between,{marginBottom:6}]}>
+      <TouchableOpacity onPress={()=>onRound(-1)} style={S.metricStep}><Text style={S.metricStepText}>−</Text></TouchableOpacity>
+      <View style={{alignItems:'center'}}><Text style={{fontSize:28, fontWeight:'900', color:C.text}}>{run?.rounds || 0}</Text><Text style={S.tiny}>round completati</Text></View>
+      <TouchableOpacity onPress={()=>{ onRound(1); Vibration.vibrate(40); }} style={[S.metricStep,{backgroundColor:C.accent, width:64}]}><Text style={[S.metricStepText,{color:C.accentInk}]}>+1</Text></TouchableOpacity>
+    </View>}
+    {!!score && <View style={[S.row,{marginTop:0, justifyContent:'center'}]}>
+      <Text style={S.muted}>Ripetizioni extra: {run?.extra || 0}</Text>
+      <Btn small variant="secondary" text="+1" onPress={()=>onExtra(1)} /><Btn small variant="secondary" text="+5" onPress={()=>onExtra(5)} /><Btn small variant="ghost" text="0" onPress={()=>onExtra(-(run?.extra || 0))} />
+    </View>}
+    <View style={S.rowNoWrap}>
+      {!run?.finished && (running
+        ? <Btn flex variant="secondary" icon="pause" text="Pausa" onPress={onPause} />
+        : <Btn flex icon="play" text={e > 0 ? 'Riprendi' : 'Via!'} onPress={onStart} />)}
+      {e > 0 && !run?.finished && <Btn flex icon="flag" text={wod.format === 'for_time' || wod.format === 'rounds' ? 'Finito!' : 'Termina'} onPress={()=>onFinish(false)} />}
+      {(e > 0 || run?.finished) && <Btn variant="ghost" icon="refresh" onPress={onReset} />}
+    </View>
+    {!!score && run?.finished && <Text style={[S.body,{marginTop:8,textAlign:'center'}]}>Punteggio salvato: <Text style={S.accentText}>{score}{wod.format === 'for_time' ? ` · ${fmt(e)}` : ''}</Text></Text>}
+    <Text style={[S.sectionSub,{marginTop:12}]}>Movimenti</Text>
+    {moves.map((m:any, i:number)=>{ const on = c.movement === i && !pre && running;
+      return <TouchableOpacity key={i} onPress={()=>onShowMove(m)} style={[S.exRow,{paddingVertical:8, alignItems:'center', borderRadius:12, paddingHorizontal:6}, on && {backgroundColor:C.accentDim}]}>
+        <View style={[S.exPlaceholder,{width:48,height:48,overflow:'hidden'}]}><FigureStill block={m} /></View>
+        <View style={{flex:1}}>
+          <Text style={[S.itemTitle, on && {color:C.accent}]}>{m.reps ? `${m.reps} · ` : ''}{m.exerciseName}</Text>
+          {(!!m.weight || !!m.notes) && <Text style={S.tiny}>{[m.weight, m.notes].filter(Boolean).join(' · ')}</Text>}
+          {toArray(m.alternatives).length > 0 && <Text style={S.tiny} numberOfLines={2}>Alternative: {toArray(m.alternatives).join(' · ')}</Text>}
+        </View>
+        <Icon name="play-circle-outline" color={C.muted} />
+      </TouchableOpacity>; })}
+  </View>;
 }

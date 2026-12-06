@@ -66,6 +66,16 @@ Legenda: ✅ fatto · 🟡 parziale · ⬜ da fare · 📱 da verificare sul tel
 - ⬜ Test UI end-to-end (oggi sono testati la logica, la migrazione dati, la scheda e gli schemi di movimento)
 - 📱 Da verificare sul telefono: voce, superset, cambio profilo, cache immagini, copia foto nella cartella esterna
 
+## v0.16 — Schede multiple e funzionale
+
+| Voce | Stato | Note |
+|---|---|---|
+| Più schede con scelta di quella in uso | ✅ | `programProgress`, `nextWorkoutFor(…, activeProgramId)` |
+| Traccia per scheda (ultimo giorno, prossimo, sessioni) | ✅ | Schede + Home + filtro storico |
+| Timer AMRAP / EMOM / For Time / Tabata / intervalli / round | ✅ 📱 | `wodClock` (puro, testato) + `WodPanel` |
+| Record WOD (round, tempo più basso nei For Time) | ✅ | |
+| Scheda funzionale personalizzata | ✅ | `schede/Funzionale_CrossFit_4_giorni.json` |
+
 ## Bug noti / da verificare sul telefono
 
 - 📱 Permesso notifiche al primo avvio del timer (Android 13+). Se negato, il timer funziona lo stesso ma senza notifica a schermo bloccato.

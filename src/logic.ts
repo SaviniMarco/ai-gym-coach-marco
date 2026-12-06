@@ -65,11 +65,15 @@ export function inferTracking(b:any, circuitLength:number = 0) {
 }
 
 function normalizeExerciseCore(b:any, pathId:string, includeAlternatives:boolean):any {
-  const circuit = toArray(b?.circuit || b?.round || b?.items).map((c:any) => ({
+  const circuit = toArray(b?.circuit || b?.round || b?.items || b?.movements).map((c:any) => typeof c === 'string' ? {exerciseName:c, reps:'', weight:'', notes:'', alternatives:[]} : ({
     exerciseName: txt(c?.exerciseName || c?.name || c?.title),
-    reps: txt(c?.reps || c?.duration || c?.time || c?.value)
+    reps: txt(c?.reps || c?.duration || c?.time || c?.value),
+    weight: txt(c?.weight || c?.load || c?.peso),
+    notes: txt(c?.notes || c?.note),
+    alternatives: toArray(c?.alternatives || c?.scaling).map((a:any)=>typeof a === 'string' ? a : txt(a?.exerciseName || a?.name)).filter(Boolean)
   }));
   const type = txt(b?.type || b?.category || (circuit.length ? 'circuit' : 'strength'), 'strength');
+  const wod = normalizeWod(b, type);
   const labelSource = b?.imageLabel || b?.label || b?.exerciseName || b?.name || b?.title || 'EX';
   const tracking = inferTracking({...b,type}, circuit.length);
   const rawAlts = toArray(b?.alternatives || b?.alternativeExercises || b?.alternative_exercises || b?.substitutions || b?.alternative || b?.alternative_esercizi || b?.sostituzioni || b?.alternatives_list);
@@ -109,11 +113,64 @@ function normalizeExerciseCore(b:any, pathId:string, includeAlternatives:boolean
     secondaryMuscles: toArray(b?.secondaryMuscles || b?.muscoliSecondari).map((x:any)=>txt(x)).filter(Boolean),
     notes: txt(b?.notes || b?.note),
     supersetGroup: txt(b?.supersetGroup),
+    wod,
     videoUrl,
     tracking,
     alternatives,
     circuit
   };
+}
+
+// ---------- WOD (allenamenti funzionali a tempo) ----------
+export const WOD_FORMATS = ['amrap','emom','for_time','tabata','intervals','rounds'];
+/** Formato WOD: dal campo wod o dal tipo del blocco. null per gli esercizi classici a serie. */
+export function normalizeWod(b:any, type:string) {
+  const w = b?.wod && typeof b.wod === 'object' ? b.wod : {};
+  let format = txt(w.format || b?.wodFormat || '').toLowerCase().replace(/[\s-]/g,'_');
+  const t = txt(type).toLowerCase().replace(/[\s-]/g,'_');
+  if (!format && WOD_FORMATS.includes(t)) format = t;
+  if (!format && t === 'circuit' && (b?.timeCapMin || b?.amrapMinutes)) format = b?.amrapMinutes ? 'amrap' : 'for_time';
+  if (!WOD_FORMATS.includes(format)) return null;
+  const n = (v:any, d:number) => { const x = Number(v); return Number.isFinite(x) && x > 0 ? x : d; };
+  return {
+    format,
+    minutes: n(w.minutes ?? b?.durationMin ?? b?.amrapMinutes ?? b?.emomMinutes, format === 'amrap' ? 12 : format === 'emom' ? 12 : 0),
+    capMinutes: n(w.capMinutes ?? b?.timeCapMin, format === 'for_time' ? 20 : 0),
+    rounds: n(w.rounds ?? b?.rounds, format === 'tabata' ? 8 : format === 'rounds' ? 3 : 0),
+    workSec: n(w.workSec, format === 'tabata' ? 20 : 40),
+    restSec: n(w.restSec, format === 'tabata' ? 10 : 20),
+    every: n(w.everySec, 60),
+    scheme: txt(w.scheme || b?.scheme)   // es. "21-15-9"
+  };
+}
+
+/** Descrizione leggibile del WOD. */
+export function wodLabel(wod:any) {
+  if (!wod) return '';
+  if (wod.format === 'amrap') return `AMRAP ${wod.minutes}′: più round possibili`;
+  if (wod.format === 'emom') return `EMOM ${wod.minutes}′: ogni minuto, a rotazione`;
+  if (wod.format === 'for_time') return `For Time${wod.scheme ? ` ${wod.scheme}` : ''}${wod.rounds ? ` · ${wod.rounds} round` : ''} · cap ${wod.capMinutes}′`;
+  if (wod.format === 'tabata') return `Tabata: ${wod.rounds} × ${wod.workSec}″ lavoro / ${wod.restSec}″ pausa`;
+  if (wod.format === 'intervals') return `Intervalli: ${wod.rounds} × ${wod.workSec}″ / ${wod.restSec}″`;
+  return `${wod.rounds} round non a tempo`;
+}
+
+/** Stato del timer WOD all'istante elapsed (secondi). Puro: testato. */
+export function wodClock(wod:any, elapsed:number, movements:number = 1) {
+  const e = Math.max(0, elapsed);
+  const m = Math.max(1, movements);
+  if (wod?.format === 'amrap') { const total = wod.minutes*60; return {display:fmt(total - e), remaining:Math.max(0,total-e), finished:e >= total, phase:'work', interval:0, movement:-1, total}; }
+  if (wod?.format === 'emom') {
+    const total = wod.minutes*60; const k = Math.min(Math.floor(e / wod.every), wod.minutes-1);
+    return {display:fmt(wod.every - (e % wod.every)), remaining:Math.max(0,total-e), finished:e >= total, phase:'work', interval:k, movement:k % m, total, minuteLabel:`Minuto ${k+1}/${wod.minutes}`};
+  }
+  if (wod?.format === 'tabata' || wod?.format === 'intervals') {
+    const cycle = wod.workSec + wod.restSec; const total = cycle*wod.rounds - wod.restSec;
+    const k = Math.min(Math.floor(e / cycle), wod.rounds-1); const inC = e - k*cycle; const work = inC < wod.workSec;
+    return {display:fmt(work ? wod.workSec - inC : cycle - inC), remaining:Math.max(0,total-e), finished:e >= total, phase: work ? 'work' : 'rest', interval:k, movement:k % m, total, minuteLabel:`Intervallo ${k+1}/${wod.rounds}`};
+  }
+  if (wod?.format === 'for_time') { const cap = (wod.capMinutes || 0)*60; return {display:fmt(e), remaining: cap ? Math.max(0, cap-e) : 0, finished: cap ? e >= cap : false, phase:'work', interval:0, movement:-1, total:cap}; }
+  return {display:fmt(e), remaining:0, finished:false, phase:'work', interval:0, movement:-1, total:0};
 }
 
 export function normalizeExercise(b:any, pathId:string) { return normalizeExerciseCore(b, pathId, true); }
@@ -270,7 +327,8 @@ export function computeRecord(ex:any, previous:any = null) {
   const sessionBestVolumeSet = pairs.reduce((m:number,x:any)=>Math.max(m,x.w*x.r),0);
   const session1RM = pairs.reduce((m:number,x:any)=>Math.max(m,estimate1RM(x.w,x.r)),0);
   const sessionBestReps = reps.length ? Math.max(...reps) : 0;
-  const sessionBestDuration = durations.length ? Math.max(...durations) : 0;
+  const lowerBetter = txt(ex?.type).toLowerCase() === 'for_time' || ex?.wod?.format === 'for_time';
+  const sessionBestDuration = durations.length ? (lowerBetter ? Math.min(...durations) : Math.max(...durations)) : 0;
   const sessionBestDistance = distances.length ? Math.max(...distances) : 0;
   const sessionBestRounds = rounds.length ? Math.max(...rounds) : 0;
 
@@ -281,7 +339,7 @@ export function computeRecord(ex:any, previous:any = null) {
     oneRM: had('estimated1RM') && session1RM > Number(prev.estimated1RM),
     setVolume: had('bestVolumeSet') && sessionBestVolumeSet > Number(prev.bestVolumeSet),
     reps: mode !== 'weight_reps' && had('bestReps') && sessionBestReps > Number(prev.bestReps),
-    duration: had('bestDurationSec') && sessionBestDuration > Number(prev.bestDurationSec),
+    duration: had('bestDurationSec') && sessionBestDuration > 0 && (lowerBetter ? sessionBestDuration < Number(prev.bestDurationSec) : sessionBestDuration > Number(prev.bestDurationSec)),
     distance: had('bestDistanceKm') && sessionBestDistance > Number(prev.bestDistanceKm)
   };
 
@@ -307,7 +365,8 @@ export function computeRecord(ex:any, previous:any = null) {
     lastRounds: rounds.length ? rounds[rounds.length-1] : null,
     bestWeight: Math.max(sessionBestWeight, Number(prev.bestWeight)||0),
     bestReps: Math.max(sessionBestReps, Number(prev.bestReps)||0),
-    bestDurationSec: Math.max(sessionBestDuration, Number(prev.bestDurationSec)||0),
+    bestDurationSec: lowerBetter ? (Number(prev.bestDurationSec) > 0 ? (sessionBestDuration > 0 ? Math.min(sessionBestDuration, Number(prev.bestDurationSec)) : Number(prev.bestDurationSec)) : sessionBestDuration) : Math.max(sessionBestDuration, Number(prev.bestDurationSec)||0),
+    lowerIsBetter: lowerBetter,
     bestDistanceKm: Math.max(sessionBestDistance, Number(prev.bestDistanceKm)||0),
     bestRounds: Math.max(sessionBestRounds, Number(prev.bestRounds)||0),
     bestVolumeSet: Math.max(sessionBestVolumeSet, Number(prev.bestVolumeSet)||0),
@@ -342,7 +401,7 @@ export function rebuildRecords(history:any[]) {
       const key = exerciseKey(h);
       if (!key) return;
       const mode = txt(h.trackingMode || h.log?.[0]?.trackingMode, 'weight_reps');
-      const ex = {tracking:{mode}, log:h.log, reps:h.targetReps, targetWeight:'', exerciseName:h.exercise, date:h.date};
+      const ex = {tracking:{mode}, type:h.type, wod:h.wod, log:h.log, reps:h.targetReps, targetWeight:'', exerciseName:h.exercise, date:h.date};
       const prev = out[key];
       const rec:any = computeRecord(ex, prev);
       if (mode === 'weight_reps') {
@@ -501,17 +560,32 @@ export function supersetStep(blocks:any[], i:number) {
 }
 
 // ---------- Prossimo allenamento ----------
-/** Guarda l'ultimo allenamento fatto e propone il giorno successivo della stessa scheda. */
-export function nextWorkoutFor(bundle:any, history:any[]) {
+/** Sessioni di una scheda: per id (dalla v0.16) o per titolo (sessioni precedenti). */
+export function workoutsOfProgram(program:any, history:any[]) {
+  return toArray(history).filter((h:any)=>h?.kind==='workout' && (h.programId ? h.programId === program?.id : h.programTitle === program?.title))
+    .sort((a:any,b:any)=>new Date(b.date).getTime()-new Date(a.date).getTime());
+}
+/** Traccia di una scheda: quante sessioni, l'ultima fatta, il prossimo giorno da fare. */
+export function programProgress(program:any, history:any[]) {
+  const days = toArray(program?.days);
+  const list = workoutsOfProgram(program, history);
+  const last = list.find((w:any)=>days.some((d:any)=>d.name === w.dayName)) || null;
+  const lastIdx = last ? days.findIndex((d:any)=>d.name === last.dayName) : -1;
+  return {sessions:list.length, last, lastDayIndex:lastIdx, nextDayIndex: days.length ? (lastIdx + 1) % days.length : 0};
+}
+/** Prossimo allenamento: della scheda attiva se scelta, altrimenti della scheda usata per ultima. */
+export function nextWorkoutFor(bundle:any, history:any[], activeProgramId:string = '') {
   const programs = toArray(bundle?.programs);
   if (!programs.length) return null;
-  const last = toArray(history).filter((h:any)=>h?.kind==='workout').sort((a:any,b:any)=>new Date(b.date).getTime()-new Date(a.date).getTime())
-    .find((w:any)=>programs.some((p:any)=>p.title === w.programTitle && toArray(p.days).some((d:any)=>d.name === w.dayName)));
-  if (!last) return {programIndex:0, dayIndex:0, last:null};
-  const pIdx = programs.findIndex((p:any)=>p.title === last.programTitle && toArray(p.days).some((d:any)=>d.name === last.dayName));
-  const days = toArray(programs[pIdx].days);
-  const dIdx = days.findIndex((d:any)=>d.name === last.dayName);
-  return {programIndex:pIdx, dayIndex:(dIdx + 1) % days.length, last};
+  let pIdx = activeProgramId ? programs.findIndex((p:any)=>p.id === activeProgramId) : -1;
+  if (pIdx < 0) {
+    const last = toArray(history).filter((h:any)=>h?.kind==='workout').sort((a:any,b:any)=>new Date(b.date).getTime()-new Date(a.date).getTime())
+      .find((w:any)=>programs.some((p:any)=>(w.programId ? p.id === w.programId : p.title === w.programTitle) && toArray(p.days).some((d:any)=>d.name === w.dayName)));
+    pIdx = last ? programs.findIndex((p:any)=>(last.programId ? p.id === last.programId : p.title === last.programTitle)) : 0;
+    if (pIdx < 0) pIdx = 0;
+  }
+  const pr = programProgress(programs[pIdx], history);
+  return {programIndex:pIdx, dayIndex:pr.nextDayIndex, last:pr.last};
 }
 
 export function trackingLabel(ex:any) {
@@ -560,7 +634,7 @@ export function plateList(totalWeight:any, barWeight:any) {
 
 // ---------- Migrazione dati (v6 → v10 → v11) ----------
 // Porta qualsiasi stato salvato alla struttura corrente. Regola: non cancella mai dati sconosciuti.
-export const DATA_VERSION = 12;
+export const DATA_VERSION = 13;
 
 export function migrateState(saved:any) {
   const s = saved && typeof saved === 'object' ? {...saved} : {};
@@ -584,6 +658,15 @@ export function migrateState(saved:any) {
     }
     return x;
   }).filter(Boolean);
+
+  // v13: ogni sessione sa a quale scheda appartiene (programId), ricavato dal titolo se manca
+  const programs = toArray(bundle?.programs);
+  history.forEach((h:any) => {
+    if (h?.kind === 'workout' && !h.programId) {
+      const p = programs.find((x:any)=>x.title === h.programTitle);
+      if (p?.id) h.programId = p.id;
+    }
+  });
 
   // Le voci "exercise" mancanti (backup parziali) vengono ricreate dagli allenamenti
   const exerciseIds = new Set(history.filter((h:any)=>h.kind==='exercise').map((h:any)=>h.workoutId));
@@ -621,6 +704,8 @@ export function exerciseEntry(workout:any, e:any) {
     exerciseId: exerciseKey(e),
     equipment: e.equipmentName,
     type: e.type,
+    wod: e.wod || null,
+    programId: workout.programId || '',
     muscles: toArray(e.targetMuscles),
     trackingMode: txt(e?.tracking?.mode, 'weight_reps'),
     targetReps: txt(e?.reps),
@@ -643,3 +728,20 @@ export function mergeHistory(current:any[], incoming:any[]) {
 }
 
 export function flattenBlocksAll(b:any) { return toArray(b?.programs).flatMap((p:any)=>flattenBlocks(p)); }
+
+/** Durata stimata di un giorno di scheda (minuti), WOD compresi. */
+export function estimateDayMinutes(blocks:any[]) {
+  const sec = toArray(blocks).reduce((a:number, b:any) => {
+    const w = b?.wod;
+    if (w) {
+      const work = w.format === 'amrap' || w.format === 'emom' ? w.minutes*60
+        : w.format === 'for_time' ? (w.capMinutes || 15)*60*0.8
+        : w.format === 'tabata' || w.format === 'intervals' ? w.rounds*(w.workSec + w.restSec)
+        : (w.rounds || 1) * 150;
+      return a + work + num(b.restSeconds, 0);
+    }
+    if (Number(b?.targetDurationSec) > 0 && Number(b?.sets) <= 1) return a + Number(b.targetDurationSec) + 60;
+    return a + Math.max(1, num(b?.sets, 3)) * (45 + num(b?.restSeconds, 60));
+  }, 0);
+  return Math.round(sec / 60);
+}

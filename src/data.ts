@@ -1,6 +1,6 @@
 // Dati statici: brief per ChatGPT Coach e libreria esercizi di base.
 
-export const VERSION = 'v15.0';
+export const VERSION = 'v16.0';
 export const STORE_KEY = 'AI_GYM_COACH_MARCO_V6';
 
 export const DEFAULT_SETTINGS = {weeklyGoal:3, autoRest:true, timerHaptics:true, timerNotification:true, keepAwake:true, confirmFinish:true, defaultRestSeconds:90, showRpe:false, themeAccent:'lime', themeBg:'grafite', voice:true, supersetGuide:true, offlineImages:true, gymEquipment:{}, lastReportSeen:''};
@@ -84,6 +84,9 @@ export const EMPTY_REQUEST = {
       'execution contiene solo la tecnica (max 2-3 frasi); i link video vanno in videoUrl; indicazioni di carico/RIR vanno in notes (1 frase)',
       'i giorni vanno in ordine di esecuzione: l’app propone automaticamente il giorno successivo all’ultimo fatto',
       'per ogni esercizio compila setup (regolazione macchina), breathing, commonMistakes, progression; brand/line/model della macchina reale',
+      'allenamenti funzionali / CrossFit: blocchi con type amrap | emom | for_time | tabata | intervals | rounds e campo wod {format, minutes, capMinutes, rounds, workSec, restSec, scheme}; i movimenti vanno in circuit[] come {exerciseName, reps, weight, notes, alternatives:[almeno 3 nomi]}',
+      'le alternative di un blocco WOD sono WOD completi (con wod e circuit), per esempio una versione leggera o alle macchine',
+      'una sessione completa = riscaldamento (rounds) + forza (serie classiche) + WOD + finisher; più schede possono convivere: dai a ogni programma un id stabile',
       'imageUrl: solo foto ufficiali del produttore per quel modello esatto; se non sei sicuro lascialo vuoto (l’app usa il suo catalogo)'
     ],
     importableExample: {

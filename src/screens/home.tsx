@@ -15,7 +15,7 @@ import {
   formatDate, isWorkSet, localDateKey, logVolume, mergeHistory, migrateState, mondayKey, mondayOf, normalizeBundle, normalizeExercise,
   num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, serializeSet, setDistanceValue, setDurationValue,
   setRepsValue, setRoundsValue, setWeightValue, suggestedWeightFor, toArray, todayKey, trackingLabel, txt, warmupList, weekdayShort,
-  workoutVolume, flattenBlocksAll, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport
+  workoutVolume, flattenBlocksAll, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, estimateDayMinutes
 } from '../logic';
 import * as Store from '../storage';
 import { cancelRestEnd, scheduleRestEnd } from '../notify';
@@ -37,7 +37,7 @@ const SET_TYPE_LABEL:any = {work:'Lavoro', warmup:'Risc.', drop:'Drop', failure:
 const clone = (x:any) => JSON.parse(JSON.stringify(x));
 
 export function renderHome(ctx:any, ...args:any[]):any {
-  const {activeWorkout, blocks, bundle, calSelected, calWeek, calendar, day, dayIndex, editingWorkoutId, goTab, history, importFile, live, next, planDay, program, programIndex, records, removePlan, renderReport, repeatWorkout, setCalSelected, setCalWeek, setDayIndex, setPlanDone, setReportWeek, setSettings, settings, startFreeWorkout, startPlanned, startWorkout, stats, streak, weeklyCount, workouts} = ctx;
+  const {activeWorkout, blocks, bundle, calSelected, calWeek, calendar, day, dayIndex, editingWorkoutId, goTab, history, importFile, live, next, planDay, program, programIndex, records, removePlan, renderReport, repeatWorkout, setCalSelected, setCalWeek, setDayIndex, setPlanDone, setReportWeek, setSettings, settings, startFreeWorkout, startPlanned, startWorkout, stats, streak, weeklyCount, workouts, selectProgram} = ctx;
   return ((function renderHome() {
     const weekStart = addDays(mondayOf(new Date()), calWeek*7);
     const days = Array.from({length:7}, (_,i)=>addDays(weekStart, i));
@@ -57,10 +57,15 @@ export function renderHome(ctx:any, ...args:any[]):any {
         <View style={S.heroCard}>
           <Text style={S.heroKicker}>{next?.last && next.programIndex === programIndex && next.dayIndex === dayIndex ? 'Prossimo allenamento' : 'Allenamento scelto'}</Text>
           <Text style={S.heroTitle}>{day.name}</Text>
-          <Text style={S.heroSub}>{program.title} · {blocks.length} esercizi · ~{Math.round(blocks.reduce((a:number,b:any)=>a+num(b.sets,0)*(1+num(b.restSeconds,60)/60),0))} min</Text>
+          <Text style={S.heroSub}>{program.title} · {blocks.length} esercizi · ~{estimateDayMinutes(blocks)} min</Text>
           {!!next?.last && <Text style={S.heroSub}>Ultimo fatto: {next.last.dayName} · {formatDate(next.last.date)}</Text>}
           <TouchableOpacity style={S.heroBtn} onPress={()=>startWorkout()}><Icon name="play" color={C.accent} size={20} /><Text style={S.heroBtnText}>Inizia</Text></TouchableOpacity>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginTop:12}}>
+          {toArray(bundle.programs).length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginTop:12}}>
+            {toArray(bundle.programs).map((p:any,i:number)=><TouchableOpacity key={p.id+i} onPress={()=>selectProgram(i)} style={{paddingHorizontal:12,paddingVertical:7,borderRadius:999,marginRight:6,borderWidth:2,borderColor:C.accentInk,backgroundColor:i===programIndex ? C.accentInk : 'transparent'}}>
+              <Text style={{fontWeight:'900',fontSize:12,color:i===programIndex ? C.accent : C.accentInk}}>{p.title}</Text>
+            </TouchableOpacity>)}
+          </ScrollView>}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginTop:8}}>
             {toArray(program.days).map((d:any,i:number)=><TouchableOpacity key={i} onPress={()=>setDayIndex(i)} style={{paddingHorizontal:12,paddingVertical:7,borderRadius:999,marginRight:6,backgroundColor:i===dayIndex ? C.accentInk : 'rgba(0,0,0,0.12)'}}>
               <Text style={{fontWeight:'900',fontSize:12,color:i===dayIndex ? C.accent : C.accentInk}}>{d.name}</Text>
             </TouchableOpacity>)}

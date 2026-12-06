@@ -15,7 +15,7 @@ import {
   formatDate, isWorkSet, localDateKey, logVolume, mergeHistory, migrateState, mondayKey, mondayOf, normalizeBundle, normalizeExercise,
   num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, serializeSet, setDistanceValue, setDurationValue,
   setRepsValue, setRoundsValue, setWeightValue, suggestedWeightFor, toArray, todayKey, trackingLabel, txt, warmupList, weekdayShort,
-  workoutVolume, flattenBlocksAll, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport
+  workoutVolume, flattenBlocksAll, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock
 } from '../logic';
 import * as Store from '../storage';
 import { cancelRestEnd, scheduleRestEnd } from '../notify';
@@ -26,7 +26,7 @@ import { catalogImageFor } from '../equipment';
 import { demoFrames } from '../demos';
 import { ACCENTS, BACKGROUNDS, C, S, applyTheme, isValidHex } from '../theme';
 import {
-  BarList, Btn, Card, Chip, ChipRow, Collapsible, ColumnChart, Empty, HowTo, ExerciseCard, SetTable, TechSheet, VideoButtons, ExerciseImage, Field, Icon, Kpi, MuscleChips, RestBar,
+  wodElapsed, WodPanel, BarList, Btn, Card, Chip, ChipRow, Collapsible, ColumnChart, Empty, HowTo, ExerciseCard, SetTable, TechSheet, VideoButtons, ExerciseImage, Field, Icon, Kpi, MuscleChips, RestBar,
   SettingToggle, Sheet, TabBar, Warn, needsAlternatives
 } from '../components';
 
@@ -37,7 +37,7 @@ const SET_TYPE_LABEL:any = {work:'Lavoro', warmup:'Risc.', drop:'Drop', failure:
 const clone = (x:any) => JSON.parse(JSON.stringify(x));
 
 export function renderLive(ctx:any, ...args:any[]):any {
-  const {activeWorkout, addWarmups, adjustAll, adjustLiveSets, copyLastSession, copyPrevSession, currentIndex, cycleSetType, discardWorkout, editingWorkoutId, goToExercise, gym, live, moveLive, mutateLive, previousLogFor, program, programIndex, records, removeLive, setSheet, settings, startFreeWorkout, startTimer, startWorkout, stats, toggleSet, updateSet} = ctx;
+  const {activeWorkout, addWarmups, adjustAll, adjustLiveSets, copyLastSession, copyPrevSession, currentIndex, cycleSetType, discardWorkout, editingWorkoutId, goToExercise, gym, live, moveLive, mutateLive, previousLogFor, program, programIndex, records, removeLive, setSheet, settings, startFreeWorkout, startTimer, startWorkout, stats, toggleSet, updateSet, wodStart, wodPause, wodReset, wodRound, wodExtra, wodFinish, showMove, wodRunOf} = ctx;
   return ((function renderLive() {
     if (!activeWorkout) return <Card title="Allenamento">
       <Empty icon="barbell-outline" text="Nessun allenamento attivo." />
@@ -114,6 +114,8 @@ export function renderLive(ctx:any, ...args:any[]):any {
         {mode==='weight_reps' && !!rec?.reason && !rec?.deload && <Text style={[S.tiny,{marginTop:4}]}>{rec.reason}</Text>}
         {mode==='weight_reps' && rec?.deload && <Warn icon="trending-down" text={`Scarico: ${rec.reason}. Peso suggerito ${rec.nextSuggestedWeight} kg.`} />}
   
+        {!!ex.wod && <WodPanel block={ex} run={wodRunOf(ex)} onStart={wodStart} onPause={wodPause} onReset={wodReset} onRound={wodRound} onExtra={wodExtra} onFinish={wodFinish} onShowMove={showMove} />}
+        {!!ex.wod && <Text style={[S.tiny,{marginTop:10}]}>Punteggio registrato (modificabile):</Text>}
         <SetTable mode={mode} log={ex.log} prevText={prevText} showRpe={settings.showRpe}
           onUpdate={updateSet} onToggle={toggleSet} onCycle={cycleSetType} onCopyPrev={copyPrevSession} />
         <Text style={[S.tiny,{marginTop:4}]}>Il grigio è il valore suggerito: tocca ✓ per usarlo, oppure scrivi il tuo. Tocca il numero per riscaldamento/drop/cedimento, tocca “prima” per copiare l’ultima volta.</Text>
@@ -139,7 +141,7 @@ export function renderLive(ctx:any, ...args:any[]):any {
   
         <View style={[S.targetBox,{marginTop:12}]}>
           <Text style={S.itemTitle}>Come si fa{ex.model || ex.brand ? ` · ${[ex.brand, ex.line, ex.model].filter(Boolean).join(' ')}` : ''}</Text>
-          <HowTo block={ex} />
+          {!ex.wod && <HowTo block={ex} />}
           <TechSheet block={ex} stripUrls={stripUrls} />
           <VideoButtons block={ex} />
         </View>

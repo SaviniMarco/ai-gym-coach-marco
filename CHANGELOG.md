@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.16.0 — 2026-12-06
+- **Più schede insieme:** scegli la scheda in uso (Schede → "Usa questa", oppure dai pulsanti in Home). Ogni scheda ha la sua traccia: sessioni fatte, ultimo giorno e data, prossimo giorno. La Home propone il prossimo giorno della scheda in uso. Lo storico in Progressi si filtra per scheda.
+- **Allenamenti funzionali / CrossFit:** timer dedicati per AMRAP, EMOM, For Time (con time cap), Tabata, intervalli e round non a tempo.
+  - Partenza con 5″ di conto alla rovescia e voce ("Tre, due, uno", "Minuto 3: 10 push press", "Riposo", "Dieci secondi", "Tempo!").
+  - Contatore dei round (+1) e delle ripetizioni extra.
+  - Il punteggio viene salvato e diventa record; nei For Time vince il tempo più basso.
+  - Movimenti del WOD con omino, carico, note e 3 alternative; tocca un movimento per l'animazione.
+- **Nuovi movimenti dell'omino:** thruster, wall ball, push press, burpee, sit-up, stacco da terra, clean/snatch, battle rope, jumping jack.
+- **Nuova scheda `schede/Funzionale_CrossFit_4_giorni.json`:** 4 sessioni complete (riscaldamento, forza, WOD, finisher), versione scalata per 112 kg, con WOD alternativi già pronti (leggero, alle macchine, a tempo).
+- Durata stimata dei giorni corretta anche per i WOD.
+- Dati v13: ogni sessione sa a quale scheda appartiene (`programId`); le sessioni vecchie vengono collegate dal titolo (migrazione con test).
+- Il brief per ChatGPT spiega il formato WOD.
+
 ## v0.15.0 — 2026-12-06
 - **Superset guidati:** spuntata la serie di A, l'app passa da sola a B. Il recupero (il più lungo del gruppo) parte a fine giro, poi si torna al primo esercizio. Disattivabile.
 - **Indicazioni vocali** in italiano, con la voce del telefono e senza internet: inizio allenamento, "dieci secondi", fine recupero con esercizio, serie, peso e ripetizioni, cambio esercizio, passaggio nel superset. Disattivabili.

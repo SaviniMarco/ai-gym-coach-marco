@@ -15,7 +15,7 @@ import {
   formatDate, isWorkSet, localDateKey, logVolume, mergeHistory, migrateState, mondayKey, mondayOf, normalizeBundle, normalizeExercise,
   num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, serializeSet, setDistanceValue, setDurationValue,
   setRepsValue, setRoundsValue, setWeightValue, suggestedWeightFor, toArray, todayKey, trackingLabel, txt, warmupList, weekdayShort,
-  workoutVolume, flattenBlocksAll, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport
+  workoutVolume, flattenBlocksAll, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock
 } from '../logic';
 import * as Store from '../storage';
 import { cancelRestEnd, scheduleRestEnd } from '../notify';
@@ -37,17 +37,22 @@ const SET_TYPE_LABEL:any = {work:'Lavoro', warmup:'Risc.', drop:'Drop', failure:
 const clone = (x:any) => JSON.parse(JSON.stringify(x));
 
 export function renderSchede(ctx:any, ...args:any[]):any {
-  const {addAlt, addCircuit, addDay, addExercise, blocks, bundle, calendar, day, dayIndex, deleteAlt, deleteCircuit, deleteDay, deleteExercise, deleteProgram, duplicateDay, duplicateExercise, duplicateProgram, editMode, exportRegenRequest, importFile, moveExercise, newProgram, planDay, program, programIndex, records, renderLibraryList, setDayIndex, setEditMode, setExercisePhoto, setProgramIndex, setSheet, startWorkout, updateAlt, updateCircuit, updateDayName, updateExercise, updateProgram} = ctx;
+  const {addAlt, addCircuit, addDay, addExercise, blocks, bundle, calendar, day, dayIndex, deleteAlt, deleteCircuit, deleteDay, deleteExercise, deleteProgram, duplicateDay, duplicateExercise, duplicateProgram, editMode, exportRegenRequest, importFile, moveExercise, newProgram, planDay, program, programIndex, records, renderLibraryList, setDayIndex, setEditMode, setExercisePhoto, setProgramIndex, setSheet, startWorkout, updateAlt, updateCircuit, updateDayName, updateExercise, updateProgram, selectProgram, settings, next, history} = ctx;
   return ((function renderSchede() {
     const missingAlt = blocks.filter(needsAlternatives).length;
     return <View>
       <Card title="Le mie schede" right={<Btn small variant="secondary" icon="download-outline" text="Importa" onPress={importFile} />}>
         {!bundle && <Empty icon="document-text-outline" text="Nessuna scheda. Importa il JSON generato da ChatGPT oppure creane una a mano." />}
-        {toArray(bundle?.programs).map((p:any,i:number)=><TouchableOpacity key={p.id+i} style={[S.listItem, i===programIndex && S.listActive]} onPress={()=>{ setProgramIndex(i); setDayIndex(0); }}>
-          <Text style={S.itemTitle}>{p.title}</Text>
-          <Text style={S.muted}>{toArray(p.days).length} giorni · {flattenBlocks(p).length} esercizi{p.durationWeeks ? ` · ${p.durationWeeks} sett.` : ''}</Text>
+        {toArray(bundle?.programs).map((p:any,i:number)=>{ const pr = programProgress(p, history); const active = (settings.activeProgramId || next?.last?.programId || toArray(bundle?.programs)[next?.programIndex ?? 0]?.id) === p.id;
+          return <TouchableOpacity key={p.id+i} style={[S.listItem, i===programIndex && S.listActive]} onPress={()=>{ setProgramIndex(i); setDayIndex(pr.nextDayIndex); }}>
+          <View style={S.between}>
+            <Text style={[S.itemTitle,{flex:1}]}>{p.title}</Text>
+            {active ? <Text style={[S.tag,{backgroundColor:C.accent,color:C.accentInk}]}>IN USO</Text> : <TouchableOpacity onPress={()=>selectProgram(i)} hitSlop={8}><Text style={S.accentText}>Usa questa</Text></TouchableOpacity>}
+          </View>
+          <Text style={S.muted}>{toArray(p.days).length} giorni · {flattenBlocks(p).length} esercizi{p.durationWeeks ? ` · ${p.durationWeeks} sett.` : ''} · {pr.sessions} {pr.sessions === 1 ? 'sessione fatta' : 'sessioni fatte'}</Text>
+          <Text style={S.tiny}>{pr.last ? `Ultimo: ${pr.last.dayName} · ${formatDate(pr.last.date)}` : 'Mai usata'} → prossimo: <Text style={{color:C.accent,fontWeight:'800'}}>{toArray(p.days)[pr.nextDayIndex]?.name || '—'}</Text></Text>
           {!!p.goal && <Text style={S.tiny} numberOfLines={2}>{p.goal}</Text>}
-        </TouchableOpacity>)}
+        </TouchableOpacity>; })}
         <View style={S.row}><Btn small variant="secondary" icon="add" text="Nuova scheda" onPress={newProgram} /></View>
       </Card>
   
@@ -98,7 +103,7 @@ export function renderSchede(ctx:any, ...args:any[]):any {
 }
 
 export function renderLibraryList(ctx:any, ...args:any[]):any {
-  const {filter, libraryFiltered, records, search, setFilter, setSearch} = ctx;
+  const {filter, libraryFiltered, records, search, setFilter, setSearch, selectProgram, settings, next, history} = ctx;
   return ((function renderLibraryList(onPick:(b:any)=>void, limit:number, rightLabel?:string) {
     return <View>
       <TextInput style={S.input} value={search} placeholder="Cerca esercizio, muscolo o attrezzo" placeholderTextColor={C.faint} onChangeText={setSearch} />

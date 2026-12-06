@@ -20,7 +20,7 @@ type Key = {
 };
 type Pattern = {
   label:string, view?:'side'|'front', A:Key, B:Key, handRel?:boolean,
-  props?:Shape[], implement?:'dumbbell'|'bar'|'kettlebell'|'handle'|'none',
+  props?:Shape[], implement?:'dumbbell'|'bar'|'kettlebell'|'handle'|'ball'|'none', mirrorLegs?:boolean,
   cable?:Pt, plate?:boolean, cycle?:{center:Pt, r:number}, alternate?:boolean
 };
 
@@ -91,6 +91,16 @@ export const PATTERNS:Record<string, Pattern> = {
     props:[{k:'rect', x:72, y:86, w:20, h:5, tone:'machine', r:2}, {k:'line', a:[82,90], b:[106,112], tone:'machine', w:4}, {k:'line', a:[106,112], b:[124,66], tone:'machine', w:4}, {k:'line', a:[96,G], b:[130,G], tone:'machine', w:5}]},
   rowing:{label:'Vogatore', A:{hip:[106,112], torso:66, foot:[134,108], foot2:[132,110], hand:[142,98]}, B:{hip:[84,112], torso:110, foot:[134,108], foot2:[132,110], hand:[102,92]}, implement:'handle', props:[{k:'line', a:[40,118], b:[150,118], tone:'machine', w:4}]},
   mountain:{label:'Mountain climber', alternate:true, A:{hip:[92,104], torso:12, foot:[118,118], foot2:[52,G-1], hand:[124,G-1]}, B:{hip:[92,104], torso:12, foot:[52,G-1], foot2:[118,118], hand:[124,G-1]}, implement:'none'},
+  // funzionale / CrossFit
+  thruster:{label:'Thruster', handRel:true, A:{hip:[82,106], torso:68, foot:[100,G-1], foot2:[95,G-1], hand:[8,4]}, B:{hip:[94,84], torso:90, foot:[100,G-1], foot2:[95,G-1], hand:[3,-31]}, implement:'dumbbell'},
+  wall_ball:{label:'Wall ball', handRel:true, A:{hip:[82,106], torso:68, foot:[100,G-1], foot2:[95,G-1], hand:[9,2]}, B:{hip:[94,82], torso:92, foot:[100,G-3], foot2:[95,G-3], hand:[6,-30]}, implement:'ball', props:[{k:'line', a:[150,10], b:[150,G], tone:'machine', w:6}, {k:'circle', c:[146,22], r:5, tone:'machine'}]},
+  push_press:{label:'Push press', handRel:true, A:{hip:[94,88], torso:90, foot:[99,G-1], foot2:[94,G-1], hand:[7,4]}, B:{hip:[94,84], torso:90, foot:[99,G-1], foot2:[94,G-1], hand:[2,-32]}, implement:'bar'},
+  burpee:{label:'Burpee', A:{hip:[90,108], torso:8, foot:[48,G-1], foot2:[48,G-1], hand:[124,G-1], hand2:[124,G-1]}, B:{hip:[96,82], torso:90, foot:[99,G-4], foot2:[94,G-4], hand:[100,20], hand2:[96,20]}, implement:'none'},
+  situp:{label:'Sit-up', A:{hip:[100,122], torso:176, foot:[126,G-1], hand:[62,118]}, B:{hip:[100,122], torso:72, foot:[126,G-1], hand:[126,104]}, implement:'none'},
+  deadlift:{label:'Stacco da terra', A:{hip:[82,100], torso:32, foot:[100,G-1], foot2:[95,G-1], hand:[106,118]}, B:{hip:[94,84], torso:90, foot:[100,G-1], foot2:[95,G-1], hand:[99,96]}, implement:'bar'},
+  clean:{label:'Clean', A:{hip:[84,90], torso:52, foot:[100,G-1], foot2:[95,G-1], hand:[106,106]}, B:{hip:[92,92], torso:88, foot:[100,G-1], foot2:[95,G-1], hand:[104,52]}, implement:'dumbbell'},
+  rope:{label:'Corde (battle rope)', A:{hip:[90,98], torso:76, foot:[104,G-1], foot2:[80,G-1], hand:[126,82]}, B:{hip:[90,98], torso:76, foot:[104,G-1], foot2:[80,G-1], hand:[126,104]}, implement:'handle', cable:[180,G-2]},
+  jumping_jack:{label:'Jumping jack', view:'front', mirrorLegs:true, A:{hip:[100,86], torso:90, hand:[112,88], foot:[106,G-1]}, B:{hip:[100,82], torso:90, hand:[118,22], foot:[124,G-3]}, implement:'none'},
   // vista frontale
   lateral_raise:{label:'Alzate laterali', view:'front', A:{hip:[100,86], torso:90, hand:[112,86]}, B:{hip:[100,86], torso:90, hand:[134,54]}, implement:'dumbbell'},
   fly:{label:'Chiusure', view:'front', A:{hip:[100,86], torso:90, hand:[138,44]}, B:{hip:[100,86], torso:90, hand:[106,50]}, implement:'handle', props:[{k:'rect', x:84, y:86, w:32, h:6, tone:'machine', r:2}]},
@@ -136,6 +146,7 @@ export function frame(name:string, t:number):Shape[] {
 function implementAt(kind:string|undefined, hand:Pt, tone:Tone, out:Shape[]) {
   if (kind === 'dumbbell') { out.push({k:'line', a:[hand[0]-6, hand[1]], b:[hand[0]+6, hand[1]], tone, w:3}); out.push({k:'rect', x:hand[0]-8, y:hand[1]-4, w:4, h:8, tone, r:1}); out.push({k:'rect', x:hand[0]+4, y:hand[1]-4, w:4, h:8, tone, r:1}); }
   else if (kind === 'kettlebell') { out.push({k:'circle', c:[hand[0], hand[1]+6], r:6, tone, fill:true}); }
+  else if (kind === 'ball') { out.push({k:'circle', c:[hand[0], hand[1]-4], r:8, tone, fill:true}); }
   else if (kind === 'handle') { out.push({k:'circle', c:hand, r:3.5, tone, fill:true}); }
   else if (kind === 'bar') { out.push({k:'line', a:[hand[0]-14, hand[1]], b:[hand[0]+14, hand[1]], tone, w:3}); out.push({k:'rect', x:hand[0]-17, y:hand[1]-6, w:4, h:12, tone, r:1}); out.push({k:'rect', x:hand[0]+13, y:hand[1]-6, w:4, h:12, tone, r:1}); }
 }
@@ -179,7 +190,7 @@ function frontFigure(P:Pattern, mix:(k:keyof Key)=>any):Shape[] {
   const out:Shape[] = [];
   const cx = 100, pelvisY = 86, shY = 54;
   const handR:Pt = mix('hand'); const handL:Pt = [2*cx - handR[0], handR[1]];
-  const footR:Pt = mix('foot') || [cx+7, G-1]; const footL:Pt = [cx-7, G-1];
+  const footR:Pt = mix('foot') || [cx+7, G-1]; const footL:Pt = P.mirrorLegs ? [2*cx - footR[0], footR[1]] : [cx-7, G-1];
   const shR:Pt = [cx+12, shY], shL:Pt = [cx-12, shY], hipR:Pt = [cx+6, pelvisY], hipL:Pt = [cx-6, pelvisY];
   const hR = reach(shR, handR, L.uArm+L.fArm-0.2), hL = reach(shL, handL, L.uArm+L.fArm-0.2);
   const eR = ik(shR, hR, L.uArm, L.fArm, -1), eL = ik(shL, hL, L.uArm, L.fArm, 1);
@@ -199,7 +210,11 @@ function frontFigure(P:Pattern, mix:(k:keyof Key)=>any):Shape[] {
 
 // ---------- esercizio → schema ----------
 const RULES:[RegExp, string][] = [
-  [/cyclette|bike|bici/, 'bike'], [/ellittica/, 'elliptical'], [/vogatore|rower/, 'rowing'], [/tapis|camminata in salita|treadmill|camminata laterale/, 'walk'],
+  [/cyclette|bike|bici/, 'bike'], [/ellittica/, 'elliptical'], [/vogatore|rower/, 'rowing'], [/tapis|camminata in salita|treadmill/, 'walk'], [/camminata laterale/, 'abduction'],
+  [/thruster/, 'thruster'], [/wall ?ball/, 'wall_ball'], [/push press|jerk|press sopra la testa/, 'push_press'],
+  [/burpee|devil/, 'burpee'], [/sit-?up|abmat/, 'situp'], [/clean|girata|strappo|snatch/, 'clean'],
+  [/stacco da terra|deadlift(?! rumeno)|trap bar/, 'deadlift'], [/battle rope|corde/, 'rope'], [/jumping jack|saltelli/, 'jumping_jack'],
+  [/air squat|squat a corpo libero/, 'squat'], [/skierg|ski erg/, 'rowing'],
   [/circuito a alle macchine/, 'chest_press'], [/circuito a a corpo libero/, 'pushup'], [/circuito b alle macchine/, 'crunch_machine'], [/circuito b leggero/, 'plank'],
   [/alzate laterali su panca|y-raise/, 'reverse_fly'], [/alzate laterali|delts|lateral raise/, 'lateral_raise'],
   [/circuito a|swing|emom/, 'swing'], [/circuito b|farmer|contadino/, 'carry'], [/tabata|mountain/, 'mountain'],
@@ -210,7 +225,7 @@ const RULES:[RegExp, string][] = [
   [/good morning/, 'good_morning'], [/stacco|rdl|stiff|pull-?through/, 'rdl'],
   [/hip thrust/, 'hip_thrust'], [/glute bridge|ponte/, 'glute_bridge'],
   [/hyperextension|back extension|lower back|superman/, 'hyperextension'],
-  [/abduct|abduzione|multi hip|elastico/, 'abduction'],
+  [/abduct|abduzione|multi hip/, 'abduction'], [/rotazioni spalle|band pull/, 'face_pull'],
   [/reverse pec|upper back|reverse fly|aperture/, 'reverse_fly'],
   [/super declined|chest press|circuito a alle macchine/, 'chest_press'], [/chest incline|panca inclinata|inclinata/, 'incline_press'],
   [/panca piana|panca manubri/, 'bench_press'], [/croci|pectoral|butterfly|pec deck/, 'fly'], [/push-?up|piegamenti/, 'pushup'],
@@ -241,6 +256,7 @@ export function implementFor(block:any, pattern:string):string|undefined {
   const t = `${block?.exerciseName ?? ''} ${block?.equipmentName ?? ''}`.toLowerCase();
   const def = PATTERNS[pattern]?.implement;
   if (pattern === 'swing') return 'kettlebell';
+  if (/palla|medicine ball|wall ?ball/.test(t)) return 'ball';
   if (/cavo|cavi|pulley|carrucol/.test(t)) return def === 'bar' ? 'bar' : 'handle';
   if (/kettlebell/.test(t)) return 'kettlebell';
   if (/bilanciere|multipower|landmine/.test(t)) return 'bar';

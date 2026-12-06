@@ -15,7 +15,7 @@ import {
   formatDate, isWorkSet, localDateKey, logVolume, mergeHistory, migrateState, mondayKey, mondayOf, normalizeBundle, normalizeExercise,
   num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, serializeSet, setDistanceValue, setDurationValue,
   setRepsValue, setRoundsValue, setWeightValue, suggestedWeightFor, toArray, todayKey, trackingLabel, txt, warmupList, weekdayShort,
-  workoutVolume, flattenBlocksAll, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport
+  workoutVolume, flattenBlocksAll, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock
 } from '../logic';
 import * as Store from '../storage';
 import { cancelRestEnd, scheduleRestEnd } from '../notify';
@@ -37,7 +37,7 @@ const SET_TYPE_LABEL:any = {work:'Lavoro', warmup:'Risc.', drop:'Drop', failure:
 const clone = (x:any) => JSON.parse(JSON.stringify(x));
 
 export function renderReport(ctx:any, ...args:any[]):any {
-  const {history, records, settings} = ctx;
+  const {history, records, settings, historyFilter, setHistoryFilter, bundle, workouts} = ctx;
   return ((function renderReport(weekOffset:number, compact:boolean) {
     const r = weeklyReport(history, records, addDays(new Date(), 7*weekOffset), settings.weeklyGoal);
     const delta = (a:number, b:number) => a === b ? '=' : a > b ? `+${a-b}` : `${a-b}`;
@@ -58,7 +58,7 @@ export function renderReport(ctx:any, ...args:any[]):any {
 }
 
 export function renderProgress(ctx:any, ...args:any[]):any {
-  const {addProgressPhoto, bodyMetrics, calendar, deleteWorkout, editWorkout, expanded, history, library, manualDraft, metricDraft, progressPhotos, records, renderReport, repeatWorkout, reportWeek, saveMetric, setBodyMetrics, setExpanded, setManualDraft, setMetricDraft, setProgressPhotos, setReportWeek, setSheet, settings, startManualWorkout, streak, workouts} = ctx;
+  const {addProgressPhoto, bodyMetrics, calendar, deleteWorkout, editWorkout, expanded, history, library, manualDraft, metricDraft, progressPhotos, records, renderReport, repeatWorkout, reportWeek, saveMetric, setBodyMetrics, setExpanded, setManualDraft, setMetricDraft, setProgressPhotos, setReportWeek, setSheet, settings, startManualWorkout, streak, workouts, historyFilter, setHistoryFilter, bundle} = ctx;
   return ((function renderProgress() {
     const cutoff = Date.now() - 30*86400000;
     const last30 = workouts.filter((w:any)=>new Date(w.date).getTime() >= cutoff);
@@ -107,7 +107,11 @@ export function renderProgress(ctx:any, ...args:any[]):any {
   
       <Card title="Storico allenamenti">
         {!workouts.length && <Empty icon="calendar-outline" text="Nessun allenamento salvato." />}
-        {workouts.slice(0,60).map((h:any)=>{
+        {toArray(bundle?.programs).length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginBottom:8}}>
+          <Chip label="Tutte" active={!historyFilter} onPress={()=>setHistoryFilter('')} />
+          {toArray(bundle?.programs).map((p:any)=><Chip key={p.id} label={`${p.title} (${programProgress(p, history).sessions})`} active={historyFilter===p.id} onPress={()=>setHistoryFilter(p.id)} />)}
+        </ScrollView>}
+        {(historyFilter ? workoutsOfProgram(toArray(bundle?.programs).find((p:any)=>p.id===historyFilter), history) : workouts).slice(0,60).map((h:any)=>{
           const open = expanded === h.id;
           return <View key={h.id} style={S.listItem}>
             <TouchableOpacity onPress={()=>setExpanded(open ? null : h.id)} style={S.between}>
