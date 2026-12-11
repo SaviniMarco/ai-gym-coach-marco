@@ -1,0 +1,2253 @@
+{
+ "schema": "ai_gym_coach_bundle_v4",
+ "createdAt": "2026-12-05T23:30:00+01:00",
+ "athlete": {
+  "name": "Marco",
+  "age": 42,
+  "heightCm": 180,
+  "weightKg": 112,
+  "gym": "IperGym Rimini",
+  "goal": "Ricomposizione corporea: meno grasso, mantenere e aumentare massa e forza"
+ },
+ "programs": [
+  {
+   "id": "ipergym-rotazione-5",
+   "title": "IperGym — Rotazione 5 giorni",
+   "durationWeeks": 8,
+   "style": "upper/lower + metabolico",
+   "goal": "Ricomposizione corporea per 3-4 allenamenti a settimana. Fai sempre il giorno successivo della rotazione: l’app lo propone da sola. Le settimane 1-2 servono a trovare i carichi (RIR 2-3); dalla 3 si spinge (RIR 1-2). Alla settimana 8, o quando 3 sessioni di fila peggiorano, fai una settimana di scarico: stessi esercizi, metà delle serie.",
+   "days": [
+    {
+     "name": "1 · Upper A — Spinta",
+     "blocks": [
+      {
+       "id": "d1-warm",
+       "type": "cardio",
+       "exerciseName": "Riscaldamento cyclette",
+       "sets": 1,
+       "reps": "6 min",
+       "targetWeight": "",
+       "restSeconds": 0,
+       "tracking": {
+        "mode": "duration"
+       },
+       "targetMuscles": [
+        "Cardio"
+       ],
+       "secondaryMuscles": [],
+       "setup": "Resistenza o velocità moderate.",
+       "execution": "6 minuti progressivi: parti facile e arriva a un ritmo in cui parli a frasi brevi. Poi 1 giro di mobilità: 10 rotazioni braccia, 10 squat a corpo libero, 10 affondi indietro alternati.",
+       "breathing": "Respirazione nasale nei primi minuti, poi naturale.",
+       "commonMistakes": "Partire forte · saltare la mobilità articolare",
+       "progression": "Non serve progredire: è riscaldamento.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Ellittica",
+         "equipmentName": "Ellittica",
+         "reason": "Se la cyclette è occupata",
+         "tracking": {
+          "mode": "duration"
+         }
+        },
+        {
+         "exerciseName": "Vogatore",
+         "equipmentName": "Vogatore",
+         "reason": "Riscaldamento total body",
+         "tracking": {
+          "mode": "duration"
+         }
+        },
+        {
+         "exerciseName": "Camminata in salita",
+         "equipmentName": "Tapis roulant",
+         "reason": "Pendenza 8-10%, 5 km/h",
+         "tracking": {
+          "mode": "duration"
+         }
+        }
+       ],
+       "equipmentName": "Cyclette",
+       "brand": "",
+       "targetDurationSec": 360
+      },
+      {
+       "id": "chest-press",
+       "type": "strength",
+       "exerciseName": "Chest Press",
+       "sets": 4,
+       "reps": "6-8",
+       "targetWeight": "",
+       "restSeconds": 120,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Petto"
+       ],
+       "secondaryMuscles": [
+        "Tricipiti",
+        "Deltoidi anteriori"
+       ],
+       "setup": "Sedile: maniglie all’altezza della metà del petto. Schienale: gomiti leggermente dietro il busto a inizio movimento.",
+       "execution": "Scapole addotte e petto alto. Spingi fino a braccia quasi tese senza bloccare i gomiti, ritorno lento in 2-3 secondi. Prima serie di lavoro dopo 2 serie di riscaldamento (tasto Riscaldamento).",
+       "breathing": "Espira mentre spingi, inspira tornando.",
+       "commonMistakes": "Spalle che salgono verso le orecchie · gomiti larghi a 90° · rimbalzare il pacco pesi",
+       "progression": "Doppia progressione: quando completi TUTTE le serie al massimo del range con 1-2 ripetizioni in riserva, la volta dopo aumenta di 2,5-5 kg (l’app te lo suggerisce). Se non arrivi al minimo del range, mantieni il peso.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Chest Press a dischi",
+         "equipmentName": "Panatta Chest Press (caricamento a dischi)",
+         "reason": "Stessa spinta, più libertà di traiettoria",
+         "tracking": {
+          "mode": "weight_reps"
+         },
+         "brand": "Panatta"
+        },
+        {
+         "exerciseName": "Panca piana manubri",
+         "equipmentName": "Manubri + panca piana",
+         "reason": "Se tutte le macchine sono occupate",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Chest Incline",
+         "equipmentName": "Technogym Selection Chest Incline",
+         "reason": "Più parte alta del petto",
+         "tracking": {
+          "mode": "weight_reps"
+         },
+         "brand": "Technogym"
+        },
+        {
+         "exerciseName": "Push-up",
+         "equipmentName": "Corpo libero",
+         "reason": "Senza attrezzi, anche con mani rialzate",
+         "tracking": {
+          "mode": "reps"
+         }
+        }
+       ],
+       "brand": "Technogym",
+       "line": "Selection",
+       "model": "Chest Press",
+       "equipmentName": "Technogym Selection Chest Press",
+       "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dw7e696278/product/MNFP/selection_900_chest_press_related.jpg"
+      },
+      {
+       "id": "low-row-a",
+       "type": "strength",
+       "exerciseName": "Low Row",
+       "sets": 3,
+       "reps": "8-10",
+       "targetWeight": "",
+       "restSeconds": 90,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Dorso"
+       ],
+       "secondaryMuscles": [
+        "Bicipiti",
+        "Deltoidi posteriori"
+       ],
+       "setup": "Sedile: maniglie all’altezza del petto basso. Petto appoggiato al cuscino.",
+       "execution": "Tira portando i gomiti indietro e vicini al busto, chiudi le scapole a fine movimento e fai 1 secondo di pausa. Ritorno controllato fino a sentire l’allungamento del dorso.",
+       "breathing": "Espira tirando, inspira tornando.",
+       "commonMistakes": "Staccare il petto dal cuscino · tirare con le braccia e non con la schiena · strappi",
+       "progression": "Doppia progressione: quando completi TUTTE le serie al massimo del range con 1-2 ripetizioni in riserva, la volta dopo aumenta di 2,5-5 kg (l’app te lo suggerisce). Se non arrivi al minimo del range, mantieni il peso.",
+       "notes": "Inserito nel giorno di spinta per tenere le spalle in equilibrio.",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Rematore iso-laterale",
+         "equipmentName": "Panatta Row iso-laterale",
+         "reason": "Bracci indipendenti",
+         "tracking": {
+          "mode": "weight_reps"
+         },
+         "brand": "Panatta"
+        },
+        {
+         "exerciseName": "Pulley basso",
+         "equipmentName": "Cavo basso, maniglia stretta",
+         "reason": "Se la macchina è occupata",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Rematore manubrio su panca",
+         "equipmentName": "Manubrio + panca",
+         "reason": "Un braccio alla volta",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        }
+       ],
+       "brand": "Technogym",
+       "line": "Selection",
+       "model": "Low Row",
+       "equipmentName": "Technogym Selection Low Row",
+       "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dw6ac78576/product/MNHC/selection_700_low_row_related_2.jpg"
+      },
+      {
+       "id": "shoulder-press",
+       "type": "strength",
+       "exerciseName": "Shoulder Press",
+       "sets": 3,
+       "reps": "8-10",
+       "targetWeight": "",
+       "restSeconds": 90,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Spalle"
+       ],
+       "secondaryMuscles": [
+        "Tricipiti",
+        "Trapezi"
+       ],
+       "setup": "Sedile: maniglie all’altezza delle spalle o poco sotto.",
+       "execution": "Schiena appoggiata e core attivo. Spingi in alto senza bloccare i gomiti, scendi lento fino all’altezza delle orecchie.",
+       "breathing": "Espira spingendo, inspira scendendo.",
+       "commonMistakes": "Inarcare la zona lombare · scendere troppo in basso con le spalle rigide",
+       "progression": "Doppia progressione: quando completi TUTTE le serie al massimo del range con 1-2 ripetizioni in riserva, la volta dopo aumenta di 2,5-5 kg (l’app te lo suggerisce). Se non arrivi al minimo del range, mantieni il peso.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Military press manubri seduto",
+         "equipmentName": "Manubri + panca a 80-90°",
+         "reason": "Se la macchina è occupata",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Landmine press",
+         "equipmentName": "Bilanciere in angolo",
+         "reason": "Più gentile sulle spalle",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Arnold press",
+         "equipmentName": "Manubri",
+         "reason": "Più deltoide anteriore e laterale",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        }
+       ],
+       "brand": "Technogym",
+       "line": "Selection",
+       "model": "Shoulder Press",
+       "equipmentName": "Technogym Selection Shoulder Press",
+       "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dwbb4fed3b/product/MNEC/selection_700_shoulder_press_related_2.jpg"
+      },
+      {
+       "id": "pectoral",
+       "type": "strength",
+       "exerciseName": "Pectoral",
+       "sets": 3,
+       "reps": "10-12",
+       "targetWeight": "",
+       "restSeconds": 75,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Petto"
+       ],
+       "secondaryMuscles": [
+        "Deltoidi anteriori"
+       ],
+       "setup": "Sedile: braccia all’altezza delle spalle o poco sotto. Avvio: senti un leggero allungamento, non dolore alla spalla.",
+       "execution": "Gomiti leggermente flessi e fermi: chiudi le braccia davanti al petto, stringi 1 secondo e apri lento.",
+       "breathing": "Espira chiudendo, inspira aprendo.",
+       "commonMistakes": "Aprire troppo dietro la linea delle spalle · piegare e stendere i gomiti (diventa una spinta)",
+       "progression": "Doppia progressione: al top del range in tutte le serie aumenta di una piastra (2,5-5 kg).",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Croci ai cavi",
+         "equipmentName": "Cavi e carrucole, cavi medi",
+         "reason": "Tensione costante",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Croci manubri su panca",
+         "equipmentName": "Manubri + panca",
+         "reason": "Range ampio, peso moderato",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Super Declined Chest Press",
+         "equipmentName": "Panatta Super Declined Chest Press",
+         "reason": "Petto basso, se libera",
+         "tracking": {
+          "mode": "weight_reps"
+         },
+         "brand": "Panatta"
+        }
+       ],
+       "brand": "Technogym",
+       "line": "Selection",
+       "model": "Pectoral",
+       "equipmentName": "Technogym Selection Pectoral",
+       "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dw68779118/product/MNTP/selection_900_pectoral_related.jpg"
+      },
+      {
+       "id": "delts",
+       "type": "strength",
+       "exerciseName": "Delts Machine — alzate laterali",
+       "sets": 3,
+       "reps": "12-15",
+       "targetWeight": "",
+       "restSeconds": 60,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Spalle"
+       ],
+       "secondaryMuscles": [
+        "Trapezi"
+       ],
+       "setup": "Sedile: asse di rotazione all’altezza della spalla. Cuscinetti appena sopra i gomiti.",
+       "execution": "Solleva con i gomiti fino all’altezza delle spalle, pausa di 1 secondo, discesa lenta in 3 secondi.",
+       "breathing": "Espira salendo, inspira scendendo.",
+       "commonMistakes": "Alzare le spalle · salire oltre la linea delle spalle · slancio col busto",
+       "progression": "Doppia progressione: al top del range in tutte le serie aumenta di una piastra (2,5-5 kg).",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Alzate laterali manubri",
+         "equipmentName": "Manubri",
+         "reason": "Classico",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Alzate laterali al cavo",
+         "equipmentName": "Cavo basso, un braccio",
+         "reason": "Tensione costante",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Alzate laterali su panca inclinata",
+         "equipmentName": "Manubri + panca a 30°",
+         "reason": "Prono, più isolamento",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        }
+       ],
+       "brand": "Technogym",
+       "line": "Selection",
+       "model": "Delts Machine",
+       "equipmentName": "Technogym Selection Delts Machine",
+       "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dw99e450b7/product/MNKP/selection_900_delts_machine_related.jpg"
+      },
+      {
+       "id": "arm-extension",
+       "type": "strength",
+       "exerciseName": "Arm Extension",
+       "sets": 3,
+       "reps": "10-12",
+       "targetWeight": "",
+       "restSeconds": 60,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Tricipiti"
+       ],
+       "secondaryMuscles": [],
+       "setup": "Sedile: gomiti appoggiati e allineati all’asse della macchina.",
+       "execution": "Estendi completamente le braccia, contrai 1 secondo, torna lento senza far toccare i pesi.",
+       "breathing": "Espira estendendo.",
+       "commonMistakes": "Staccare i gomiti dal cuscino · usare le spalle",
+       "progression": "Doppia progressione: al top del range in tutte le serie aumenta di una piastra (2,5-5 kg).",
+       "notes": "Superset A con Total Abdominal: esegui una serie di ciascuno, poi recupera.",
+       "supersetGroup": "A",
+       "alternatives": [
+        {
+         "exerciseName": "Push-down al cavo",
+         "equipmentName": "Cavo alto, corda o barra",
+         "reason": "Classico",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "French press manubrio",
+         "equipmentName": "Manubrio + panca",
+         "reason": "Più capo lungo del tricipite",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Dip su panca",
+         "equipmentName": "Corpo libero",
+         "reason": "Senza attrezzi",
+         "tracking": {
+          "mode": "reps"
+         }
+        }
+       ],
+       "brand": "Technogym",
+       "line": "Selection",
+       "model": "Arm Extension",
+       "equipmentName": "Technogym Selection Arm Extension",
+       "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dw668e0beb/product/MNSP/selection_900_arm_extension_related.jpg"
+      },
+      {
+       "id": "total-abs-a",
+       "type": "strength",
+       "exerciseName": "Total Abdominal",
+       "sets": 3,
+       "reps": "12-15",
+       "targetWeight": "",
+       "restSeconds": 60,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Addominali"
+       ],
+       "secondaryMuscles": [
+        "Flessori dell’anca"
+       ],
+       "setup": "Sedile e cuscini lombari a contatto con la schiena. Piedi fissati.",
+       "execution": "Arrotola il busto verso il bacino espirando, contrai 1 secondo, torna lento senza tirare con le braccia.",
+       "breathing": "Espira forte chiudendo, inspira tornando.",
+       "commonMistakes": "Tirare con le braccia · movimento a scatti · peso troppo alto",
+       "progression": "Prima arriva a 3×15 controllate, poi aumenta il peso.",
+       "notes": "",
+       "supersetGroup": "A",
+       "alternatives": [
+        {
+         "exerciseName": "Crunch al cavo in ginocchio",
+         "equipmentName": "Cavo alto con corda",
+         "reason": "Carico regolabile",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Dead bug",
+         "equipmentName": "Corpo libero",
+         "reason": "Gentile sulla schiena",
+         "tracking": {
+          "mode": "reps"
+         }
+        },
+        {
+         "exerciseName": "Plank",
+         "equipmentName": "Corpo libero",
+         "reason": "Isometria",
+         "tracking": {
+          "mode": "duration"
+         },
+         "reps": "45 sec"
+        }
+       ],
+       "brand": "Technogym",
+       "line": "Selection",
+       "model": "Total Abdominal",
+       "equipmentName": "Technogym Selection Total Abdominal",
+       "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dwfb50d134/product/MNZP/selection_900_total_abdominal_related.jpg"
+      }
+     ]
+    },
+    {
+     "name": "2 · Lower A — Quadricipiti",
+     "blocks": [
+      {
+       "id": "d2-warm",
+       "type": "cardio",
+       "exerciseName": "Riscaldamento ellittica",
+       "sets": 1,
+       "reps": "6 min",
+       "targetWeight": "",
+       "restSeconds": 0,
+       "tracking": {
+        "mode": "duration"
+       },
+       "targetMuscles": [
+        "Cardio"
+       ],
+       "secondaryMuscles": [],
+       "setup": "Resistenza o velocità moderate.",
+       "execution": "6 minuti progressivi: parti facile e arriva a un ritmo in cui parli a frasi brevi. Poi 1 giro di mobilità: 10 rotazioni braccia, 10 squat a corpo libero, 10 affondi indietro alternati.",
+       "breathing": "Respirazione nasale nei primi minuti, poi naturale.",
+       "commonMistakes": "Partire forte · saltare la mobilità articolare",
+       "progression": "Non serve progredire: è riscaldamento.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Cyclette",
+         "equipmentName": "Cyclette",
+         "reason": "Riscaldamento gambe",
+         "tracking": {
+          "mode": "duration"
+         }
+        },
+        {
+         "exerciseName": "Vogatore",
+         "equipmentName": "Vogatore",
+         "reason": "Total body",
+         "tracking": {
+          "mode": "duration"
+         }
+        },
+        {
+         "exerciseName": "Camminata in salita",
+         "equipmentName": "Tapis roulant",
+         "reason": "Pendenza 8-10%",
+         "tracking": {
+          "mode": "duration"
+         }
+        }
+       ],
+       "equipmentName": "Ellittica",
+       "brand": "",
+       "targetDurationSec": 360
+      },
+      {
+       "id": "leg-press",
+       "type": "strength",
+       "exerciseName": "Leg Press",
+       "sets": 4,
+       "reps": "8-10",
+       "targetWeight": "110",
+       "restSeconds": 120,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Quadricipiti",
+        "Glutei"
+       ],
+       "secondaryMuscles": [
+        "Femorali",
+        "Polpacci"
+       ],
+       "setup": "Schienale: a fine discesa le ginocchia arrivano a circa 90° senza che il bacino si stacchi. Piedi a larghezza spalle, metà pedana.",
+       "execution": "Scendi controllato in 2-3 secondi fino a circa 90° di ginocchio, spingi con tutto il piede senza bloccare le ginocchia in alto. 2 serie di riscaldamento prima.",
+       "breathing": "Inspira scendendo, espira spingendo.",
+       "commonMistakes": "Bacino che si stacca dallo schienale · ginocchia che rientrano · bloccare le ginocchia in estensione",
+       "progression": "Doppia progressione: quando completi TUTTE le serie al massimo del range con 1-2 ripetizioni in riserva, la volta dopo aumenta di 2,5-5 kg (l’app te lo suggerisce). Se non arrivi al minimo del range, mantieni il peso.",
+       "notes": "Ultimo carico comunicato 120 kg (giugno): si riparte da 110 per verificare la tecnica.",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Leg Press orizzontale",
+         "equipmentName": "Panatta Horizontal Leg Press",
+         "reason": "Se la Technogym è occupata",
+         "tracking": {
+          "mode": "weight_reps"
+         },
+         "brand": "Panatta"
+        },
+        {
+         "exerciseName": "Hack squat / squat al multipower",
+         "equipmentName": "Multipower",
+         "reason": "Simile, più core",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Goblet squat pesante",
+         "equipmentName": "Manubrio o kettlebell",
+         "reason": "Senza macchine",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        }
+       ],
+       "brand": "Technogym",
+       "line": "Selection",
+       "model": "Leg Press",
+       "equipmentName": "Technogym Selection Leg Press",
+       "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dw1af8e0cc/product/MNAP/selection_900_leg_press_related.jpg"
+      },
+      {
+       "id": "goblet-squat",
+       "type": "strength",
+       "exerciseName": "Goblet squat",
+       "sets": 3,
+       "reps": "10-12",
+       "targetWeight": "",
+       "restSeconds": 90,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Quadricipiti",
+        "Glutei"
+       ],
+       "secondaryMuscles": [
+        "Core",
+        "Adduttori"
+       ],
+       "setup": "Piedi poco più larghi delle spalle, punte leggermente aperte. Manubrio tenuto verticale contro lo sterno.",
+       "execution": "Scendi tra i talloni con il busto alto finché i gomiti sfiorano le ginocchia, risali spingendo il pavimento.",
+       "breathing": "Inspira scendendo, espira risalendo.",
+       "commonMistakes": "Talloni che si alzano · schiena che si arrotonda · ginocchia che collassano verso l’interno",
+       "progression": "Arrivato a 3×12, prendi il manubrio successivo (+2-4 kg).",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Squat al multipower",
+         "equipmentName": "Multipower",
+         "reason": "Più carico",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Front squat bilanciere",
+         "equipmentName": "Bilanciere + rack",
+         "reason": "Se hai buona mobilità",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Affondi camminati",
+         "equipmentName": "Manubri",
+         "reason": "Unilaterale",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        }
+       ],
+       "equipmentName": "Manubrio o kettlebell",
+       "brand": ""
+      },
+      {
+       "id": "leg-extension",
+       "type": "strength",
+       "exerciseName": "Leg Extension",
+       "sets": 3,
+       "reps": "12-15",
+       "targetWeight": "45",
+       "restSeconds": 75,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Quadricipiti"
+       ],
+       "secondaryMuscles": [],
+       "setup": "Schienale: ginocchio allineato all’asse della macchina. Rullo appena sopra le caviglie.",
+       "execution": "Estendi completamente, contrai 1 secondo in alto, scendi in 3 secondi.",
+       "breathing": "Espira estendendo.",
+       "commonMistakes": "Sollevare il bacino · movimento a scatto",
+       "progression": "Doppia progressione: al top del range in tutte le serie aumenta di una piastra (2,5-5 kg).",
+       "notes": "Ultimo carico comunicato 50 kg (giugno): si riparte da 45.",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Leg extension unilaterale",
+         "equipmentName": "Stessa macchina, una gamba",
+         "reason": "Corregge squilibri",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Sissy squat assistito",
+         "equipmentName": "Corpo libero",
+         "reason": "Senza macchine",
+         "tracking": {
+          "mode": "reps"
+         }
+        },
+        {
+         "exerciseName": "Step-up su panca",
+         "equipmentName": "Manubri + panca",
+         "reason": "Funzionale",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        }
+       ],
+       "brand": "Technogym",
+       "line": "Selection",
+       "model": "Leg Extension",
+       "equipmentName": "Technogym Selection Leg Extension",
+       "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dwee5d3ed5/product/MNJP/selection_900_leg_extension_related.jpg"
+      },
+      {
+       "id": "leg-curl-a",
+       "type": "strength",
+       "exerciseName": "Leg Curl seduto",
+       "sets": 3,
+       "reps": "10-12",
+       "targetWeight": "",
+       "restSeconds": 75,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Femorali"
+       ],
+       "secondaryMuscles": [
+        "Polpacci"
+       ],
+       "setup": "Schienale: ginocchio allineato all’asse. Rullo sotto il polpaccio, appena sopra il tallone. Cuscino cosce ben serrato.",
+       "execution": "Fletti le ginocchia fino in fondo, pausa di 1 secondo, ritorno lento.",
+       "breathing": "Espira flettendo.",
+       "commonMistakes": "Sollevare il bacino · ritorno veloce",
+       "progression": "Doppia progressione: al top del range in tutte le serie aumenta di una piastra (2,5-5 kg).",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Leg curl sdraiato",
+         "equipmentName": "Leg curl prono (se presente)",
+         "reason": "Stessa funzione",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Stacco rumeno manubri",
+         "equipmentName": "Manubri",
+         "reason": "Femorali in allungamento",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Leg curl con fitball",
+         "equipmentName": "Fitball",
+         "reason": "Senza macchine",
+         "tracking": {
+          "mode": "reps"
+         }
+        }
+       ],
+       "brand": "Technogym",
+       "line": "Selection",
+       "model": "Leg Curl",
+       "equipmentName": "Technogym Selection Leg Curl",
+       "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dwfc1b8586/product/MNIC/selection_700_leg_curl_related_2.jpg"
+      },
+      {
+       "id": "multi-hip-abd",
+       "type": "strength",
+       "exerciseName": "Multi Hip — abduzione",
+       "sets": 3,
+       "reps": "12-15",
+       "targetWeight": "",
+       "restSeconds": 60,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Glutei",
+        "Abduttori"
+       ],
+       "secondaryMuscles": [],
+       "setup": "Piattaforma regolata in modo che l’anca sia allineata all’asse. Rullo all’esterno del ginocchio.",
+       "execution": "In piedi, busto fermo: porta la gamba di lato fino a 30-40°, pausa, ritorno lento. Tutte le ripetizioni da un lato, poi l’altro.",
+       "breathing": "Espira aprendo.",
+       "commonMistakes": "Inclinare il busto · ruotare il piede verso l’alto",
+       "progression": "12-15 per lato con controllo, poi +1 piastra.",
+       "notes": "Niente glute kickback, come da tua indicazione.",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Abductor machine",
+         "equipmentName": "Panatta Abductor (se presente)",
+         "reason": "Seduto",
+         "tracking": {
+          "mode": "weight_reps"
+         },
+         "brand": "Panatta"
+        },
+        {
+         "exerciseName": "Abduzione al cavo",
+         "equipmentName": "Cavo basso con cavigliera",
+         "reason": "Stessa funzione",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Camminata laterale con elastico",
+         "equipmentName": "Mini band",
+         "reason": "Riscaldamento glutei",
+         "tracking": {
+          "mode": "reps"
+         }
+        }
+       ],
+       "brand": "Technogym",
+       "line": "Selection",
+       "model": "Multi Hip",
+       "equipmentName": "Technogym Selection Multi Hip",
+       "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dw7064aeba/product/MNDP/selection_900_multihip_related.jpg"
+      },
+      {
+       "id": "calf-lp",
+       "type": "strength",
+       "exerciseName": "Calf su Leg Press",
+       "sets": 3,
+       "reps": "12-15",
+       "targetWeight": "",
+       "restSeconds": 60,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Polpacci"
+       ],
+       "secondaryMuscles": [],
+       "setup": "Sulla Leg Press: avampiedi sul bordo basso della pedana, gambe quasi tese.",
+       "execution": "Spingi sulle punte al massimo, pausa di 1 secondo, scendi lento fino a un buon allungamento.",
+       "breathing": "Respira in modo regolare.",
+       "commonMistakes": "Piegare le ginocchia · rimbalzare",
+       "progression": "Doppia progressione: al top del range in tutte le serie aumenta di una piastra (2,5-5 kg).",
+       "notes": "Il carico è diverso dalla Leg Press: l’app lo registra a parte.",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Calf in piedi al multipower",
+         "equipmentName": "Multipower + step",
+         "reason": "Più carico",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Calf seduto",
+         "equipmentName": "Manubri sulle ginocchia",
+         "reason": "Soleo",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Calf a una gamba su step",
+         "equipmentName": "Corpo libero + manubrio",
+         "reason": "Senza macchine",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        }
+       ],
+       "brand": "Technogym",
+       "line": "Selection",
+       "model": "Leg Press",
+       "equipmentName": "Technogym Selection Leg Press",
+       "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dw1af8e0cc/product/MNAP/selection_900_leg_press_related.jpg"
+      },
+      {
+       "id": "plank-a",
+       "type": "bodyweight",
+       "exerciseName": "Plank",
+       "sets": 3,
+       "reps": "45 sec",
+       "targetWeight": "",
+       "restSeconds": 45,
+       "tracking": {
+        "mode": "duration"
+       },
+       "targetMuscles": [
+        "Core"
+       ],
+       "secondaryMuscles": [
+        "Spalle"
+       ],
+       "setup": "Gomiti sotto le spalle, piedi uniti.",
+       "execution": "Corpo in linea dalla testa ai talloni, glutei e addominali contratti.",
+       "breathing": "Respira corto e regolare, senza trattenere il fiato.",
+       "commonMistakes": "Bacino troppo alto o che cede verso il basso",
+       "progression": "+10 sec a settimana fino a 75 sec, poi passa al plank con disco sulla schiena.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Plank laterale",
+         "equipmentName": "Corpo libero",
+         "reason": "Obliqui",
+         "tracking": {
+          "mode": "duration"
+         }
+        },
+        {
+         "exerciseName": "Dead bug",
+         "equipmentName": "Corpo libero",
+         "reason": "Anti-estensione",
+         "tracking": {
+          "mode": "reps"
+         }
+        },
+        {
+         "exerciseName": "Ab wheel da ginocchia",
+         "equipmentName": "Ruota addominale",
+         "reason": "Più difficile",
+         "tracking": {
+          "mode": "reps"
+         }
+        }
+       ],
+       "equipmentName": "Corpo libero",
+       "brand": "",
+       "targetDurationSec": 45
+      }
+     ]
+    },
+    {
+     "name": "3 · Upper B — Trazione",
+     "blocks": [
+      {
+       "id": "d3-warm",
+       "type": "cardio",
+       "exerciseName": "Riscaldamento vogatore",
+       "sets": 1,
+       "reps": "6 min",
+       "targetWeight": "",
+       "restSeconds": 0,
+       "tracking": {
+        "mode": "duration"
+       },
+       "targetMuscles": [
+        "Cardio"
+       ],
+       "secondaryMuscles": [],
+       "setup": "Resistenza o velocità moderate.",
+       "execution": "6 minuti progressivi: parti facile e arriva a un ritmo in cui parli a frasi brevi. Poi 1 giro di mobilità: 10 rotazioni braccia, 10 squat a corpo libero, 10 affondi indietro alternati.",
+       "breathing": "Respirazione nasale nei primi minuti, poi naturale.",
+       "commonMistakes": "Partire forte · saltare la mobilità articolare",
+       "progression": "Non serve progredire: è riscaldamento.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Cyclette",
+         "equipmentName": "Cyclette",
+         "reason": "Se il vogatore è occupato",
+         "tracking": {
+          "mode": "duration"
+         }
+        },
+        {
+         "exerciseName": "Ellittica",
+         "equipmentName": "Ellittica",
+         "reason": "Total body",
+         "tracking": {
+          "mode": "duration"
+         }
+        },
+        {
+         "exerciseName": "Camminata in salita",
+         "equipmentName": "Tapis roulant",
+         "reason": "Pendenza 8-10%",
+         "tracking": {
+          "mode": "duration"
+         }
+        }
+       ],
+       "equipmentName": "Vogatore",
+       "brand": "",
+       "targetDurationSec": 360
+      },
+      {
+       "id": "vertical-traction",
+       "type": "strength",
+       "exerciseName": "Vertical Traction",
+       "sets": 4,
+       "reps": "8-10",
+       "targetWeight": "",
+       "restSeconds": 90,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Dorso"
+       ],
+       "secondaryMuscles": [
+        "Bicipiti",
+        "Deltoidi posteriori"
+       ],
+       "setup": "Sedile: le maniglie si raggiungono con le braccia tese. Cosce bloccate sotto il cuscino.",
+       "execution": "Petto alto, porta i gomiti verso i fianchi tirando le maniglie all’altezza del mento o del petto alto. Ritorno lento fino all’allungamento completo.",
+       "breathing": "Espira tirando, inspira tornando.",
+       "commonMistakes": "Dondolare il busto · tirare dietro la nuca · lasciar salire le spalle in alto",
+       "progression": "Doppia progressione: quando completi TUTTE le serie al massimo del range con 1-2 ripetizioni in riserva, la volta dopo aumenta di 2,5-5 kg (l’app te lo suggerisce). Se non arrivi al minimo del range, mantieni il peso.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Lat machine presa larga",
+         "equipmentName": "Panatta Lat Machine",
+         "reason": "Classico",
+         "tracking": {
+          "mode": "weight_reps"
+         },
+         "brand": "Panatta"
+        },
+        {
+         "exerciseName": "Lat machine presa inversa",
+         "equipmentName": "Lat machine",
+         "reason": "Più bicipiti",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Trazioni assistite",
+         "equipmentName": "Macchina assistita o elastico",
+         "reason": "Corpo libero",
+         "tracking": {
+          "mode": "reps"
+         }
+        }
+       ],
+       "brand": "Technogym",
+       "line": "Selection",
+       "model": "Vertical Traction",
+       "equipmentName": "Technogym Selection Vertical Traction",
+       "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dwd109d623/product/MNGP/selection_900_vertical_traction_related.jpg"
+      },
+      {
+       "id": "db-row",
+       "type": "strength",
+       "exerciseName": "Rematore manubrio su panca",
+       "sets": 3,
+       "reps": "8-10",
+       "targetWeight": "",
+       "restSeconds": 90,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Dorso"
+       ],
+       "secondaryMuscles": [
+        "Bicipiti",
+        "Core"
+       ],
+       "setup": "Mano e ginocchio dello stesso lato sulla panca, schiena piatta e parallela al pavimento.",
+       "execution": "Tira il manubrio verso l’anca (non verso la spalla), pausa di 1 secondo, discesa lenta. Ripetizioni per lato: registra il peso del singolo manubrio.",
+       "breathing": "Espira tirando.",
+       "commonMistakes": "Ruotare il busto · tirare con il bicipite · schiena arrotondata",
+       "progression": "Arrivato a 10 ripetizioni per lato, passa al manubrio successivo.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Rematore iso-laterale",
+         "equipmentName": "Panatta Row iso-laterale",
+         "reason": "Macchina",
+         "tracking": {
+          "mode": "weight_reps"
+         },
+         "brand": "Panatta"
+        },
+        {
+         "exerciseName": "T-Bar Row",
+         "equipmentName": "Panatta T-Bar Row (da verificare)",
+         "reason": "Più carico",
+         "tracking": {
+          "mode": "weight_reps"
+         },
+         "brand": "Panatta"
+        },
+        {
+         "exerciseName": "Low Row",
+         "equipmentName": "Technogym Selection Low Row",
+         "reason": "Seduto",
+         "tracking": {
+          "mode": "weight_reps"
+         },
+         "brand": "Technogym",
+         "line": "Selection",
+         "model": "Low Row",
+         "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dw6ac78576/product/MNHC/selection_700_low_row_related_2.jpg"
+        }
+       ],
+       "equipmentName": "Manubrio + panca piana",
+       "brand": ""
+      },
+      {
+       "id": "incline-db",
+       "type": "strength",
+       "exerciseName": "Panca inclinata manubri",
+       "sets": 3,
+       "reps": "8-10",
+       "targetWeight": "",
+       "restSeconds": 90,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Petto"
+       ],
+       "secondaryMuscles": [
+        "Deltoidi anteriori",
+        "Tricipiti"
+       ],
+       "setup": "Panca a 30°, piedi ben piantati a terra, scapole addotte.",
+       "execution": "Scendi con i gomiti a 45° dal busto fino a un buon allungamento, spingi convergendo leggermente.",
+       "breathing": "Inspira scendendo, espira spingendo.",
+       "commonMistakes": "Panca troppo inclinata (diventa spalle) · gomiti a 90° · rimbalzo sul petto",
+       "progression": "A 3×10 passa ai manubri successivi.",
+       "notes": "Mantiene 2 stimoli a settimana per il petto.",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Chest Incline",
+         "equipmentName": "Technogym Selection Chest Incline",
+         "reason": "Macchina",
+         "tracking": {
+          "mode": "weight_reps"
+         },
+         "brand": "Technogym"
+        },
+        {
+         "exerciseName": "Panca inclinata al multipower",
+         "equipmentName": "Multipower",
+         "reason": "Più stabile",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Croci ai cavi dal basso",
+         "equipmentName": "Cavi",
+         "reason": "Petto alto, isolamento",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        }
+       ],
+       "equipmentName": "Manubri + panca a 30°",
+       "brand": ""
+      },
+      {
+       "id": "upper-back",
+       "type": "strength",
+       "exerciseName": "Upper Back",
+       "sets": 3,
+       "reps": "12",
+       "targetWeight": "",
+       "restSeconds": 75,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Dorso alto",
+        "Deltoidi posteriori"
+       ],
+       "secondaryMuscles": [
+        "Trapezi",
+        "Romboidi"
+       ],
+       "setup": "Sedile: maniglie all’altezza delle spalle. Petto contro il cuscino.",
+       "execution": "Apri i gomiti larghi e chiudi le scapole, pausa di 1 secondo, ritorno lento.",
+       "breathing": "Espira aprendo.",
+       "commonMistakes": "Alzare le spalle · staccare il petto dal cuscino",
+       "progression": "Doppia progressione: al top del range in tutte le serie aumenta di una piastra (2,5-5 kg).",
+       "notes": "Postura e salute delle spalle.",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Reverse fly manubri",
+         "equipmentName": "Manubri, busto inclinato",
+         "reason": "Deltoidi posteriori",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Rematore alto al cavo",
+         "equipmentName": "Cavo medio con corda",
+         "reason": "Gomiti larghi",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Reverse pec deck",
+         "equipmentName": "Pectoral in inversa (se la macchina lo consente)",
+         "reason": "Stessa funzione",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        }
+       ],
+       "brand": "Technogym",
+       "line": "Selection",
+       "model": "Upper Back",
+       "equipmentName": "Technogym Selection Upper Back",
+       "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dwaab4bb56/product/MN1P/selection_900_upper_back_related.jpg"
+      },
+      {
+       "id": "face-pull",
+       "type": "strength",
+       "exerciseName": "Face pull al cavo",
+       "sets": 3,
+       "reps": "15",
+       "targetWeight": "",
+       "restSeconds": 60,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Deltoidi posteriori"
+       ],
+       "secondaryMuscles": [
+        "Cuffia dei rotatori",
+        "Trapezi"
+       ],
+       "setup": "Carrucola all’altezza degli occhi, corda con presa neutra.",
+       "execution": "Tira la corda verso il viso aprendo le mani ai lati delle orecchie, con i gomiti alti. Pausa di 1 secondo.",
+       "breathing": "Espira tirando.",
+       "commonMistakes": "Peso eccessivo · inarcare la schiena",
+       "progression": "Aumenta solo se mantieni la pausa in tutte le ripetizioni.",
+       "notes": "",
+       "supersetGroup": "B",
+       "alternatives": [
+        {
+         "exerciseName": "Band pull-apart",
+         "equipmentName": "Elastico",
+         "reason": "Senza cavi",
+         "tracking": {
+          "mode": "reps"
+         }
+        },
+        {
+         "exerciseName": "Upper Back leggero",
+         "equipmentName": "Technogym Selection Upper Back",
+         "reason": "Macchina",
+         "tracking": {
+          "mode": "weight_reps"
+         },
+         "brand": "Technogym",
+         "line": "Selection",
+         "model": "Upper Back",
+         "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dwaab4bb56/product/MN1P/selection_900_upper_back_related.jpg"
+        },
+        {
+         "exerciseName": "Y-raise su panca inclinata",
+         "equipmentName": "Manubri leggeri",
+         "reason": "Trapezio basso",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        }
+       ],
+       "equipmentName": "Cavo alto con corda",
+       "brand": ""
+      },
+      {
+       "id": "arm-curl",
+       "type": "strength",
+       "exerciseName": "Arm Curl",
+       "sets": 3,
+       "reps": "10-12",
+       "targetWeight": "",
+       "restSeconds": 60,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Bicipiti"
+       ],
+       "secondaryMuscles": [
+        "Avambracci"
+       ],
+       "setup": "Sedile: ascelle appoggiate al cuscino, gomiti allineati all’asse.",
+       "execution": "Fletti completamente, stringi 1 secondo, scendi lento fino quasi a braccia tese.",
+       "breathing": "Espira flettendo.",
+       "commonMistakes": "Sollevare i gomiti · slancio con il busto",
+       "progression": "Doppia progressione: al top del range in tutte le serie aumenta di una piastra (2,5-5 kg).",
+       "notes": "Superset B con Face pull.",
+       "supersetGroup": "B",
+       "alternatives": [
+        {
+         "exerciseName": "Curl manubri alternato",
+         "equipmentName": "Manubri",
+         "reason": "Classico",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Curl al cavo basso",
+         "equipmentName": "Cavo basso con barra",
+         "reason": "Tensione costante",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Curl a martello",
+         "equipmentName": "Manubri",
+         "reason": "Più avambracci",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        }
+       ],
+       "brand": "Technogym",
+       "line": "Selection",
+       "model": "Arm Curl",
+       "equipmentName": "Technogym Selection Arm Curl",
+       "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dw4947807e/product/MNRP/selection_900_arm_curl_related.jpg"
+      },
+      {
+       "id": "pallof",
+       "type": "strength",
+       "exerciseName": "Pallof press",
+       "sets": 3,
+       "reps": "10 per lato",
+       "targetWeight": "",
+       "restSeconds": 45,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Core",
+        "Obliqui"
+       ],
+       "secondaryMuscles": [],
+       "setup": "Di fianco al cavo, maniglia al petto, piedi a larghezza spalle.",
+       "execution": "Spingi le braccia avanti resistendo alla rotazione, tieni 2 secondi, torna. Poi lato opposto.",
+       "breathing": "Espira spingendo.",
+       "commonMistakes": "Ruotare il busto · peso troppo alto",
+       "progression": "Allontanati di un passo dal cavo prima di aumentare il peso.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Plank laterale",
+         "equipmentName": "Corpo libero",
+         "reason": "Obliqui",
+         "tracking": {
+          "mode": "duration"
+         }
+        },
+        {
+         "exerciseName": "Bird dog",
+         "equipmentName": "Corpo libero",
+         "reason": "Stabilità lombare",
+         "tracking": {
+          "mode": "reps"
+         }
+        },
+        {
+         "exerciseName": "Woodchopper al cavo",
+         "equipmentName": "Cavo",
+         "reason": "Rotazione controllata",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        }
+       ],
+       "equipmentName": "Cavo all’altezza del petto",
+       "brand": ""
+      }
+     ]
+    },
+    {
+     "name": "4 · Lower B — Femorali e glutei",
+     "blocks": [
+      {
+       "id": "d4-warm",
+       "type": "cardio",
+       "exerciseName": "Riscaldamento camminata in salita",
+       "sets": 1,
+       "reps": "6 min",
+       "targetWeight": "",
+       "restSeconds": 0,
+       "tracking": {
+        "mode": "duration"
+       },
+       "targetMuscles": [
+        "Cardio"
+       ],
+       "secondaryMuscles": [],
+       "setup": "Resistenza o velocità moderate.",
+       "execution": "6 minuti progressivi: parti facile e arriva a un ritmo in cui parli a frasi brevi. Poi 1 giro di mobilità: 10 rotazioni braccia, 10 squat a corpo libero, 10 affondi indietro alternati.",
+       "breathing": "Respirazione nasale nei primi minuti, poi naturale.",
+       "commonMistakes": "Partire forte · saltare la mobilità articolare",
+       "progression": "Non serve progredire: è riscaldamento.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Ellittica",
+         "equipmentName": "Ellittica",
+         "reason": "Basso impatto",
+         "tracking": {
+          "mode": "duration"
+         }
+        },
+        {
+         "exerciseName": "Cyclette",
+         "equipmentName": "Cyclette",
+         "reason": "Se il tapis è occupato",
+         "tracking": {
+          "mode": "duration"
+         }
+        },
+        {
+         "exerciseName": "Vogatore",
+         "equipmentName": "Vogatore",
+         "reason": "Total body",
+         "tracking": {
+          "mode": "duration"
+         }
+        }
+       ],
+       "equipmentName": "Tapis roulant",
+       "brand": "",
+       "targetDurationSec": 360
+      },
+      {
+       "id": "rdl",
+       "type": "strength",
+       "exerciseName": "Stacco rumeno manubri",
+       "sets": 4,
+       "reps": "8-10",
+       "targetWeight": "",
+       "restSeconds": 120,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Femorali",
+        "Glutei"
+       ],
+       "secondaryMuscles": [
+        "Lombari",
+        "Dorso",
+        "Avambracci"
+       ],
+       "setup": "Piedi alla larghezza delle anche, manubri davanti alle cosce, ginocchia morbide.",
+       "execution": "Spingi l’anca indietro mantenendo la schiena neutra, i manubri scorrono vicino alle gambe fino a metà tibia. Risali spingendo l’anca in avanti e stringendo i glutei.",
+       "breathing": "Inspira scendendo, espira risalendo.",
+       "commonMistakes": "Schiena arrotondata · piegare troppo le ginocchia (diventa uno squat) · manubri lontani dal corpo",
+       "progression": "Doppia progressione: quando completi TUTTE le serie al massimo del range con 1-2 ripetizioni in riserva, la volta dopo aumenta di 2,5-5 kg (l’app te lo suggerisce). Se non arrivi al minimo del range, mantieni il peso.",
+       "notes": "Esercizio principale della catena posteriore: prima 2 serie di riscaldamento leggere. Registra il peso di un singolo manubrio.",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Stacco rumeno bilanciere",
+         "equipmentName": "Bilanciere",
+         "reason": "Più carico",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Hyperextension 45° con disco",
+         "equipmentName": "Panatta Hyperextension 45°",
+         "reason": "Meno tecnico",
+         "tracking": {
+          "mode": "weight_reps"
+         },
+         "brand": "Panatta"
+        },
+        {
+         "exerciseName": "Good morning al multipower",
+         "equipmentName": "Multipower",
+         "reason": "Variante guidata",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        }
+       ],
+       "equipmentName": "Manubri",
+       "brand": ""
+      },
+      {
+       "id": "leg-press-high",
+       "type": "strength",
+       "exerciseName": "Leg Press piedi alti",
+       "sets": 3,
+       "reps": "10-12",
+       "targetWeight": "100",
+       "restSeconds": 90,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Glutei",
+        "Femorali"
+       ],
+       "secondaryMuscles": [
+        "Quadricipiti"
+       ],
+       "setup": "Piedi in alto sulla pedana, un po’ più larghi delle spalle.",
+       "execution": "Scendi fino a quando il bacino resta appoggiato, spingi con i talloni.",
+       "breathing": "Inspira scendendo, espira spingendo.",
+       "commonMistakes": "Bacino che si stacca · talloni che si sollevano",
+       "progression": "Doppia progressione: quando completi TUTTE le serie al massimo del range con 1-2 ripetizioni in riserva, la volta dopo aumenta di 2,5-5 kg (l’app te lo suggerisce). Se non arrivi al minimo del range, mantieni il peso.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Leg Press orizzontale piedi alti",
+         "equipmentName": "Panatta Horizontal Leg Press",
+         "reason": "Se occupata",
+         "tracking": {
+          "mode": "weight_reps"
+         },
+         "brand": "Panatta"
+        },
+        {
+         "exerciseName": "Squat sumo con manubrio",
+         "equipmentName": "Manubrio",
+         "reason": "Glutei e adduttori",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Step-up alto",
+         "equipmentName": "Manubri + panca",
+         "reason": "Unilaterale",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        }
+       ],
+       "brand": "Technogym",
+       "line": "Selection",
+       "model": "Leg Press",
+       "equipmentName": "Technogym Selection Leg Press",
+       "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dw1af8e0cc/product/MNAP/selection_900_leg_press_related.jpg"
+      },
+      {
+       "id": "hip-thrust",
+       "type": "strength",
+       "exerciseName": "Hip thrust",
+       "sets": 3,
+       "reps": "10-12",
+       "targetWeight": "",
+       "restSeconds": 90,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Glutei"
+       ],
+       "secondaryMuscles": [
+        "Femorali"
+       ],
+       "setup": "Parte alta della schiena sul bordo della panca, carico sulle anche con un cuscinetto, piedi a larghezza delle anche.",
+       "execution": "Spingi i talloni e porta l’anca in linea con le spalle, mento verso il petto, pausa di 2 secondi in alto, discesa controllata.",
+       "breathing": "Espira salendo.",
+       "commonMistakes": "Iperestendere la zona lombare · spingere con le punte",
+       "progression": "Doppia progressione: quando completi TUTTE le serie al massimo del range con 1-2 ripetizioni in riserva, la volta dopo aumenta di 2,5-5 kg (l’app te lo suggerisce). Se non arrivi al minimo del range, mantieni il peso.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Glute bridge a terra con manubrio",
+         "equipmentName": "Manubrio",
+         "reason": "Più semplice",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Hip thrust al multipower",
+         "equipmentName": "Multipower",
+         "reason": "Più stabile",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Pull-through al cavo",
+         "equipmentName": "Cavo basso con corda",
+         "reason": "Senza panca",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        }
+       ],
+       "equipmentName": "Bilanciere o manubrio pesante + panca",
+       "brand": ""
+      },
+      {
+       "id": "reverse-lunge",
+       "type": "strength",
+       "exerciseName": "Affondi indietro",
+       "sets": 3,
+       "reps": "8-10 per gamba",
+       "targetWeight": "",
+       "restSeconds": 90,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Glutei",
+        "Quadricipiti"
+       ],
+       "secondaryMuscles": [
+        "Adduttori",
+        "Core"
+       ],
+       "setup": "Manubri lungo i fianchi, piedi alla larghezza delle anche.",
+       "execution": "Fai un passo indietro e scendi finché il ginocchio posteriore sfiora terra, risali spingendo col tallone anteriore. Alterna le gambe.",
+       "breathing": "Inspira scendendo, espira risalendo.",
+       "commonMistakes": "Ginocchio anteriore che crolla verso l’interno · busto che si piega troppo",
+       "progression": "A 10 per gamba aumenta di 2 kg per manubrio.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Split squat bulgaro",
+         "equipmentName": "Manubri + panca",
+         "reason": "Più intenso",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Step-up su panca",
+         "equipmentName": "Manubri + panca",
+         "reason": "Meno impatto",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Affondi al multipower",
+         "equipmentName": "Multipower",
+         "reason": "Più stabile",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        }
+       ],
+       "equipmentName": "Manubri",
+       "brand": ""
+      },
+      {
+       "id": "leg-curl-b",
+       "type": "strength",
+       "exerciseName": "Leg Curl seduto",
+       "sets": 4,
+       "reps": "10-12",
+       "targetWeight": "",
+       "restSeconds": 75,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Femorali"
+       ],
+       "secondaryMuscles": [],
+       "setup": "Come nel Lower A.",
+       "execution": "Fletti fino in fondo, 1 secondo di pausa, 3 secondi di ritorno.",
+       "breathing": "Espira flettendo.",
+       "commonMistakes": "Sollevare il bacino · ritorno veloce",
+       "progression": "Doppia progressione: al top del range in tutte le serie aumenta di una piastra (2,5-5 kg).",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Leg curl sdraiato",
+         "equipmentName": "Leg curl prono (se presente)",
+         "reason": "Stessa funzione",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Nordic curl assistito",
+         "equipmentName": "Corpo libero + elastico",
+         "reason": "Avanzato",
+         "tracking": {
+          "mode": "reps"
+         }
+        },
+        {
+         "exerciseName": "Leg curl con fitball",
+         "equipmentName": "Fitball",
+         "reason": "Senza macchine",
+         "tracking": {
+          "mode": "reps"
+         }
+        }
+       ],
+       "brand": "Technogym",
+       "line": "Selection",
+       "model": "Leg Curl",
+       "equipmentName": "Technogym Selection Leg Curl",
+       "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dwfc1b8586/product/MNIC/selection_700_leg_curl_related_2.jpg"
+      },
+      {
+       "id": "hyperext",
+       "type": "bodyweight",
+       "exerciseName": "Hyperextension 45°",
+       "sets": 3,
+       "reps": "12-15",
+       "targetWeight": "",
+       "restSeconds": 60,
+       "tracking": {
+        "mode": "reps"
+       },
+       "targetMuscles": [
+        "Lombari",
+        "Glutei"
+       ],
+       "secondaryMuscles": [
+        "Femorali"
+       ],
+       "setup": "Bordo del cuscino appena sotto le anche, piedi bloccati.",
+       "execution": "Scendi con la schiena neutra piegandoti alle anche, risali fino ad avere il corpo in linea, senza iperestendere.",
+       "breathing": "Inspira scendendo, espira risalendo.",
+       "commonMistakes": "Iperestendere in alto · movimento a scatti",
+       "progression": "A 3×15 aggiungi un disco di 5-10 kg tenuto al petto (scrivi il peso nel campo note).",
+       "notes": "Macchina Panatta da verificare: se non c’è, usa un’alternativa.",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Back extension al Lower Back",
+         "equipmentName": "Macchina lower back",
+         "reason": "Seduto",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Bird dog",
+         "equipmentName": "Corpo libero",
+         "reason": "Gentile sulla schiena",
+         "tracking": {
+          "mode": "reps"
+         }
+        },
+        {
+         "exerciseName": "Superman a terra",
+         "equipmentName": "Corpo libero",
+         "reason": "Senza attrezzi",
+         "tracking": {
+          "mode": "reps"
+         }
+        }
+       ],
+       "equipmentName": "Panatta Hyperextension 45°",
+       "brand": "Panatta"
+      },
+      {
+       "id": "dead-bug",
+       "type": "bodyweight",
+       "exerciseName": "Dead bug",
+       "sets": 3,
+       "reps": "10 per lato",
+       "targetWeight": "",
+       "restSeconds": 45,
+       "tracking": {
+        "mode": "reps"
+       },
+       "targetMuscles": [
+        "Core"
+       ],
+       "secondaryMuscles": [],
+       "setup": "Supino, braccia verso il soffitto, ginocchia a 90° sopra le anche.",
+       "execution": "Schiena bassa schiacciata a terra: estendi il braccio e la gamba opposti, torna, poi cambia lato.",
+       "breathing": "Espira mentre estendi.",
+       "commonMistakes": "Schiena che si stacca da terra · movimento veloce",
+       "progression": "Aggiungi un manubrio leggero in mano.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Total Abdominal",
+         "equipmentName": "Technogym Selection Total Abdominal",
+         "reason": "Con carico",
+         "tracking": {
+          "mode": "weight_reps"
+         },
+         "brand": "Technogym",
+         "line": "Selection",
+         "model": "Total Abdominal",
+         "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dwfb50d134/product/MNZP/selection_900_total_abdominal_related.jpg"
+        },
+        {
+         "exerciseName": "Plank",
+         "equipmentName": "Corpo libero",
+         "reason": "Isometria",
+         "tracking": {
+          "mode": "duration"
+         }
+        },
+        {
+         "exerciseName": "Hollow hold",
+         "equipmentName": "Corpo libero",
+         "reason": "Avanzato",
+         "tracking": {
+          "mode": "duration"
+         }
+        }
+       ],
+       "equipmentName": "Corpo libero",
+       "brand": ""
+      }
+     ]
+    },
+    {
+     "name": "5 · Full body metabolico",
+     "blocks": [
+      {
+       "id": "d5-warm",
+       "type": "cardio",
+       "exerciseName": "Riscaldamento cyclette",
+       "sets": 1,
+       "reps": "6 min",
+       "targetWeight": "",
+       "restSeconds": 0,
+       "tracking": {
+        "mode": "duration"
+       },
+       "targetMuscles": [
+        "Cardio"
+       ],
+       "secondaryMuscles": [],
+       "setup": "Resistenza o velocità moderate.",
+       "execution": "6 minuti progressivi: parti facile e arriva a un ritmo in cui parli a frasi brevi. Poi 1 giro di mobilità: 10 rotazioni braccia, 10 squat a corpo libero, 10 affondi indietro alternati.",
+       "breathing": "Respirazione nasale nei primi minuti, poi naturale.",
+       "commonMistakes": "Partire forte · saltare la mobilità articolare",
+       "progression": "Non serve progredire: è riscaldamento.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Ellittica",
+         "equipmentName": "Ellittica",
+         "reason": "Se la cyclette è occupata",
+         "tracking": {
+          "mode": "duration"
+         }
+        },
+        {
+         "exerciseName": "Vogatore",
+         "equipmentName": "Vogatore",
+         "reason": "Riscaldamento total body",
+         "tracking": {
+          "mode": "duration"
+         }
+        },
+        {
+         "exerciseName": "Camminata in salita",
+         "equipmentName": "Tapis roulant",
+         "reason": "Pendenza 8-10%, 5 km/h",
+         "tracking": {
+          "mode": "duration"
+         }
+        }
+       ],
+       "equipmentName": "Cyclette",
+       "brand": "",
+       "targetDurationSec": 360
+      },
+      {
+       "id": "circuit-a",
+       "type": "circuit",
+       "exerciseName": "Circuito A — forza metabolica",
+       "sets": 1,
+       "reps": "4 round",
+       "targetWeight": "",
+       "restSeconds": 90,
+       "tracking": {
+        "mode": "rounds_time"
+       },
+       "targetMuscles": [
+        "Total body"
+       ],
+       "secondaryMuscles": [
+        "Cardio"
+       ],
+       "setup": "Prepara vicini kettlebell (12-16 kg), manubrio per il goblet e cavo medio.",
+       "execution": "4 round senza pause tra gli esercizi, 90 secondi di recupero tra un round e l’altro. Registra i round fatti e il tempo totale.",
+       "breathing": "Espira nella fase di sforzo; non trattenere mai il fiato.",
+       "commonMistakes": "Perdere la tecnica per andare veloce · swing fatto con le braccia invece che con l’anca",
+       "progression": "Prima riduci il tempo totale, poi aumenta il peso del kettlebell.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Circuito A alle macchine",
+         "equipmentName": "Chest Press + Vertical Traction + Leg Press",
+         "reason": "Se l’area funzionale è piena",
+         "tracking": {
+          "mode": "rounds_time"
+         }
+        },
+        {
+         "exerciseName": "Circuito A a corpo libero",
+         "equipmentName": "Corpo libero",
+         "reason": "Squat, push-up, rematore inverso, burpee lenti",
+         "tracking": {
+          "mode": "rounds_time"
+         }
+        },
+        {
+         "exerciseName": "EMOM 16 minuti",
+         "equipmentName": "Kettlebell",
+         "reason": "Ogni minuto: 12 swing / 10 goblet / 10 push-up / 12 rematori, a rotazione",
+         "tracking": {
+          "mode": "rounds_time"
+         }
+        }
+       ],
+       "equipmentName": "Kettlebell, manubri, cavo",
+       "brand": "",
+       "circuit": [
+        {
+         "exerciseName": "Kettlebell swing",
+         "reps": "15"
+        },
+        {
+         "exerciseName": "Goblet squat",
+         "reps": "12"
+        },
+        {
+         "exerciseName": "Push-up (mani rialzate se serve)",
+         "reps": "10"
+        },
+        {
+         "exerciseName": "Rematore al cavo",
+         "reps": "12"
+        }
+       ]
+      },
+      {
+       "id": "circuit-b",
+       "type": "circuit",
+       "exerciseName": "Circuito B — core e condizionamento",
+       "sets": 1,
+       "reps": "3 round",
+       "targetWeight": "",
+       "restSeconds": 60,
+       "tracking": {
+        "mode": "rounds_time"
+       },
+       "targetMuscles": [
+        "Core",
+        "Total body"
+       ],
+       "secondaryMuscles": [],
+       "setup": "Manubri pesanti per la camminata del contadino (farmer walk).",
+       "execution": "3 round, 60 secondi di recupero tra i round.",
+       "breathing": "Respira regolare nella camminata, espira nei mountain climber.",
+       "commonMistakes": "Schiena arrotondata nel farmer walk · bacino alto nei mountain climber",
+       "progression": "Manubri più pesanti nel farmer walk, poi più tempo nei mountain climber.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Circuito B alle macchine",
+         "equipmentName": "Total Abdominal + Multi Hip + Delts",
+         "reason": "Meno impatto",
+         "tracking": {
+          "mode": "rounds_time"
+         }
+        },
+        {
+         "exerciseName": "Circuito B leggero",
+         "equipmentName": "Corpo libero",
+         "reason": "Plank, dead bug, step-up",
+         "tracking": {
+          "mode": "rounds_time"
+         }
+        },
+        {
+         "exerciseName": "Tabata core",
+         "equipmentName": "Corpo libero",
+         "reason": "8 × 20\" lavoro / 10\" pausa",
+         "tracking": {
+          "mode": "rounds_time"
+         }
+        }
+       ],
+       "equipmentName": "Manubri, corpo libero",
+       "brand": "",
+       "circuit": [
+        {
+         "exerciseName": "Camminata del contadino (farmer walk)",
+         "reps": "40 m"
+        },
+        {
+         "exerciseName": "Affondi camminati",
+         "reps": "10 per gamba"
+        },
+        {
+         "exerciseName": "Plank con tocco spalla",
+         "reps": "20"
+        },
+        {
+         "exerciseName": "Mountain climber",
+         "reps": "30 sec"
+        }
+       ]
+      },
+      {
+       "id": "vt-light",
+       "type": "strength",
+       "exerciseName": "Vertical Traction — volume",
+       "sets": 3,
+       "reps": "12-15",
+       "targetWeight": "",
+       "restSeconds": 60,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Dorso"
+       ],
+       "secondaryMuscles": [
+        "Bicipiti"
+       ],
+       "setup": "Come in Upper B.",
+       "execution": "Ripetizioni controllate, pausa di 1 secondo in basso. Circa il 70% del peso di Upper B.",
+       "breathing": "Espira tirando.",
+       "commonMistakes": "Dondolare il busto",
+       "progression": "Segue Upper B: qui si lavora sul volume.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Lat machine",
+         "equipmentName": "Panatta Lat Machine",
+         "reason": "Classico",
+         "tracking": {
+          "mode": "weight_reps"
+         },
+         "brand": "Panatta"
+        },
+        {
+         "exerciseName": "Low Row",
+         "equipmentName": "Technogym Selection Low Row",
+         "reason": "Rematore",
+         "tracking": {
+          "mode": "weight_reps"
+         },
+         "brand": "Technogym",
+         "line": "Selection",
+         "model": "Low Row",
+         "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dw6ac78576/product/MNHC/selection_700_low_row_related_2.jpg"
+        },
+        {
+         "exerciseName": "Trazioni assistite",
+         "equipmentName": "Elastico",
+         "reason": "Corpo libero",
+         "tracking": {
+          "mode": "reps"
+         }
+        }
+       ],
+       "brand": "Technogym",
+       "line": "Selection",
+       "model": "Vertical Traction",
+       "equipmentName": "Technogym Selection Vertical Traction",
+       "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dwd109d623/product/MNGP/selection_900_vertical_traction_related.jpg"
+      },
+      {
+       "id": "chest-press-light",
+       "type": "strength",
+       "exerciseName": "Chest Press — volume",
+       "sets": 3,
+       "reps": "12-15",
+       "targetWeight": "",
+       "restSeconds": 60,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Petto"
+       ],
+       "secondaryMuscles": [
+        "Tricipiti"
+       ],
+       "setup": "Come in Upper A.",
+       "execution": "Circa il 65-70% del peso di Upper A, ritmo controllato.",
+       "breathing": "Espira spingendo.",
+       "commonMistakes": "Rimbalzare il pacco pesi",
+       "progression": "Segue Upper A.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Push-up",
+         "equipmentName": "Corpo libero",
+         "reason": "Ovunque",
+         "tracking": {
+          "mode": "reps"
+         }
+        },
+        {
+         "exerciseName": "Panca manubri",
+         "equipmentName": "Manubri + panca",
+         "reason": "Pesi liberi",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Chest Press a dischi",
+         "equipmentName": "Panatta Chest Press",
+         "reason": "Se occupata",
+         "tracking": {
+          "mode": "weight_reps"
+         },
+         "brand": "Panatta"
+        }
+       ],
+       "brand": "Technogym",
+       "line": "Selection",
+       "model": "Chest Press",
+       "equipmentName": "Technogym Selection Chest Press",
+       "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dw7e696278/product/MNFP/selection_900_chest_press_related.jpg"
+      },
+      {
+       "id": "rower-intervals",
+       "type": "cardio",
+       "exerciseName": "Intervalli al vogatore",
+       "sets": 1,
+       "reps": "10 min",
+       "targetWeight": "",
+       "restSeconds": 0,
+       "tracking": {
+        "mode": "distance_time"
+       },
+       "targetMuscles": [
+        "Cardio"
+       ],
+       "secondaryMuscles": [
+        "Dorso",
+        "Gambe"
+       ],
+       "setup": "Resistenza 5-6, piedi ben fissati.",
+       "execution": "10 × (30\" forte + 30\" lento). Registra metri o km totali e tempo.",
+       "breathing": "Espira nella spinta delle gambe.",
+       "commonMistakes": "Tirare con le braccia prima delle gambe · schiena curva",
+       "progression": "Ogni settimana prova a fare più metri negli stessi 10 minuti.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Intervalli in cyclette",
+         "equipmentName": "Cyclette",
+         "reason": "Meno tecnico",
+         "tracking": {
+          "mode": "distance_time"
+         }
+        },
+        {
+         "exerciseName": "Tapis in salita a intervalli",
+         "equipmentName": "Tapis roulant",
+         "reason": "1’ pendenza 12% / 1’ piano",
+         "tracking": {
+          "mode": "distance_time"
+         }
+        },
+        {
+         "exerciseName": "Ellittica a intervalli",
+         "equipmentName": "Ellittica",
+         "reason": "Basso impatto",
+         "tracking": {
+          "mode": "distance_time"
+         }
+        }
+       ],
+       "equipmentName": "Vogatore",
+       "brand": "",
+       "targetDurationSec": 600
+      },
+      {
+       "id": "total-abs-b",
+       "type": "strength",
+       "exerciseName": "Total Abdominal",
+       "sets": 3,
+       "reps": "15",
+       "targetWeight": "",
+       "restSeconds": 45,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Addominali"
+       ],
+       "secondaryMuscles": [],
+       "setup": "Come in Upper A.",
+       "execution": "Controllo totale, pausa in chiusura.",
+       "breathing": "Espira chiudendo.",
+       "commonMistakes": "Usare le braccia",
+       "progression": "Segue Upper A.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Crunch al cavo",
+         "equipmentName": "Cavo alto con corda",
+         "reason": "Carico regolabile",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Plank",
+         "equipmentName": "Corpo libero",
+         "reason": "Isometria",
+         "tracking": {
+          "mode": "duration"
+         }
+        },
+        {
+         "exerciseName": "Dead bug",
+         "equipmentName": "Corpo libero",
+         "reason": "Gentile sulla schiena",
+         "tracking": {
+          "mode": "reps"
+         }
+        }
+       ],
+       "brand": "Technogym",
+       "line": "Selection",
+       "model": "Total Abdominal",
+       "equipmentName": "Technogym Selection Total Abdominal",
+       "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dwfb50d134/product/MNZP/selection_900_total_abdominal_related.jpg"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,132 @@
+# Changelog
+
+## v0.18.0 — 2026-12-11
+- **Cronometro per gli esercizi a tempo** (plank, cardio, circuiti): pulsante "Avvia timer" e ▶ su ogni serie. 3″ di preparazione con voce, conto alla rovescia grande, pausa, ±10″, avviso a 10″. A fine tempo vibra, dice "Tempo!", segna la serie e parte il recupero. Senza tempo obiettivo fa da cronometro libero; "Stop e salva" registra il tempo fatto. Notifica anche a schermo bloccato.
+- **Tempo in secondi:** basta scrivere `45`. Valgono anche `1:30`, `1.30` e `1,30`. Tastiera numerica.
+- **Esercizi saltati:** un esercizio lasciato senza serie (macchina occupata) è segnato nella barra in alto e in un avviso. Finito l'esercizio in corso, "Succ." diventa "Saltato: …" e riporta al primo saltato; "Termina" compare solo quando non resta niente.
+- **Peso suggerito:** la prima volta il kg della scheda, poi sempre l'ultimo peso usato, serie per serie. Il peso di progressione resta visibile nel box "SUGGERITO". Durante lo scarico automatico vale il peso di scarico.
+- **Kg di esempio obbligatori nella scheda:** il brief per ChatGPT e la richiesta "Rigenera" chiedono un targetWeight numerico per ogni esercizio peso + ripetizioni (alternative comprese). All'import e in Schede compare un avviso per gli esercizi senza kg e mai fatti, con il pulsante "Rigenera scheda con i kg".
+- **Prossimo allenamento più affidabile:** la rotazione riconosce la scheda anche se è stata reimportata (stesso titolo, id diverso). Ogni nuovo giorno la selezione torna da sola al giorno successivo all'ultimo fatto. Nella schermata Allenamento il prossimo giorno è evidenziato.
+- Import "Aggiungi": gli id di scheda duplicati vengono resi univoci.
+
+## v0.17.0 — 2026-12-06
+- **Due ambienti separati, Palestra e CrossFit:** interruttore in cima alla Home.
+  - Ogni ambiente ha le sue schede, la sua scheda in uso, il suo prossimo allenamento, lo storico, i record, i grafici, il report e il calendario fatto.
+  - Colore principale diverso per ambiente (CrossFit arancio di base), modificabile in Altro → Aspetto mentre sei in quell'ambiente.
+  - Le schede importate vanno nel loro ambiente (riconosciuto dallo stile, dal titolo o dai WOD) e l'app ci passa da sola.
+  - Durante un allenamento non si può cambiare ambiente.
+- Dati v14: ogni scheda e ogni sessione hanno `environment`; quelle vecchie vengono assegnate in automatico (migrazione con test).
+
+## v0.16.0 — 2026-12-06
+- **Più schede insieme:** scegli la scheda in uso (Schede → "Usa questa", oppure dai pulsanti in Home). Ogni scheda ha la sua traccia: sessioni fatte, ultimo giorno e data, prossimo giorno. La Home propone il prossimo giorno della scheda in uso. Lo storico in Progressi si filtra per scheda.
+- **Allenamenti funzionali / CrossFit:** timer dedicati per AMRAP, EMOM, For Time (con time cap), Tabata, intervalli e round non a tempo.
+  - Partenza con 5″ di conto alla rovescia e voce ("Tre, due, uno", "Minuto 3: 10 push press", "Riposo", "Dieci secondi", "Tempo!").
+  - Contatore dei round (+1) e delle ripetizioni extra.
+  - Il punteggio viene salvato e diventa record; nei For Time vince il tempo più basso.
+  - Movimenti del WOD con omino, carico, note e 3 alternative; tocca un movimento per l'animazione.
+- **Nuovi movimenti dell'omino:** thruster, wall ball, push press, burpee, sit-up, stacco da terra, clean/snatch, battle rope, jumping jack.
+- **Nuova scheda `schede/Funzionale_CrossFit_4_giorni.json`:** 4 sessioni complete (riscaldamento, forza, WOD, finisher), versione scalata per 112 kg, con WOD alternativi già pronti (leggero, alle macchine, a tempo).
+- Durata stimata dei giorni corretta anche per i WOD.
+- Dati v13: ogni sessione sa a quale scheda appartiene (`programId`); le sessioni vecchie vengono collegate dal titolo (migrazione con test).
+- Il brief per ChatGPT spiega il formato WOD.
+
+## v0.15.0 — 2026-12-06
+- **Superset guidati:** spuntata la serie di A, l'app passa da sola a B. Il recupero (il più lungo del gruppo) parte a fine giro, poi si torna al primo esercizio. Disattivabile.
+- **Indicazioni vocali** in italiano, con la voce del telefono e senza internet: inizio allenamento, "dieci secondi", fine recupero con esercizio, serie, peso e ripetizioni, cambio esercizio, passaggio nel superset. Disattivabili.
+- **Scarico automatico:** se il 1RM stimato di un esercizio cala nelle ultime 3 sedute senza mai superare il livello di partenza, il peso suggerito scende del 10% per una seduta, poi si riparte. Avviso in allenamento e nel report.
+- **Report settimanale:** allenamenti contro obiettivo, volume e variazione rispetto alla settimana prima, serie per muscolo, record, esercizi in scarico. Scheda in Progressi (con le settimane precedenti) e riepilogo in Home dal lunedì al mercoledì.
+- **Profili multipli:** più persone sullo stesso telefono, ognuna con dati, schede, impostazioni, colori, snapshot e backup separati. Il profilo principale usa gli stessi file di prima, quindi nessuna migrazione. Un profilo eliminato viene archiviato, non cancellato. Si cambia toccando il logo.
+- **Immagini senza internet:** foto delle macchine e dimostrazioni vengono salvate sul telefono, in automatico all'import o con il pulsante.
+- **La mia palestra:** inventario di 37 attrezzi (Technogym, Panatta, pesi liberi, cavi e accessori, cardio). Le alternative con attrezzi assenti vengono nascoste, l'esercizio non disponibile viene segnalato e la richiesta a ChatGPT include l'inventario.
+- **Backup automatico con foto:** le foto vengono copiate nella cartella esterna in modo incrementale (`…_foto`) e ripristinate dalla cartella.
+- **Codice:** `App.tsx` passa da circa 1.650 a 930 righe; le schermate sono in `src/screens/` (home, schede, live, progress, tools, sheets).
+
+## v0.14.0 — 2026-12-06
+- Omino stilizzato animato per ogni esercizio, disegnato dall'app (`src/figure.ts`, react-native-svg). Funziona senza internet.
+  - 46 schemi di movimento: spinte, trazioni, rematori, squat, stacchi, affondi, leg press, leg extension/curl, curl, estensioni, alzate, chiusure, crunch, plank, dead bug, swing, carry, bici, vogatore, ellittica, camminata…
+  - Disegna l'attrezzo giusto: sedile, panca, cavo, pedana, manubri, bilanciere, kettlebell.
+  - Ogni esercizio viene ricondotto al suo schema (dal nome, dall'attrezzo e infine dai muscoli). Tutti i 39 esercizi della scheda e tutte le alternative hanno uno schema specifico (test).
+  - Tocca l'animazione per metterla in pausa. Le foto reali restano disponibili con "Mostra foto reali".
+- Le miniature senza foto mostrano l'omino al posto della sigla.
+
+## v0.13.0 — 2026-12-05
+- Dimostrazione animata per ogni esercizio: posizione iniziale e finale in loop, con immagini del Free Exercise DB (dominio pubblico) mappate in `src/demos.ts`. Tutti i 39 esercizi principali della scheda ne hanno una; le alternative che non hanno un movimento identico nel database restano senza, per non mostrare immagini sbagliate.
+- Pulsante video per ogni esercizio: il link ufficiale se presente nella scheda, altrimenti una ricerca YouTube sul nome esatto. Sulle macchine Technogym, rimando al QR code della macchina per il video ufficiale.
+- Immagine dell'esercizio: foto ufficiale della macchina, altrimenti il fotogramma della dimostrazione, altrimenti la foto personale.
+- Nuova scheda `schede/IperGym_rotazione_5_giorni.json`: rotazione di 5 giorni (Upper A spinta, Lower A quadricipiti, Upper B trazione, Lower B femorali e glutei, Full body metabolico), 39 esercizi, ognuno con almeno 3 alternative.
+- Foto ufficiali delle macchine: catalogo Technogym Selection (14 macchine) in `src/equipment.ts`. Ordine delle foto: quella indicata nella scheda, poi il catalogo, poi la foto personale. Non viene mai mostrata la foto di una macchina di un altro marchio.
+- Scheda tecnica per ogni esercizio: regolazione, esecuzione, respirazione, errori da evitare, progressione (campi `setup`, `breathing`, `commonMistakes`, `progression`, `brand`/`line`/`model`, `secondaryMuscles`).
+- Il brief per ChatGPT chiede i nuovi campi e foto solo ufficiali.
+
+## v0.12.0 — 2026-12-05
+
+### Inserimento serie
+- I campi non vengono più precompilati con testo ("51 kg", "12-15"): restano vuoti e il valore suggerito si vede in grigio. Con ✓ si usa il suggerimento, altrimenti scrivi il tuo valore.
+- Nuova tabella serie, una riga per serie (# · prima · kg · rip. · ✓): tocca "prima" per copiare l'ultima volta e tocca il numero per riscaldamento, drop o cedimento.
+- −2,5/+2,5 kg su tutte le serie ancora da fare. Colonna RPE facoltativa (Altro → Impostazioni). Nota per esercizio al posto della nota per serie.
+- Migrazione dati v12: ripulisce l'allenamento in corso salvato con testo nei campi numerici.
+
+### Scheda
+- La Home propone da sola il prossimo allenamento: il giorno successivo all'ultimo fatto della stessa scheda.
+- Le alternative mostrate sono solo quelle della scheda. Vengono riconosciute anche se ChatGPT le ha scritte nel testo ("Sostituzione se occupato: …") o come semplice elenco di nomi.
+- Se mancano alternative: pulsante "Rigenera scheda con ChatGPT", che esporta scheda attuale + elenco esercizi senza alternative + regole.
+- Testo esecuzione compresso (Mostra tutto); i link video diventano un pulsante "Guarda il video".
+- Il brief per ChatGPT chiede targetWeight solo numerico, alternative solo nell'array, link in `videoUrl`.
+
+### Aspetto
+- Nuovo design (grafite + lime), hero card in Home.
+- Colori personalizzabili in Altro → Aspetto: 10 colori principali o un colore a scelta (#rrggbb), 4 sfondi.
+
+## v0.11.0 — 2026-12-05
+
+### Dati e backup (P0)
+- Salvataggio principale su file (scrittura atomica), con copia in AsyncStorage: nessun limite di 6 MB, dati conservati dopo l'aggiornamento.
+- Gli errori di salvataggio sono visibili (prima venivano ignorati).
+- Snapshot interni a rotazione (1 al giorno + prima di import, ripristino, reset ed eliminazioni) con ripristino da Altro → Snapshot.
+- Backup esterno con file `latest` + copie degli ultimi 7 giorni.
+- "Backup + foto": backup completo che include le foto (progressi ed esercizi).
+- Migrazione automatica dei dati delle versioni precedenti (`migrateState`), con test.
+- Foto di esercizi e progressi copiate nella cartella dell'app: prima la foto da fotocamera poteva sparire.
+- Import scheda: scelta tra aggiungere o sostituire. Import backup: scelta tra sostituire o unire lo storico.
+
+### Allenamento (P1)
+- Notifica di fine recupero anche a schermo bloccato; barra timer sempre visibile con −15/+15/Salta.
+- Il timer non si azzera più quando cambi esercizio.
+- Schermo sempre acceso durante l'allenamento (disattivabile).
+- Copia della serie sopra con un tocco; "Come l'ultima volta" riempie tutte le serie.
+- Durata in formato m:ss.
+- Ripetizioni precompilate col minimo del range.
+- Sostituendo un esercizio, l'originale resta tra le alternative.
+- Il circuito ora si vede nella schermata Allenamento.
+
+### Schede
+- Editor delle alternative (aggiungi, modifica, rimuovi); tipo e modalità di registrazione scelti con i chip.
+- Avviso per gli esercizi con meno di 3 alternative.
+- Libreria con filtro attivo visibile, dettaglio esercizio con istruzioni, record e grafico.
+- 10 esercizi in più nella libreria di base (panca, squat bilanciere, cavi, cardio…).
+
+### Storico e statistiche (P2)
+- Corretto: modificando un allenamento passato, la data diventava "oggi" e la durata veniva ricalcolata.
+- Corretto: "miglior peso" e "1RM" erano quelli dell'ultima sessione, non i record di sempre.
+- I record si ricalcolano dallo storico dopo ogni modifica, eliminazione o import.
+- Doppia progressione: il peso suggerito aumenta solo quando tutte le serie arrivano al top del range.
+- Il riscaldamento è escluso da volume e record.
+- Date in ora locale (prima in UTC: dopo mezzanotte l'allenamento finiva nel giorno sbagliato).
+- Dashboard: allenamenti per settimana, volume per sessione, serie per muscolo, peso corporeo.
+- "Ripeti" un allenamento dallo storico; dettaglio espandibile per ogni sessione.
+- Calendario settimanale in Home: pianifica in qualsiasi data; la spunta "fatto" è automatica.
+
+### Layout
+- Safe area reale (niente più padding fisso sotto la barra di navigazione).
+- Barra di navigazione con icone (5 tab: il calendario è passato in Home).
+- Picker esercizi, riepilogo e dettagli in pannelli modali.
+- Gestione della tastiera e del tasto indietro di Android.
+- Nuova icona e splash.
+
+### Progetto
+- Versioni bloccate su Expo SDK 58 + lockfile (prima "latest" ovunque).
+- La CI esegue typecheck e test prima della build; `versionCode` automatico; APK con nome versione/build; build anche sulle PR.
+- Codice diviso in moduli (`src/`); documentazione in `docs/`.
+
+## v0.10.0 — build 40
+Versione precedente (dati strutturati, schema v4).

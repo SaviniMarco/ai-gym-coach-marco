@@ -1,0 +1,153 @@
+// Generato dalla divisione di App.tsx: ogni schermata riceve lo stato e le azioni tramite ctx.
+/* eslint-disable */
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, AppState, BackHandler, Image, Keyboard, Linking, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, Vibration, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import * as DocumentPicker from 'expo-document-picker';
+import * as Haptics from 'expo-haptics';
+import * as ImagePicker from 'expo-image-picker';
+import * as Sharing from 'expo-sharing';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+
+import { BUILTIN_EXERCISES, DEFAULT_SETTINGS, EMPTY_REQUEST, LIBRARY_FILTERS, VERSION } from '../data';
+import {
+  addDays, bestSetSummary, computeRecord, dateFromKey, defaultLogFor, estimate1RM, exerciseEntry, exerciseKey, flattenBlocks, fmt,
+  formatDate, isWorkSet, localDateKey, logVolume, mergeHistory, migrateState, mondayKey, mondayOf, normalizeBundle, normalizeExercise,
+  num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, serializeSet, setDistanceValue, setDurationValue,
+  setRepsValue, setRoundsValue, setWeightValue, suggestedWeightFor, toArray, todayKey, trackingLabel, txt, warmupList, weekdayShort,
+  workoutVolume, flattenBlocksAll, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock
+} from '../logic';
+import * as Store from '../storage';
+import { cancelRestEnd, scheduleRestEnd } from '../notify';
+import { say, setVoiceEnabled, spokenSet } from '../voice';
+import { GYM_GROUPS, GYM_ITEMS, gymSummary, isAvailable } from '../gym';
+import { prefetchAll, setImageCacheEnabled } from '../imagecache';
+import { catalogImageFor } from '../equipment';
+import { demoFrames } from '../demos';
+import { ACCENTS, BACKGROUNDS, C, S, applyTheme, isValidHex } from '../theme';
+import {
+  BarList, Btn, Card, Chip, ChipRow, Collapsible, ColumnChart, Empty, HowTo, ExerciseCard, SetTable, TechSheet, VideoButtons, ExerciseImage, Field, Icon, Kpi, MuscleChips, RestBar,
+  SettingToggle, Sheet, TabBar, Warn, needsAlternatives
+} from '../components';
+
+
+type Tab = 'home' | 'schede' | 'live' | 'progress' | 'tools';
+const SET_TYPES = ['work','warmup','drop','failure'];
+const SET_TYPE_LABEL:any = {work:'Lavoro', warmup:'Risc.', drop:'Drop', failure:'Cedim.'};
+const clone = (x:any) => JSON.parse(JSON.stringify(x));
+
+export function renderSheets(ctx:any, ...args:any[]):any {
+  const {activeWorkout, addFromLibrary, addLive, addProfile, blocks, day, deleteProfile, editingWorkoutId, exerciseChart, exerciseHistory, exportRegenRequest, finishWorkout, goTab, goToExercise, gym, live, profileDraft, profiles, records, renameProfile, renderLibraryList, replaceLive, restoreSnapshot, setProfileDraft, setSheet, setShowUnavailable, setWorkoutNote, settings, sheet, showUnavailable, snapshots, stats, switchProfile, tab, workoutNote} = ctx;
+  return ((function renderSheets() {
+    if (!sheet) return null;
+    if (sheet.type === 'picker') {
+      const replace = sheet.action === 'replace';
+      const alts = replace ? toArray(live?.alternatives) : [];
+      return <Sheet visible title={replace ? `Alternative a ${live?.exerciseName}` : 'Aggiungi esercizio'} onClose={()=>setSheet(null)}>
+        {replace && <>
+          {!alts.length && <>
+            <Warn text="Questo esercizio non ha alternative nella scheda. Rigenera la scheda con ChatGPT: il file contiene la scheda attuale e la richiesta di almeno 3 alternative per esercizio." />
+            <Btn icon="paper-plane-outline" text="Rigenera scheda con ChatGPT" onPress={()=>exportRegenRequest(`manca l'alternativa per ${live?.exerciseName}`)} />
+          </>}
+          {alts.filter((a:any)=>isAvailable(a, gym) || showUnavailable).sort((a:any,b:any)=>Number(isAvailable(b, gym)) - Number(isAvailable(a, gym))).map((a:any,i:number)=><TouchableOpacity key={(a.id||'')+i} style={[S.listItem, !isAvailable(a, gym) && {opacity:0.45}]} onPress={()=>replaceLive(a)}>
+            <View style={S.between}>
+              <ExerciseImage block={a} />
+              <View style={{flex:1}}>
+                <Text style={S.itemTitle}>{a.exerciseName}</Text>
+                <Text style={S.muted}>{a.equipmentName || 'Corpo libero'} · {a.sets}×{a.reps}</Text>
+                {!!a.reason && <Text style={S.tiny}>{a.reason}</Text>}
+                {!isAvailable(a, gym) && <Text style={[S.tiny,{color:C.warnText}]}>Attrezzo segnato come non disponibile</Text>}
+                {!!records[exerciseKey(a)]?.lastWeight && <Text style={S.tiny}>Ultima volta {records[exerciseKey(a)].lastWeight} kg × {records[exerciseKey(a)].lastReps}</Text>}
+              </View>
+              <Text style={S.accentText}>Usa</Text>
+            </View>
+          </TouchableOpacity>)}
+          {alts.some((a:any)=>!isAvailable(a, gym)) && <TouchableOpacity onPress={()=>setShowUnavailable(!showUnavailable)}><Text style={S.linkText}>{showUnavailable ? 'Nascondi' : 'Mostra'} anche le {alts.filter((a:any)=>!isAvailable(a, gym)).length} non disponibili in palestra</Text></TouchableOpacity>}
+          {alts.length > 0 && alts.filter((a:any)=>isAvailable(a, gym)).length === 0 && <Warn text="Nessuna alternativa disponibile con gli attrezzi della tua palestra: rigenera la scheda." />}
+          {alts.length > 0 && alts.length < 3 && <TouchableOpacity onPress={()=>exportRegenRequest('alternative insufficienti')}><Text style={S.linkText}>Meno di 3 alternative: rigenera la scheda</Text></TouchableOpacity>}
+        </>}
+        {!replace && renderLibraryList((b:any)=>addLive(b), 60, 'Aggiungi')}
+      </Sheet>;
+    }
+    if (sheet.type === 'finish') {
+      const incomplete = stats.doneEx < stats.totalEx;
+      const save = () => settings.confirmFinish
+        ? Alert.alert(editingWorkoutId ? 'Aggiornare allenamento?' : 'Salvare allenamento?', 'La sessione viene chiusa e registrata nello storico.', [{text:'Annulla', style:'cancel'}, {text:'Salva', onPress:finishWorkout}])
+        : finishWorkout();
+      return <Sheet visible title={editingWorkoutId ? 'Riepilogo modifica' : 'Riepilogo allenamento'} onClose={()=>setSheet(null)}
+        footer={<View style={S.rowNoWrap}><Btn flex variant="secondary" text="Continua" onPress={()=>setSheet(null)} /><Btn flex icon="checkmark" text={editingWorkoutId ? 'Aggiorna' : 'Salva'} onPress={save} /></View>}>
+        <View style={S.kpis}>
+          <Kpi label="minuti" value={stats.minutes} /><Kpi label="serie" value={`${stats.doneSets}/${stats.totalSets}`} /><Kpi label="kg volume" value={stats.volume} />
+        </View>
+        {incomplete && <Warn text={`${stats.totalEx - stats.doneEx} esercizi senza serie completate: non verranno salvati.`} />}
+        {toArray(activeWorkout?.blocks).map((b:any,i:number)=>{ const d = toArray(b.log).filter((x:any)=>x.done).length;
+          return <TouchableOpacity key={i} onPress={()=>{ setSheet(null); goToExercise(i); }} style={[S.between,{paddingVertical:7,borderBottomWidth:1,borderBottomColor:C.border}]}>
+            <Text style={[S.body,{flex:1}, !d && {color:C.faint}]}>{d ? '✓' : '○'} {b.exerciseName}</Text>
+            <Text style={S.tiny}>{d}/{toArray(b.log).length} serie</Text>
+          </TouchableOpacity>; })}
+        <Field label="Nota allenamento" value={workoutNote} onChange={setWorkoutNote} multi placeholder="Come è andata? Energia, dolori, attrezzi occupati…" />
+      </Sheet>;
+    }
+    if (sheet.type === 'exercise') {
+      const b = sheet.block; const key = exerciseKey(b); const r = records[key]; const mode = txt(b?.tracking?.mode || r?.trackingMode, 'weight_reps');
+      const hist = exerciseHistory(key);
+      const chart = exerciseChart(key, mode);
+      const unit = mode==='weight_reps' ? 'Peso massimo (kg)' : mode==='reps' ? 'Ripetizioni massime' : mode==='duration' ? 'Tempo massimo' : mode==='distance_time' ? 'Distanza (km)' : 'Round';
+      return <Sheet visible title={b.exerciseName} onClose={()=>setSheet(null)}>
+        <ExerciseImage block={b} big />
+        <Text style={S.muted}>{b.equipmentName || 'Corpo libero'} · {b.sets}×{b.reps} · rec. {b.restSeconds}s · {trackingLabel(b)}</Text>
+        <MuscleChips muscles={b.targetMuscles} />
+        {!!toArray(b.secondaryMuscles).length && <Text style={S.tiny}>Secondari: {toArray(b.secondaryMuscles).join(', ')}</Text>}
+        <HowTo block={b} />
+        <TechSheet block={b} stripUrls={stripUrls} />
+        <VideoButtons block={b} />
+        {r && <><Text style={S.sectionSub}>Record</Text>
+          <View style={S.kpis}>
+            {mode==='weight_reps' ? <><Kpi label="miglior peso" value={`${r.bestWeight}`} /><Kpi label="1RM stimato" value={r.estimated1RM} /><Kpi label="prossimo" value={r.nextSuggestedWeight || '-'} accent /></>
+              : <><Kpi label="migliore" value={mode==='duration' ? fmt(r.bestDurationSec) : mode==='distance_time' ? `${r.bestDistanceKm} km` : mode==='reps' ? r.bestReps : r.bestRounds} /><Kpi label="sessioni" value={r.sessions} /></>}
+          </View></>}
+        <Text style={S.sectionSub}>{unit}</Text>
+        {chart.length ? <ColumnChart data={chart} /> : <Text style={S.muted}>Nessuna sessione registrata.</Text>}
+        {hist.slice(0,8).map((h:any)=><View key={h.id} style={[S.between,{paddingVertical:7,borderBottomWidth:1,borderBottomColor:C.border}]}>
+          <Text style={S.muted}>{formatDate(h.date)}</Text><Text style={S.body}>{bestSetSummary(h.log, mode)}</Text>
+        </View>)}
+        {toArray(b.alternatives).length > 0 && <><Text style={S.sectionSub}>Alternative</Text>{toArray(b.alternatives).map((a:any,i:number)=><Text key={i} style={S.body}>• {a.exerciseName} <Text style={S.tiny}>({a.equipmentName || '—'})</Text></Text>)}</>}
+        <View style={S.row}>
+          {tab === 'schede' && day && !blocks.some((x:any)=>x.id === b.id) && <Btn flex icon="add" text={`Aggiungi a ${day.name}`} onPress={()=>{ addFromLibrary(b); setSheet(null); }} />}
+          {activeWorkout && tab !== 'live' && <Btn flex variant="secondary" icon="add" text="Aggiungi all’allenamento" onPress={()=>{ addLive(b); goTab('live'); }} />}
+        </View>
+      </Sheet>;
+    }
+    if (sheet.type === 'profiles') {
+      return <Sheet visible title="Profili" onClose={()=>setSheet(null)}>
+        <Text style={S.muted}>Ogni profilo ha storico, schede, record, impostazioni, colori e backup separati.</Text>
+        {profiles.list.map(p=><View key={p.id} style={[S.listItem,{marginTop:8}, p.id === profiles.active && S.listActive]}>
+          <View style={S.between}>
+            <TouchableOpacity style={{flex:1}} onPress={()=>switchProfile(p.id)}>
+              <Text style={S.itemTitle}>{p.name}{p.id === profiles.active ? ' · attivo' : ''}</Text>
+              <Text style={S.tiny}>{p.id === 'default' ? 'Profilo principale' : 'Tocca per usarlo'}</Text>
+            </TouchableOpacity>
+            {p.id !== 'default' && <TouchableOpacity onPress={()=>deleteProfile(p.id)} hitSlop={8}><Icon name="trash-outline" color={C.danger} /></TouchableOpacity>}
+          </View>
+          {p.id === profiles.active && <Field label="Nome" value={p.name} onChange={(v:string)=>renameProfile(p.id, v)} />}
+        </View>)}
+        <Field label="Nuovo profilo" value={profileDraft} onChange={setProfileDraft} placeholder="es. Giulia" />
+        <View style={S.row}><Btn flex icon="person-add-outline" text="Crea e passa al nuovo profilo" onPress={addProfile} /></View>
+      </Sheet>;
+    }
+    if (sheet.type === 'snapshots') {
+      return <Sheet visible title="Snapshot interni" onClose={()=>setSheet(null)}>
+        <Text style={S.muted}>Copie automatiche (una al giorno + prima di import, ripristino, reset, eliminazioni). Restano solo le ultime 10.</Text>
+        {!snapshots.length && <Empty text="Nessuno snapshot." />}
+        {snapshots.map(n=>{ const m = n.match(/snap_(\d{4}-\d{2}-\d{2})_([a-z-]+)_(\d+)/);
+          return <View key={n} style={[S.listItem,{marginTop:8}]}>
+            <View style={S.between}>
+              <View style={{flex:1}}><Text style={S.itemTitle}>{m ? formatDate(dateFromKey(m[1])) : n}</Text><Text style={S.muted}>{m ? `${m[2]} · ${new Date(Number(m[3])).toLocaleTimeString()}` : ''}</Text></View>
+              <Btn small variant="secondary" text="Ripristina" onPress={()=>Alert.alert('Ripristinare questo snapshot?', 'I dati attuali vengono sostituiti (ne salvo prima uno snapshot).', [{text:'Annulla', style:'cancel'}, {text:'Ripristina', onPress:()=>restoreSnapshot(n)}])} />
+            </View>
+          </View>; })}
+      </Sheet>;
+    }
+    return null;
+  }) as any)(...args);
+}

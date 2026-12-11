@@ -1,0 +1,855 @@
+// Logica pura (senza React): normalizzazione JSON, calcoli serie, record e date.
+// Nessun import: il file è testabile con `npm test`.
+
+export function toArray(v:any):any[] { return Array.isArray(v) ? v : []; }
+export function txt(v:any, fallback='') { return String(v ?? fallback); }
+export function num(v:any, fallback=0) { const n = Number(v); return Number.isFinite(n) ? n : fallback; }
+
+// ---------- Date (sempre ora locale, mai UTC) ----------
+export function localDateKey(dateInput:any = new Date()) {
+  const d = new Date(dateInput);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+export function todayKey() { return localDateKey(new Date()); }
+export function mondayOf(dateInput:any) {
+  const d = new Date(dateInput);
+  d.setHours(0,0,0,0);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d;
+}
+export function mondayKey(dateInput:any) { return localDateKey(mondayOf(dateInput)); }
+export function addDays(dateInput:any, days:number) { const d = new Date(dateInput); d.setDate(d.getDate()+days); return d; }
+export function dateFromKey(key:string) { const [y,m,d] = key.split('-').map(Number); return new Date(y, (m||1)-1, d||1, 12, 0, 0); }
+const WEEKDAYS = ['Dom','Lun','Mar','Mer','Gio','Ven','Sab'];
+export function weekdayShort(dateInput:any) { return WEEKDAYS[new Date(dateInput).getDay()]; }
+export function formatDate(dateInput:any) {
+  const d = new Date(dateInput);
+  if (isNaN(d.getTime())) return '-';
+  return `${weekdayShort(d)} ${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
+}
+export function fmt(seconds:number) {
+  const s = Math.max(0, Math.round(seconds));
+  return String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
+}
+
+// ---------- Normalizzazione JSON importato ----------
+export const TRACKING_ALLOWED = ['weight_reps','reps','duration','distance_time','rounds_time'];
+
+function looksLikeExercise(o:any) {
+  if (!o || typeof o !== 'object') return false;
+  return !!(o.exerciseName || o.name || o.title || o.equipmentName || o.equipment || o.sets || o.reps || o.targetMuscles || o.muscles);
+}
+
+function trackingOf(mode:string, src:any = {}) {
+  return {
+    mode,
+    weightUnit: txt(src?.weightUnit,'kg'),
+    repsUnit: txt(src?.repsUnit,'reps'),
+    durationUnit: txt(src?.durationUnit,'sec'),
+    distanceUnit: txt(src?.distanceUnit,'km'),
+    roundsUnit: txt(src?.roundsUnit,'round')
+  };
+}
+
+export function inferTracking(b:any, circuitLength:number = 0) {
+  const explicit = txt(b?.tracking?.mode || b?.trackingMode || b?.metricMode).toLowerCase();
+  if (TRACKING_ALLOWED.includes(explicit)) return trackingOf(explicit, b?.tracking);
+  const type = txt(b?.type || b?.category).toLowerCase();
+  const equipment = txt(b?.equipmentName || b?.equipment || b?.machine || b?.tool || b?.attrezzo).toLowerCase();
+  const repsText = txt(b?.reps || b?.ripetizioni || b?.duration || b?.time).toLowerCase();
+  if (circuitLength || type.includes('circuit')) return trackingOf('rounds_time');
+  if (type.includes('cardio') || /tapis|treadmill|bike|cyclette|rower|vogatore|ellittica/.test(equipment) || b?.distance || b?.distanceKm) return trackingOf('distance_time');
+  if (b?.duration || b?.time || /\d\s*(sec|min|second|minut|")/.test(repsText)) return trackingOf('duration');
+  if (type.includes('body') || /corpo libero/.test(equipment)) return trackingOf('reps');
+  return trackingOf('weight_reps');
+}
+
+function normalizeExerciseCore(b:any, pathId:string, includeAlternatives:boolean):any {
+  const circuit = toArray(b?.circuit || b?.round || b?.items || b?.movements).map((c:any) => typeof c === 'string' ? {exerciseName:c, reps:'', weight:'', notes:'', alternatives:[]} : ({
+    exerciseName: txt(c?.exerciseName || c?.name || c?.title),
+    reps: txt(c?.reps || c?.duration || c?.time || c?.value),
+    weight: txt(c?.weight || c?.load || c?.peso),
+    notes: txt(c?.notes || c?.note),
+    alternatives: toArray(c?.alternatives || c?.scaling).map((a:any)=>typeof a === 'string' ? a : txt(a?.exerciseName || a?.name)).filter(Boolean)
+  }));
+  const type = txt(b?.type || b?.category || (circuit.length ? 'circuit' : 'strength'), 'strength');
+  const wod = normalizeWod(b, type);
+  const labelSource = b?.imageLabel || b?.label || b?.exerciseName || b?.name || b?.title || 'EX';
+  const tracking = inferTracking({...b,type}, circuit.length);
+  const rawAlts = toArray(b?.alternatives || b?.alternativeExercises || b?.alternative_exercises || b?.substitutions || b?.alternative || b?.alternative_esercizi || b?.sostituzioni || b?.alternatives_list);
+  const textAlts = !rawAlts.length ? extractTextAlternatives([b?.execution, b?.instructions, b?.notes, b?.note, b?.description].map((x:any)=>txt(x)).join('\n')) : [];
+  const alternatives = includeAlternatives ? [...rawAlts, ...textAlts].slice(0,8).map((a0:any,i:number)=>{
+    const a = typeof a0 === 'string' ? {exerciseName:a0} : a0;
+    const alt = normalizeExerciseCore({sets:b?.sets, reps:b?.reps, restSeconds:b?.restSeconds, targetMuscles:b?.targetMuscles, tracking:b?.tracking, type:b?.type, ...a}, `${pathId}-alt-${i+1}`, false);
+    return {...alt, reason:txt(a?.reason || a?.useWhen || a?.why || (a0?.fromText ? 'Indicata nelle note della scheda' : 'Alternativa equivalente'))};
+  }) : [];
+  const videoUrl = txt(b?.videoUrl || b?.video || b?.youtube || b?.videoLink) || extractUrls(txt(b?.execution) + ' ' + txt(b?.notes))[0] || '';
+  const repsRaw = b?.reps ?? b?.ripetizioni ?? b?.duration ?? b?.time;
+  return {
+    type,
+    id: txt(b?.id || pathId),
+    baseExerciseId: txt(b?.baseExerciseId),
+    exerciseName: txt(b?.exerciseName || b?.name || b?.title, 'Esercizio'),
+    equipmentName: txt(b?.equipmentName || b?.equipment || b?.machine || b?.tool || b?.attrezzo),
+    brand: txt(b?.brand),
+    line: txt(b?.line),
+    imageUrl: txt(b?.imageUrl || b?.image || b?.photoUrl),
+    localImageUri: txt(b?.localImageUri),
+    imageLabel: txt(labelSource).replace(/[^A-Za-z0-9]/g,'').slice(0,4).toUpperCase() || 'EX',
+    targetMuscles: toArray(b?.targetMuscles || b?.muscles || b?.muscoli).map((x:any)=>txt(x)).filter(Boolean),
+    sets: Math.max(1, num(b?.sets ?? b?.series ?? b?.serie, circuit.length ? 1 : 3) || 1),
+    reps: repsRaw === undefined || repsRaw === null || repsRaw === '' ? (circuit.length ? 'round' : '8-12') : txt(repsRaw),
+    targetWeight: txt(b?.targetWeight ?? b?.weight ?? b?.peso, type === 'bodyweight' ? 'corpo libero' : ''),
+    targetDurationSec: num(b?.targetDurationSec ?? b?.durationSec, 0),
+    targetDistanceKm: Number(b?.targetDistanceKm ?? b?.distanceKm ?? 0) || 0,
+    targetRounds: num(b?.targetRounds ?? b?.rounds, 0),
+    restSeconds: Math.max(0, num(b?.restSeconds ?? b?.rest ?? b?.recuperoSecondi ?? b?.recupero, 60)),
+    execution: txt(b?.execution || b?.instructions || b?.howTo || b?.description),
+    setup: txt(b?.setup || b?.regolazione || b?.adjustments),
+    breathing: txt(b?.breathing || b?.respirazione),
+    commonMistakes: Array.isArray(b?.commonMistakes || b?.errori) ? toArray(b?.commonMistakes || b?.errori).map((x:any)=>txt(x)).join(' · ') : txt(b?.commonMistakes || b?.errori || b?.mistakes),
+    progression: txt(b?.progression || b?.progressione),
+    model: txt(b?.model || b?.modello),
+    secondaryMuscles: toArray(b?.secondaryMuscles || b?.muscoliSecondari).map((x:any)=>txt(x)).filter(Boolean),
+    notes: txt(b?.notes || b?.note),
+    supersetGroup: txt(b?.supersetGroup),
+    wod,
+    videoUrl,
+    tracking,
+    alternatives,
+    circuit
+  };
+}
+
+// ---------- WOD (allenamenti funzionali a tempo) ----------
+export const WOD_FORMATS = ['amrap','emom','for_time','tabata','intervals','rounds'];
+/** Formato WOD: dal campo wod o dal tipo del blocco. null per gli esercizi classici a serie. */
+export function normalizeWod(b:any, type:string) {
+  const w = b?.wod && typeof b.wod === 'object' ? b.wod : {};
+  let format = txt(w.format || b?.wodFormat || '').toLowerCase().replace(/[\s-]/g,'_');
+  const t = txt(type).toLowerCase().replace(/[\s-]/g,'_');
+  if (!format && WOD_FORMATS.includes(t)) format = t;
+  if (!format && t === 'circuit' && (b?.timeCapMin || b?.amrapMinutes)) format = b?.amrapMinutes ? 'amrap' : 'for_time';
+  if (!WOD_FORMATS.includes(format)) return null;
+  const n = (v:any, d:number) => { const x = Number(v); return Number.isFinite(x) && x > 0 ? x : d; };
+  return {
+    format,
+    minutes: n(w.minutes ?? b?.durationMin ?? b?.amrapMinutes ?? b?.emomMinutes, format === 'amrap' ? 12 : format === 'emom' ? 12 : 0),
+    capMinutes: n(w.capMinutes ?? b?.timeCapMin, format === 'for_time' ? 20 : 0),
+    rounds: n(w.rounds ?? b?.rounds, format === 'tabata' ? 8 : format === 'rounds' ? 3 : 0),
+    workSec: n(w.workSec, format === 'tabata' ? 20 : 40),
+    restSec: n(w.restSec, format === 'tabata' ? 10 : 20),
+    every: n(w.everySec, 60),
+    scheme: txt(w.scheme || b?.scheme)   // es. "21-15-9"
+  };
+}
+
+/** Descrizione leggibile del WOD. */
+export function wodLabel(wod:any) {
+  if (!wod) return '';
+  if (wod.format === 'amrap') return `AMRAP ${wod.minutes}′: più round possibili`;
+  if (wod.format === 'emom') return `EMOM ${wod.minutes}′: ogni minuto, a rotazione`;
+  if (wod.format === 'for_time') return `For Time${wod.scheme ? ` ${wod.scheme}` : ''}${wod.rounds ? ` · ${wod.rounds} round` : ''} · cap ${wod.capMinutes}′`;
+  if (wod.format === 'tabata') return `Tabata: ${wod.rounds} × ${wod.workSec}″ lavoro / ${wod.restSec}″ pausa`;
+  if (wod.format === 'intervals') return `Intervalli: ${wod.rounds} × ${wod.workSec}″ / ${wod.restSec}″`;
+  return `${wod.rounds} round non a tempo`;
+}
+
+/** Stato del timer WOD all'istante elapsed (secondi). Puro: testato. */
+export function wodClock(wod:any, elapsed:number, movements:number = 1) {
+  const e = Math.max(0, elapsed);
+  const m = Math.max(1, movements);
+  if (wod?.format === 'amrap') { const total = wod.minutes*60; return {display:fmt(total - e), remaining:Math.max(0,total-e), finished:e >= total, phase:'work', interval:0, movement:-1, total}; }
+  if (wod?.format === 'emom') {
+    const total = wod.minutes*60; const k = Math.min(Math.floor(e / wod.every), wod.minutes-1);
+    return {display:fmt(wod.every - (e % wod.every)), remaining:Math.max(0,total-e), finished:e >= total, phase:'work', interval:k, movement:k % m, total, minuteLabel:`Minuto ${k+1}/${wod.minutes}`};
+  }
+  if (wod?.format === 'tabata' || wod?.format === 'intervals') {
+    const cycle = wod.workSec + wod.restSec; const total = cycle*wod.rounds - wod.restSec;
+    const k = Math.min(Math.floor(e / cycle), wod.rounds-1); const inC = e - k*cycle; const work = inC < wod.workSec;
+    return {display:fmt(work ? wod.workSec - inC : cycle - inC), remaining:Math.max(0,total-e), finished:e >= total, phase: work ? 'work' : 'rest', interval:k, movement:k % m, total, minuteLabel:`Intervallo ${k+1}/${wod.rounds}`};
+  }
+  if (wod?.format === 'for_time') { const cap = (wod.capMinutes || 0)*60; return {display:fmt(e), remaining: cap ? Math.max(0, cap-e) : 0, finished: cap ? e >= cap : false, phase:'work', interval:0, movement:-1, total:cap}; }
+  return {display:fmt(e), remaining:0, finished:false, phase:'work', interval:0, movement:-1, total:0};
+}
+
+export function normalizeExercise(b:any, pathId:string) { return normalizeExerciseCore(b, pathId, true); }
+
+function extractBlocks(day:any, base:string) {
+  const raw = day?.blocks || day?.exercises || day?.items || day?.workout || day?.exerciseList || day?.allenamento;
+  if (Array.isArray(raw) && raw.length) return raw.map((b:any, i:number)=>normalizeExercise(b, `${base}-ex-${i+1}`));
+  if (Array.isArray(day?.circuit) && day.circuit.length) return [normalizeExercise(day, `${base}-circuit`)];
+  for (const v of Object.values(day || {})) {
+    if (Array.isArray(v) && v.some(looksLikeExercise)) return v.map((b:any, j:number)=>normalizeExercise(b, `${base}-auto-${j+1}`));
+  }
+  return [];
+}
+
+function extractDays(program:any) {
+  const candidates = program?.days || program?.workouts || program?.sessions || program?.trainingDays || program?.giorni || program?.allenamenti;
+  if (Array.isArray(candidates) && candidates.length) return candidates;
+  if (Array.isArray(program?.weeks)) {
+    const out:any[] = [];
+    program.weeks.forEach((w:any, wi:number) => {
+      toArray(w?.days || w?.workouts || w?.sessions).forEach((d:any, di:number)=>out.push({...d, name: d?.name || d?.title || `Settimana ${wi+1} - Giorno ${di+1}`}));
+    });
+    if (out.length) return out;
+  }
+  for (const v of Object.values(program || {})) {
+    if (Array.isArray(v) && v.some((x:any)=>Array.isArray(x?.blocks) || Array.isArray(x?.exercises) || Array.isArray(x?.circuit))) return v;
+  }
+  return [];
+}
+
+export const BUNDLE_SCHEMAS = ['ai_gym_coach_bundle_v3','ai_gym_coach_bundle_v4','ai_gym_backup_v1','ai_gym_backup_v2'];
+
+export function normalizeBundle(input:any):any {
+  if (!input || typeof input !== 'object') throw new Error('JSON vuoto o non leggibile.');
+  if (input.schema && !BUNDLE_SCHEMAS.includes(input.schema)) throw new Error(`Schema "${input.schema}" non compatibile.`);
+  if ((input.schema === 'ai_gym_backup_v1' || input.schema === 'ai_gym_backup_v2') && input.bundle) return normalizeBundle(input.bundle);
+
+  const rawPrograms = input.programs || input.schede || input.plans || input.workoutPrograms || input.trainingPrograms;
+  let sourcePrograms = Array.isArray(rawPrograms) ? rawPrograms : [];
+  if (!sourcePrograms.length && (input.days || input.workouts || input.sessions || input.weeks)) {
+    sourcePrograms = [{ id:'program-1', title: input.title || input.name || 'Scheda 1', ...input }];
+  }
+  if (!sourcePrograms.length) throw new Error('Non trovo programmi/schede nel JSON.');
+
+  const usedIds = new Set<string>();
+  const programs = sourcePrograms.map((p:any, pi:number) => {
+    const days = extractDays(p).map((d:any, di:number) => {
+      const blocks = extractBlocks(d, `p${pi+1}-d${di+1}`).map((b:any, bi:number) => {
+        // id duplicati rompono record e storico: li rendo univoci
+        let id = b.id;
+        if (usedIds.has(id)) id = `${id}-${pi+1}-${di+1}-${bi+1}`;
+        usedIds.add(id);
+        return {...b, id};
+      });
+      return { name: txt(d?.name || d?.title || d?.dayName, `Giorno ${di+1}`), blocks };
+    });
+    return {
+      environment: programEnv({...p, days}),
+      id: txt(p?.id, `program-${pi+1}`),
+      title: txt(p?.title || p?.name, `Scheda ${pi+1}`),
+      durationWeeks: num(p?.durationWeeks || p?.weeks, 4),
+      goal: txt(p?.goal || p?.objective),
+      style: txt(p?.style || p?.type, 'custom'),
+      days
+    };
+  });
+
+  return { schema: 'ai_gym_coach_bundle_v4', createdAt: txt(input.createdAt, new Date().toISOString()), athlete: input.athlete || {}, programs };
+}
+
+// ---------- Valori serie ----------
+export function parseWeight(v:any):number|null { const m = String(v ?? '').replace(',', '.').match(/-?\d+(\.\d+)?/); return m ? Number(m[0]) : null; }
+export function numericString(v:any) { const n = parseWeight(v); return n === null ? '' : String(n); }
+export function parseDurationTarget(v:any) {
+  if (typeof v === 'number') return Math.max(0, Math.round(v));
+  const t = txt(v).toLowerCase();
+  const min = t.match(/(\d+(?:[.,]\d+)?)\s*(?:min|minuti|minute|')/);
+  const sec = t.match(/(\d+(?:[.,]\d+)?)\s*(?:s|sec|secondi|second|")/);
+  if (min || sec) return Math.round((min ? Number(min[1].replace(',','.'))*60 : 0) + (sec ? Number(sec[1].replace(',','.')) : 0));
+  const n = parseWeight(t); return n === null ? 0 : Math.round(n);
+}
+/** Range di ripetizioni dal testo di programmazione: "8-10" → {low:8, high:10}; "12" → {12,12}. */
+export function repRange(v:any) {
+  const t = txt(v);
+  if (/sec|min|"|'/.test(t.toLowerCase())) return null;
+  const m = t.match(/(\d+)\s*(?:-|–|÷|a)\s*(\d+)/);
+  if (m) return {low:Number(m[1]), high:Number(m[2])};
+  const n = t.match(/\d+/);
+  return n ? {low:Number(n[0]), high:Number(n[0])} : null;
+}
+export function setWeightValue(x:any) { return parseWeight(x?.weightKg ?? x?.kg) || 0; }
+export function setRepsValue(x:any) { return parseWeight(x?.reps ?? x?.repsDone) || 0; }
+/** Durata da testo libero: "45" (secondi), "1:30", "1.30", "1,30", "1'30", "2 min" → secondi. */
+export function parseDurationInput(v:any):number {
+  if (typeof v === 'number') return Math.max(0, Math.round(v));
+  const t = txt(v).trim();
+  const mmss = t.match(/^(\d+)\s*[:'.,]\s*(\d{1,2})$/);
+  if (mmss) return Number(mmss[1])*60 + Number(mmss[2]);
+  if (/min|sec|"/.test(t.toLowerCase())) return parseDurationTarget(t);
+  return Math.max(0, Math.round(parseWeight(t) || 0));
+}
+export function setDurationValue(x:any) { return parseDurationInput(x?.durationSec); }
+export function setDistanceValue(x:any) { return parseWeight(x?.distanceKm) || 0; }
+export function setRoundsValue(x:any) { return parseWeight(x?.rounds) || 0; }
+export function isWorkSet(x:any) { return !!x?.done && x?.setType !== 'warmup'; }
+/** Volume (kg × rip.) delle sole serie di lavoro completate: il riscaldamento non conta. */
+export function logVolume(log:any) { return toArray(log).filter(isWorkSet).reduce((a:number,x:any)=>a + setWeightValue(x)*setRepsValue(x), 0); }
+export function workoutVolume(w:any) { return toArray(w?.exercises).reduce((a:number,e:any)=>a + logVolume(e?.log), 0); }
+
+export function serializeSet(x:any, tracking:any) {
+  return {
+    set: Number(x?.set) || 0,
+    setType: txt(x?.setType,'work'),
+    done: !!x?.done,
+    weightKg: setWeightValue(x) || null,
+    reps: setRepsValue(x) || null,
+    durationSec: setDurationValue(x) || null,
+    distanceKm: setDistanceValue(x) || null,
+    rounds: setRoundsValue(x) || null,
+    rpe: parseWeight(x?.rpe) || null,
+    note: txt(x?.note ?? x?.fatigue),
+    trackingMode: txt(tracking?.mode,'weight_reps')
+  };
+}
+
+export function estimate1RM(weight:any, reps:any) {
+  const w = parseWeight(weight); const r = parseWeight(reps);
+  if (!w || !r || r <= 0) return 0;
+  if (r === 1) return Math.round(w * 10) / 10;
+  return Math.round((w * (1 + r / 30)) * 10) / 10;
+}
+
+export function exerciseKey(ex:any) { return txt(ex?.baseExerciseId || ex?.exerciseId || ex?.id); }
+export function flattenBlocks(program:any):any[] { return toArray(program?.days).reduce((acc:any[], d:any)=>acc.concat(toArray(d.blocks)), []); }
+
+function roundHalf(n:number) { return Math.round(n*2)/2; }
+
+/**
+ * Record per esercizio dopo una sessione.
+ * - last*: valori della sessione (serie di lavoro)
+ * - best*: massimi di sempre (sessione vs record precedente)
+ * - nextSuggestedWeight: doppia progressione → aumenta solo se tutte le serie hanno raggiunto il top del range
+ */
+export function computeRecord(ex:any, previous:any = null) {
+  const work = toArray(ex?.log).filter(isWorkSet);
+  const mode = txt(ex?.tracking?.mode || work[0]?.trackingMode, 'weight_reps');
+  const reps = work.map(setRepsValue).filter(Boolean);
+  const durations = work.map(setDurationValue).filter(Boolean);
+  const distances = work.map(setDistanceValue).filter(Boolean);
+  const rounds = work.map(setRoundsValue).filter(Boolean);
+  const pairs = work.map((x:any)=>({w:setWeightValue(x), r:setRepsValue(x)})).filter((x:any)=>x.w>0 && x.r>0);
+  const top = pairs.reduce((m:any,x:any)=>(!m || x.w>m.w || (x.w===m.w && x.r>m.r)) ? x : m, null);
+
+  const sessionBestWeight = top ? top.w : 0;
+  const sessionBestVolumeSet = pairs.reduce((m:number,x:any)=>Math.max(m,x.w*x.r),0);
+  const session1RM = pairs.reduce((m:number,x:any)=>Math.max(m,estimate1RM(x.w,x.r)),0);
+  const sessionBestReps = reps.length ? Math.max(...reps) : 0;
+  const lowerBetter = txt(ex?.type).toLowerCase() === 'for_time' || ex?.wod?.format === 'for_time';
+  const sessionBestDuration = durations.length ? (lowerBetter ? Math.min(...durations) : Math.max(...durations)) : 0;
+  const sessionBestDistance = distances.length ? Math.max(...distances) : 0;
+  const sessionBestRounds = rounds.length ? Math.max(...rounds) : 0;
+
+  const prev = previous || {};
+  const had = (k:string) => Number(prev[k]) > 0;
+  const prs = {
+    weight: had('bestWeight') && sessionBestWeight > Number(prev.bestWeight),
+    oneRM: had('estimated1RM') && session1RM > Number(prev.estimated1RM),
+    setVolume: had('bestVolumeSet') && sessionBestVolumeSet > Number(prev.bestVolumeSet),
+    reps: mode !== 'weight_reps' && had('bestReps') && sessionBestReps > Number(prev.bestReps),
+    duration: had('bestDurationSec') && sessionBestDuration > 0 && (lowerBetter ? sessionBestDuration < Number(prev.bestDurationSec) : sessionBestDuration > Number(prev.bestDurationSec)),
+    distance: had('bestDistanceKm') && sessionBestDistance > Number(prev.bestDistanceKm)
+  };
+
+  const failed = work.some((x:any)=>txt(x.note ?? x.fatigue).toLowerCase().includes('fall') || x.setType==='failure' || Number(x.rpe)>=10);
+  const range = repRange(ex?.reps ?? ex?.targetReps);
+  const w = sessionBestWeight || parseWeight(ex?.targetWeight) || 0;
+  let next = w ? String(w) : '';
+  let reason = 'mantieni';
+  if (mode === 'weight_reps' && w) {
+    const topSets = pairs.filter((x:any)=>x.w === w);
+    if (failed) { next = String(roundHalf(w*0.95)); reason = 'serie a cedimento/fallita: scala leggermente'; }
+    else if (range && topSets.length && topSets.every((x:any)=>x.r >= range.high)) { next = String(roundHalf(Math.max(w+1, w*1.025))); reason = `top del range (${range.high}) raggiunto: aumenta`; }
+    else if (range) { reason = `stesso peso, punta a ${range.high} rip. in tutte le serie`; }
+    else if (reps.length) { next = String(roundHalf(Math.max(w+1, w*1.025))); reason = 'progressione prudente'; }
+  } else if (mode !== 'weight_reps') reason = 'migliora la metrica principale';
+
+  return {
+    trackingMode: mode,
+    lastWeight: top ? top.w : null,
+    lastReps: top ? top.r : (reps.length ? reps[reps.length-1] : null),
+    lastDurationSec: durations.length ? durations[durations.length-1] : null,
+    lastDistanceKm: distances.length ? distances[distances.length-1] : null,
+    lastRounds: rounds.length ? rounds[rounds.length-1] : null,
+    bestWeight: Math.max(sessionBestWeight, Number(prev.bestWeight)||0),
+    bestReps: Math.max(sessionBestReps, Number(prev.bestReps)||0),
+    bestDurationSec: lowerBetter ? (Number(prev.bestDurationSec) > 0 ? (sessionBestDuration > 0 ? Math.min(sessionBestDuration, Number(prev.bestDurationSec)) : Number(prev.bestDurationSec)) : sessionBestDuration) : Math.max(sessionBestDuration, Number(prev.bestDurationSec)||0),
+    lowerIsBetter: lowerBetter,
+    bestDistanceKm: Math.max(sessionBestDistance, Number(prev.bestDistanceKm)||0),
+    bestRounds: Math.max(sessionBestRounds, Number(prev.bestRounds)||0),
+    bestVolumeSet: Math.max(sessionBestVolumeSet, Number(prev.bestVolumeSet)||0),
+    estimated1RM: Math.max(session1RM, Number(prev.estimated1RM)||0),
+    sessions: (Number(prev.sessions)||0) + 1,
+    exerciseName: txt(ex?.exerciseName || ex?.exercise || prev.exerciseName),
+    nextSuggestedWeight: next,
+    reason,
+    prs,
+    updatedAt: txt(ex?.completedAt || ex?.date, new Date().toISOString())
+  };
+}
+
+/** 1RM stimato della serie migliore di una sessione (solo serie di lavoro). */
+export function sessionE1RM(log:any[]) {
+  return toArray(log).filter(isWorkSet).reduce((m:number,x:any)=>Math.max(m, estimate1RM(setWeightValue(x), setRepsValue(x))), 0);
+}
+
+/**
+ * Ricostruisce tutti i record dallo storico (dal più vecchio al più recente). Fonte unica di verità.
+ * Scarico automatico (solo peso + ripetizioni): se nelle ultime 3 sedute il 1RM stimato non è mai
+ * salito sopra quello di 3 sedute prima ed è sceso, il prossimo peso suggerito è −10% (una seduta),
+ * poi si riparte. Dopo uno scarico il conteggio ricomincia.
+ */
+export function rebuildRecords(history:any[]) {
+  const out:any = {};
+  const scores:any = {};
+  toArray(history)
+    .filter((h:any)=>h?.kind === 'exercise' && toArray(h.log).length)
+    .sort((a:any,b:any)=>new Date(a.date||0).getTime() - new Date(b.date||0).getTime())
+    .forEach((h:any)=>{
+      const key = exerciseKey(h);
+      if (!key) return;
+      const mode = txt(h.trackingMode || h.log?.[0]?.trackingMode, 'weight_reps');
+      const ex = {tracking:{mode}, type:h.type, wod:h.wod, log:h.log, reps:h.targetReps, targetWeight:'', exerciseName:h.exercise, date:h.date};
+      const prev = out[key];
+      const rec:any = computeRecord(ex, prev);
+      if (mode === 'weight_reps') {
+        const list = prev?.deload ? [] : (scores[key] || []); // la seduta di scarico azzera la finestra
+        const sc = sessionE1RM(h.log);
+        if (sc > 0 && !prev?.deload) list.push(sc);
+        scores[key] = list;
+        if (list.length >= 4) {
+          const base = list[list.length-4], last3 = list.slice(-3);
+          if (Math.max(...last3) <= base && last3[2] < base && rec.lastWeight) {
+            rec.deload = true;
+            rec.nextSuggestedWeight = String(Math.round(rec.lastWeight*0.9*2)/2);
+            rec.reason = 'fermo da 3 sedute: scarico −10% per una seduta, poi riparti';
+          }
+        }
+      }
+      out[key] = rec;
+    });
+  return out;
+}
+
+// ---------- Report settimanale ----------
+/** Report della settimana che inizia a weekStart (lunedì), confrontato con quella precedente. */
+export function weeklyReport(history:any[], records:any, weekStart:any, goal:number = 3) {
+  const start = mondayOf(weekStart); const end = addDays(start, 7); const prevStart = addDays(start, -7);
+  const inRange = (d:any, a:Date, b:Date) => { const t = new Date(d).getTime(); return t >= a.getTime() && t < b.getTime(); };
+  const hist = toArray(history);
+  const wk = hist.filter((h:any)=>h.kind==='workout' && inRange(h.date, start, end));
+  const pw = hist.filter((h:any)=>h.kind==='workout' && inRange(h.date, prevStart, start));
+  const vol = (list:any[]) => Math.round(list.reduce((a:number,w:any)=>a + (Number(w.volume) || workoutVolume(w)), 0));
+  const muscles = (a:Date, b:Date) => {
+    const m:any = {};
+    hist.filter((h:any)=>h.kind==='exercise' && inRange(h.date, a, b)).forEach((h:any)=>{
+      const n = toArray(h.log).filter(isWorkSet).length;
+      toArray(h.muscles).slice(0,1).forEach((x:any)=>{ const k = txt(x) || 'Altro'; m[k] = (m[k]||0) + n; });
+    });
+    return m;
+  };
+  const mNow = muscles(start, end), mPrev = muscles(prevStart, start);
+  const volume = vol(wk), volumePrev = vol(pw);
+  return {
+    weekKey: localDateKey(start),
+    label: `${formatDate(start).slice(4)} – ${formatDate(addDays(start, 6)).slice(4)}`,
+    workouts: wk.length, workoutsPrev: pw.length, goal,
+    minutes: wk.reduce((a:number,w:any)=>a+(Number(w.durationMinutes)||0),0),
+    volume, volumePrev, volumeDelta: volumePrev ? Math.round((volume - volumePrev)/volumePrev*100) : null,
+    muscles: Array.from(new Set([...Object.keys(mNow), ...Object.keys(mPrev)])).map(k=>({muscle:k, sets:mNow[k]||0, prev:mPrev[k]||0})).sort((a,b)=>b.sets-a.sets),
+    prs: wk.flatMap((w:any)=>toArray(w.prs)),
+    deload: Object.values(records || {}).filter((r:any)=>r?.deload).map((r:any)=>r.exerciseName)
+  };
+}
+
+export function prList(exerciseName:string, rec:any) {
+  const p = rec?.prs || {}; const out:any[] = [];
+  if (p.weight) out.push({exercise:exerciseName, type:'Peso', value:`${rec.bestWeight} kg`});
+  if (p.oneRM) out.push({exercise:exerciseName, type:'1RM stimato', value:`${rec.estimated1RM} kg`});
+  if (p.setVolume && !p.weight) out.push({exercise:exerciseName, type:'Volume serie', value:`${rec.bestVolumeSet}`});
+  if (p.reps) out.push({exercise:exerciseName, type:'Ripetizioni', value:`${rec.bestReps}`});
+  if (p.duration) out.push({exercise:exerciseName, type:'Tempo', value:fmt(rec.bestDurationSec)});
+  if (p.distance) out.push({exercise:exerciseName, type:'Distanza', value:`${rec.bestDistanceKm} km`});
+  return out;
+}
+
+/**
+ * Peso suggerito: la prima volta quello della scheda (targetWeight), poi sempre l'ultimo peso usato.
+ * Eccezione: durante una seduta di scarico automatico vale il peso di scarico (−10%).
+ */
+export function suggestedWeightFor(block:any, records:any) {
+  const rec = records?.[exerciseKey(block)];
+  if (rec?.deload && rec?.nextSuggestedWeight) return numericString(rec.nextSuggestedWeight);
+  return numericString(rec?.lastWeight || block?.targetWeight);
+}
+/** Esercizio peso + ripetizioni senza un peso di esempio in kg nella scheda. */
+export function missingWeight(block:any) {
+  return txt(block?.tracking?.mode, 'weight_reps') === 'weight_reps' && !block?.wod && !parseWeight(block?.targetWeight);
+}
+/** Peso della serie i: quello della stessa serie l'ultima volta, poi l'ultimo peso usato, poi la scheda. */
+export function setWeightHint(block:any, records:any, previousLog:any[], i:number) {
+  const rec = records?.[exerciseKey(block)];
+  if (rec?.deload && rec?.nextSuggestedWeight) return numericString(rec.nextSuggestedWeight);
+  const prevWork = toArray(previousLog).filter((x:any)=>x?.setType !== 'warmup' && setWeightValue(x) > 0);
+  const p = prevWork[i] || prevWork[prevWork.length-1];
+  return p ? String(setWeightValue(p)) : suggestedWeightFor(block, records);
+}
+
+/**
+ * Serie nuove: i campi restano VUOTI; i suggerimenti (peso consigliato, ripetizioni, durata)
+ * stanno in hint* e vengono mostrati come testo grigio. Quando spunti la serie,
+ * i campi vuoti prendono il valore suggerito. Niente da cancellare a mano.
+ */
+export function defaultLogFor(block:any, records:any, previousLog:any[] = []) {
+  const mode = txt(block?.tracking?.mode,'weight_reps');
+  const range = repRange(block?.reps);
+  const prevWork = toArray(previousLog).filter((x:any)=>x?.setType !== 'warmup');
+  const durationSecs = (mode==='duration' || mode==='distance_time' || mode==='rounds_time') ? (Number(block?.targetDurationSec) || parseDurationTarget(block?.reps) || 0) : 0;
+  return Array.from({length: Math.max(1, Number(block?.sets)||1)}, (_,i)=>{
+    const p = prevWork[i] || prevWork[prevWork.length-1];
+    const hintWeight = mode === 'weight_reps' ? setWeightHint(block, records, previousLog, i) : '';
+    const hintReps = (mode==='weight_reps' || mode==='reps') ? String(setRepsValue(p) || (range ? range.low : 0) || '') : '';
+    return {
+      set: i+1, setType: 'work', done: false,
+      weightKg: '', reps: '', durationSec: '', distanceKm: '', rounds: '', rpe: '', note: '',
+      hintWeight,
+      hintReps,
+      hintDuration: durationSecs ? fmt(durationSecs) : (setDurationValue(p) ? fmt(setDurationValue(p)) : ''),
+      hintDistance: block?.targetDistanceKm ? String(block.targetDistanceKm) : (setDistanceValue(p) ? String(setDistanceValue(p)) : ''),
+      hintRounds: block?.targetRounds ? String(block.targetRounds) : (setRoundsValue(p) ? String(setRoundsValue(p)) : '')
+    };
+  });
+}
+
+const HINT_OF:any = {weightKg:'hintWeight', reps:'hintReps', durationSec:'hintDuration', distanceKm:'hintDistance', rounds:'hintRounds'};
+export function hintKey(field:string) { return HINT_OF[field]; }
+/** Alla spunta: i campi vuoti prendono il suggerimento. */
+export function fillFromHints(x:any) {
+  const out = {...x};
+  Object.keys(HINT_OF).forEach(k => { if (!txt(out[k]).trim() && txt(out[HINT_OF[k]]).trim()) out[k] = out[HINT_OF[k]]; });
+  return out;
+}
+/** Valore numerico pulito o stringa vuota: "51 kg" → "51", "12-15" → "" (un range non è un valore eseguito). */
+export function cleanNumber(v:any) {
+  const t = txt(v).trim().replace(',', '.');
+  if (!t) return '';
+  const m = t.match(/^(\d+(?:\.\d+)?)\s*(kg|rip\.?|reps?|km|x)?$/i);
+  return m ? String(Number(m[1])) : '';
+}
+export function cleanDuration(v:any) {
+  const t = txt(v).trim();
+  if (!t) return '';
+  if (/^\d+\s*[:'.,]\s*\d{1,2}$/.test(t) || /^\d+$/.test(t)) return fmt(parseDurationInput(t));
+  return '';
+}
+export function sanitizeLogEntry(x:any) {
+  if (!x || typeof x !== 'object') return x;
+  return {...x, weightKg:cleanNumber(x.weightKg ?? x.kg), reps:cleanNumber(x.reps ?? x.repsDone), distanceKm:cleanNumber(x.distanceKm), rounds:cleanNumber(x.rounds), rpe:cleanNumber(x.rpe), durationSec:cleanDuration(x.durationSec)};
+}
+
+// ---------- Testi della scheda ----------
+export function extractUrls(text:string) { return (txt(text).match(/https?:\/\/[^\s)]+/g) || []); }
+/** Testo senza link (i video diventano un pulsante a parte). */
+export function stripUrls(text:string) { return txt(text).replace(/\s*(Guida video[^:]*:)?\s*https?:\/\/[^\s)]+/gi, '').replace(/\s{2,}/g, ' ').trim(); }
+/** "Sostituzione se occupato: Croci ai cavi con carico leggero." → ["Croci ai cavi con carico leggero"] */
+export function extractTextAlternatives(text:string) {
+  const out:any[] = [];
+  const re = /(?:sostituzion[ei]|alternativ[ae]|in alternativa|se (?:la macchina |l'attrezzo |l’attrezzo )?(?:è )?occupat[oa])[^:\n]{0,40}:\s*([^.\n]+)/gi;
+  let m:any;
+  while ((m = re.exec(txt(text)))) {
+    m[1].split(/\s+oppure\s+|\s+o\s+|;|\/|,\s*(?=[A-ZÀ-Ý])/).map((x:string)=>x.trim()).filter((x:string)=>x.length > 2 && x.length < 80)
+      .forEach((name:string)=>{ if (!out.some(o=>o.exerciseName.toLowerCase()===name.toLowerCase())) out.push({exerciseName:name, fromText:true}); });
+  }
+  return out;
+}
+
+// ---------- Superset guidati ----------
+/**
+ * Dopo una serie fatta nell'esercizio i (con supersetGroup): dove andare.
+ * - next: indice dell'esercizio successivo del superset con serie ancora da fare
+ * - rest: true se il giro è finito (si recupera prima di ripartire dal primo del gruppo)
+ * Restituisce null se l'esercizio non è in un superset o il superset è finito.
+ */
+export function supersetStep(blocks:any[], i:number) {
+  const g = txt(blocks?.[i]?.supersetGroup).trim();
+  if (!g) return null;
+  const members = toArray(blocks).map((b:any, k:number)=>({b, k})).filter(({b})=>txt(b?.supersetGroup).trim() === g).map(({k})=>k);
+  if (members.length < 2) return null;
+  const pending = (k:number) => toArray(blocks[k]?.log).some((x:any)=>!x.done);
+  const pos = members.indexOf(i);
+  const after = members.slice(pos+1).find(pending);
+  if (after !== undefined) return {group:g, next:after, rest:false};
+  const first = members.find(pending);
+  if (first !== undefined) return {group:g, next:first, rest:true};
+  return null;
+}
+
+// ---------- Cronometro serie a tempo ----------
+export const SET_CLOCK_PREP_MS = 3000;
+/** Nuovo cronometro: target in secondi (0 = cronometro libero che conta in avanti). Parte dopo 3″ di preparazione. */
+export function newSetClock(ex:number, set:number, target:number, name:string, now:number = Date.now()) {
+  return {ex, set, target:Math.max(0, Math.round(target||0)), name, startAt:now + SET_CLOCK_PREP_MS, pausedAt:null as number|null, pausedMs:0};
+}
+/** Secondi trascorsi (negativi durante la preparazione). */
+export function setClockElapsed(c:any, now:number = Date.now()) {
+  if (!c) return 0;
+  return ((c.pausedAt || now) - c.startAt - (c.pausedMs || 0)) / 1000;
+}
+/** Stato da mostrare: preparazione, in corso o finito; secondi da mostrare e avanzamento 0-1. */
+export function setClockView(c:any, now:number = Date.now()) {
+  const e = setClockElapsed(c, now);
+  if (e < 0) return {phase:'prep', seconds:Math.ceil(-e), elapsed:0, progress:0};
+  if (c.target > 0) {
+    const left = c.target - e;
+    return {phase: left <= 0 ? 'done' : 'run', seconds:Math.max(0, Math.ceil(left)), elapsed:Math.min(c.target, Math.floor(e)), progress:Math.min(1, e / c.target)};
+  }
+  return {phase:'run', seconds:Math.floor(e), elapsed:Math.floor(e), progress:0};
+}
+export function pauseSetClock(c:any, now:number = Date.now()) { return c && !c.pausedAt ? {...c, pausedAt:now} : c; }
+export function resumeSetClock(c:any, now:number = Date.now()) {
+  if (!c || !c.pausedAt) return c;
+  // in pausa durante la preparazione: si riparte con la preparazione rimanente
+  return {...c, pausedMs:(c.pausedMs||0) + (now - c.pausedAt), pausedAt:null};
+}
+
+// ---------- Esercizi saltati ----------
+const hasSets = (b:any) => toArray(b?.log).length > 0;
+const anyDone = (b:any) => toArray(b?.log).some((x:any)=>x.done);
+const pendingEx = (b:any) => hasSets(b) && toArray(b.log).some((x:any)=>!x.done);
+/** Esercizi prima di `current` lasciati senza nessuna serie fatta (es. macchina occupata). */
+export function skippedBefore(blocks:any[], current:number) {
+  return toArray(blocks).map((b:any,k:number)=>({b,k})).filter(({b,k})=>k < current && hasSets(b) && !anyDone(b)).map(({k})=>k);
+}
+/**
+ * Dove porta "Succ.":
+ * - esercizio corrente finito → torna al primo esercizio saltato; se non ce ne sono, il prossimo da fare;
+ * - esercizio corrente non finito (lo stai saltando) → il prossimo da fare dopo di lui, poi i saltati.
+ * Restituisce -1 se non resta niente da fare.
+ */
+export function nextExerciseIndex(blocks:any[], current:number) {
+  const list = toArray(blocks);
+  const curDone = hasSets(list[current]) && !pendingEx(list[current]);
+  const skipped = skippedBefore(list, current);
+  const after = list.findIndex((b:any,k:number)=>k > current && pendingEx(b));
+  if (curDone && skipped.length) return skipped[0];
+  if (after >= 0) return after;
+  if (skipped.length) return skipped[0];
+  const before = list.findIndex((b:any,k:number)=>k < current && pendingEx(b));
+  return before;
+}
+
+// ---------- Prossimo allenamento ----------
+/** Sessioni di una scheda: per id (dalla v0.16) o per titolo (sessioni precedenti). */
+export function workoutsOfProgram(program:any, history:any[]) {
+  // per id oppure per titolo: se la scheda viene reimportata (id nuovo, stesso titolo) la rotazione continua
+  return toArray(history).filter((h:any)=>h?.kind==='workout' && ((!!h.programId && h.programId === program?.id) || (!!h.programTitle && h.programTitle === program?.title)))
+    .sort((a:any,b:any)=>new Date(b.date).getTime()-new Date(a.date).getTime());
+}
+/** Traccia di una scheda: quante sessioni, l'ultima fatta, il prossimo giorno da fare. */
+export function programProgress(program:any, history:any[]) {
+  const days = toArray(program?.days);
+  const list = workoutsOfProgram(program, history);
+  const last = list.find((w:any)=>days.some((d:any)=>d.name === w.dayName)) || null;
+  const lastIdx = last ? days.findIndex((d:any)=>d.name === last.dayName) : -1;
+  return {sessions:list.length, last, lastDayIndex:lastIdx, nextDayIndex: days.length ? (lastIdx + 1) % days.length : 0};
+}
+/** Prossimo allenamento: della scheda attiva se scelta, altrimenti della scheda usata per ultima. */
+export function nextWorkoutFor(bundle:any, history:any[], activeProgramId:string = '') {
+  const programs = toArray(bundle?.programs);
+  if (!programs.length) return null;
+  let pIdx = activeProgramId ? programs.findIndex((p:any)=>p.id === activeProgramId) : -1;
+  if (pIdx < 0) {
+    const same = (w:any, p:any) => (!!w.programId && p.id === w.programId) || (!!w.programTitle && p.title === w.programTitle);
+    const last = toArray(history).filter((h:any)=>h?.kind==='workout').sort((a:any,b:any)=>new Date(b.date).getTime()-new Date(a.date).getTime())
+      .find((w:any)=>programs.some((p:any)=>same(w, p) && toArray(p.days).some((d:any)=>d.name === w.dayName)));
+    pIdx = last ? programs.findIndex((p:any)=>same(last, p) && toArray(p.days).some((d:any)=>d.name === last.dayName)) : 0;
+    if (pIdx < 0) pIdx = 0;
+  }
+  const pr = programProgress(programs[pIdx], history);
+  return {programIndex:pIdx, dayIndex:pr.nextDayIndex, last:pr.last};
+}
+
+export function trackingLabel(ex:any) {
+  const mode = txt(ex?.tracking?.mode,'weight_reps');
+  if (mode==='weight_reps') return 'Peso + ripetizioni';
+  if (mode==='reps') return 'Ripetizioni';
+  if (mode==='duration') return 'Tempo';
+  if (mode==='distance_time') return 'Distanza + tempo';
+  if (mode==='rounds_time') return 'Round + tempo';
+  return mode;
+}
+
+/** Riassunto leggibile della serie migliore di un log, per storico e liste. */
+export function bestSetSummary(log:any, mode:string = 'weight_reps') {
+  const work = toArray(log).filter(isWorkSet);
+  if (!work.length) return '-';
+  const m = txt(mode || work[0]?.trackingMode, 'weight_reps');
+  if (m === 'weight_reps') {
+    const top = work.reduce((a:any,x:any)=>(!a || setWeightValue(x)>setWeightValue(a) || (setWeightValue(x)===setWeightValue(a) && setRepsValue(x)>setRepsValue(a))) ? x : a, null);
+    return `${work.length} × · top ${setWeightValue(top)||'-'} kg × ${setRepsValue(top)||'-'}`;
+  }
+  if (m === 'reps') return `${work.length} × · max ${Math.max(...work.map(setRepsValue))} rip.`;
+  if (m === 'duration') return `${work.length} × · max ${fmt(Math.max(...work.map(setDurationValue)))}`;
+  if (m === 'distance_time') return `${Math.max(...work.map(setDistanceValue))} km · ${fmt(Math.max(...work.map(setDurationValue)))}`;
+  if (m === 'rounds_time') return `${Math.max(...work.map(setRoundsValue))} round · ${fmt(Math.max(...work.map(setDurationValue)))}`;
+  return `${work.length} serie`;
+}
+
+// ---------- Calcolatori ----------
+export function warmupList(workWeight:any) {
+  const w = parseWeight(workWeight) || 0;
+  if (!w) return ['Inserisci il peso di lavoro'];
+  const r = (p:number) => Math.round(w*p/2.5)*2.5;
+  return [`${r(0.4)} kg × 8`, `${r(0.55)} kg × 5`, `${r(0.7)} kg × 3`, `${r(0.85)} kg × 1`, `${w} kg → lavoro`];
+}
+export function plateList(totalWeight:any, barWeight:any) {
+  const total = parseWeight(totalWeight) || 0;
+  const bar = parseWeight(barWeight) || 20;
+  if (total <= bar) return ['Il peso totale deve superare il bilanciere'];
+  let side = (total - bar) / 2;
+  const out:string[] = [];
+  [25,20,15,10,5,2.5,1.25].forEach(p=>{ const n = Math.floor((side+1e-9)/p); if (n) { out.push(`${n} × ${p} kg`); side -= n*p; } });
+  if (side > 0.01) out.push(`Residuo ${side.toFixed(2)} kg per lato`);
+  return out;
+}
+
+// ---------- Migrazione dati (v6 → v10 → v11) ----------
+// Porta qualsiasi stato salvato alla struttura corrente. Regola: non cancella mai dati sconosciuti.
+export const DATA_VERSION = 14;
+
+export function migrateState(saved:any) {
+  const s = saved && typeof saved === 'object' ? {...saved} : {};
+  let bundle = null;
+  try { bundle = s.bundle ? normalizeBundle(s.bundle) : null; } catch { bundle = s.bundle || null; }
+
+  const history = toArray(s.history).map((h:any, i:number) => {
+    if (!h || typeof h !== 'object') return h;
+    const x = {...h};
+    // v6: allenamenti senza "kind"
+    if (!x.kind) x.kind = Array.isArray(x.exercises) ? 'workout' : (Array.isArray(x.log) ? 'exercise' : 'note');
+    if (!x.id) x.id = `${x.kind}-${x.date || 'nodate'}-${i}`;
+    if (x.kind === 'exercise') {
+      if (!x.exerciseId) x.exerciseId = exerciseKey(x) || txt(x.exercise).toLowerCase();
+      if (!x.trackingMode) x.trackingMode = txt(x.log?.[0]?.trackingMode || x.record?.trackingMode, 'weight_reps');
+    }
+    if (x.kind === 'workout') {
+      x.exercises = toArray(x.exercises);
+      // gli allenamenti modificati in v10 perdevano la data: niente da recuperare, ma garantiamo i campi
+      if (!x.startedAt) x.startedAt = x.date;
+    }
+    return x;
+  }).filter(Boolean);
+
+  // v13: ogni sessione sa a quale scheda appartiene (programId), ricavato dal titolo se manca
+  const programs = toArray(bundle?.programs);
+  history.forEach((h:any) => {
+    if (h?.kind === 'workout' && !h.programId) {
+      const p = programs.find((x:any)=>x.title === h.programTitle);
+      if (p?.id) h.programId = p.id;
+    }
+  });
+
+  // v14: ogni sessione appartiene a un ambiente (palestra / crossfit)
+  history.forEach((h:any) => { if (h?.kind === 'workout' && !h.environment) h.environment = workoutEnv(h, programs); });
+
+  // Le voci "exercise" mancanti (backup parziali) vengono ricreate dagli allenamenti
+  const exerciseIds = new Set(history.filter((h:any)=>h.kind==='exercise').map((h:any)=>h.workoutId));
+  history.filter((h:any)=>h.kind==='workout' && !exerciseIds.has(h.id)).forEach((w:any) => {
+    toArray(w.exercises).forEach((e:any) => history.push(exerciseEntry(w, e)));
+  });
+
+  // v12: l'allenamento in corso non deve contenere testo nei campi numerici ("51 kg", "12-15")
+  let activeWorkout = s.activeWorkout && typeof s.activeWorkout === 'object' ? {...s.activeWorkout} : null;
+  if (activeWorkout) {
+    activeWorkout.blocks = toArray(activeWorkout.blocks).map((b:any)=>({...b, log: toArray(b.log).map((x:any)=>x?.done ? x : sanitizeLogEntry(x))}));
+  }
+
+  return {
+    ...s,
+    dataVersion: DATA_VERSION,
+    activeWorkout,
+    bundle,
+    history: sortByDateDesc(history),
+    calendar: s.calendar && typeof s.calendar === 'object' ? s.calendar : {},
+    bodyMetrics: toArray(s.bodyMetrics),
+    progressPhotos: toArray(s.progressPhotos)
+  };
+}
+
+export function exerciseEntry(workout:any, e:any) {
+  return {
+    id: `${workout.id}-${e.id}`,
+    kind: 'exercise',
+    workoutId: workout.id,
+    date: workout.date,
+    programTitle: workout.programTitle,
+    dayName: workout.dayName,
+    exercise: e.exerciseName,
+    exerciseId: exerciseKey(e),
+    equipment: e.equipmentName,
+    type: e.type,
+    wod: e.wod || null,
+    programId: workout.programId || '',
+    muscles: toArray(e.targetMuscles),
+    trackingMode: txt(e?.tracking?.mode, 'weight_reps'),
+    targetReps: txt(e?.reps),
+    log: toArray(e.log)
+  };
+}
+
+export function sortByDateDesc(list:any[]) {
+  return [...list].sort((a:any,b:any)=>new Date(b?.date||0).getTime() - new Date(a?.date||0).getTime());
+}
+
+/** Unisce storici senza duplicati (stesso id = stessa voce; vince quella già presente). */
+export function mergeHistory(current:any[], incoming:any[]) {
+  const map = new Map<string, any>();
+  [...toArray(current), ...toArray(incoming)].forEach((x:any, i:number) => {
+    const key = txt(x?.id || `${x?.kind||'log'}-${x?.date||i}-${x?.exercise||x?.dayName||''}`);
+    if (!map.has(key)) map.set(key, x);
+  });
+  return sortByDateDesc(Array.from(map.values()));
+}
+
+export function flattenBlocksAll(b:any) { return toArray(b?.programs).flatMap((p:any)=>flattenBlocks(p)); }
+
+/** Durata stimata di un giorno di scheda (minuti), WOD compresi. */
+export function estimateDayMinutes(blocks:any[]) {
+  const sec = toArray(blocks).reduce((a:number, b:any) => {
+    const w = b?.wod;
+    if (w) {
+      const work = w.format === 'amrap' || w.format === 'emom' ? w.minutes*60
+        : w.format === 'for_time' ? (w.capMinutes || 15)*60*0.8
+        : w.format === 'tabata' || w.format === 'intervals' ? w.rounds*(w.workSec + w.restSec)
+        : (w.rounds || 1) * 150;
+      return a + work + num(b.restSeconds, 0);
+    }
+    if (Number(b?.targetDurationSec) > 0 && Number(b?.sets) <= 1) return a + Number(b.targetDurationSec) + 60;
+    return a + Math.max(1, num(b?.sets, 3)) * (45 + num(b?.restSeconds, 60));
+  }, 0);
+  return Math.round(sec / 60);
+}
+
+// ---------- Ambienti: Palestra / CrossFit ----------
+export type Env = 'palestra' | 'crossfit';
+export const ENVS:Env[] = ['palestra', 'crossfit'];
+/** Ambiente di una scheda: esplicito (environment) o dedotto da stile/titolo/WOD. */
+export function programEnv(p:any):Env {
+  const e = txt(p?.environment).toLowerCase();
+  if (e === 'palestra' || e === 'crossfit') return e as Env;
+  if (/funzional|crossfit|metcon|wod|hiit|functional/i.test(`${txt(p?.style)} ${txt(p?.title)}`)) return 'crossfit';
+  const blocks = toArray(p?.days).flatMap((d:any)=>toArray(d?.blocks));
+  const wods = blocks.filter((b:any)=>b?.wod || ['amrap','emom','for_time','tabata'].includes(txt(b?.type).toLowerCase())).length;
+  return blocks.length && wods / blocks.length >= 0.25 ? 'crossfit' : 'palestra';
+}
+export function workoutEnv(w:any, programs:any[] = []):Env {
+  const e = txt(w?.environment);
+  if (e === 'palestra' || e === 'crossfit') return e as Env;
+  const p = toArray(programs).find((x:any)=>w?.programId ? x.id === w.programId : x.title === w?.programTitle);
+  if (p) return programEnv(p);
+  return toArray(w?.exercises).some((x:any)=>x?.wod) ? 'crossfit' : 'palestra';
+}
+/** Storico del solo ambiente scelto (sessioni + voci esercizio collegate). */
+export function historyForEnv(history:any[], bundle:any, env:Env) {
+  const programs = toArray(bundle?.programs);
+  const envOf = new Map<string, Env>();
+  toArray(history).forEach((h:any)=>{ if (h?.kind === 'workout') envOf.set(h.id, workoutEnv(h, programs)); });
+  return toArray(history).filter((h:any)=>{
+    if (h?.kind === 'workout') return envOf.get(h.id) === env;
+    if (h?.kind === 'exercise') return (envOf.get(h.workoutId) ?? (h.wod ? 'crossfit' : 'palestra')) === env;
+    return true;
+  });
+}
