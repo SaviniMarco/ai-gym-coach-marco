@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.18.0 — 2026-12-11
+- **Cronometro per gli esercizi a tempo** (plank, cardio, circuiti): pulsante "Avvia timer" e ▶ su ogni serie. 3″ di preparazione con voce, conto alla rovescia grande, pausa, ±10″, avviso a 10″. A fine tempo vibra, dice "Tempo!", segna la serie e parte il recupero. Senza tempo obiettivo fa da cronometro libero; "Stop e salva" registra il tempo fatto. Notifica anche a schermo bloccato.
+- **Tempo in secondi:** basta scrivere `45`. Valgono anche `1:30`, `1.30` e `1,30`. Tastiera numerica.
+- **Esercizi saltati:** un esercizio lasciato senza serie (macchina occupata) è segnato nella barra in alto e in un avviso. Finito l'esercizio in corso, "Succ." diventa "Saltato: …" e riporta al primo saltato; "Termina" compare solo quando non resta niente.
+- **Peso suggerito:** la prima volta il kg della scheda, poi sempre l'ultimo peso usato, serie per serie. Il peso di progressione resta visibile nel box "SUGGERITO". Durante lo scarico automatico vale il peso di scarico.
+- **Kg di esempio obbligatori nella scheda:** il brief per ChatGPT e la richiesta "Rigenera" chiedono un targetWeight numerico per ogni esercizio peso + ripetizioni (alternative comprese). All'import e in Schede compare un avviso per gli esercizi senza kg e mai fatti, con il pulsante "Rigenera scheda con i kg".
+- **Prossimo allenamento più affidabile:** la rotazione riconosce la scheda anche se è stata reimportata (stesso titolo, id diverso). Ogni nuovo giorno la selezione torna da sola al giorno successivo all'ultimo fatto. Nella schermata Allenamento il prossimo giorno è evidenziato.
+- Import "Aggiungi": gli id di scheda duplicati vengono resi univoci.
+
 ## v0.17.0 — 2026-12-06
 - **Due ambienti separati, Palestra e CrossFit:** interruttore in cima alla Home.
   - Ogni ambiente ha le sue schede, la sua scheda in uso, il suo prossimo allenamento, lo storico, i record, i grafici, il report e il calendario fatto.

@@ -84,6 +84,17 @@ Legenda: ✅ fatto · 🟡 parziale · ⬜ da fare · 📱 da verificare sul tel
 | Schede, storico, record, report separati per ambiente | ✅ | `programEnv`, `workoutEnv`, `historyForEnv` (testati) |
 | Colore per ambiente | ✅ | `themeAccentCrossfit` |
 
+## v0.18 — Correzioni dal campo (11/12)
+
+| Voce | Stato | Note |
+|---|---|---|
+| Cronometro per serie a tempo | ✅ 📱 | `newSetClock`/`setClockView` (puri, testati) + `SetClockPanel` |
+| Tempo scritto in secondi ("45") | ✅ | `parseDurationInput`, tastiera numerica |
+| Ritorno agli esercizi saltati | ✅ | `nextExerciseIndex`, `skippedBefore` (testati) |
+| Peso: scheda la prima volta, poi ultimo usato | ✅ | `suggestedWeightFor`, `setWeightHint` (testati) |
+| Kg di esempio obbligatori nella scheda | ✅ | Brief + avviso import/Schede (`missingWeight`) |
+| Prossimo giorno anche dopo reimport della scheda | ✅ | `workoutsOfProgram` per id o titolo |
+
 ## Bug noti / da verificare sul telefono
 
 - 📱 Permesso notifiche al primo avvio del timer (Android 13+). Se negato, il timer funziona lo stesso ma senza notifica a schermo bloccato.

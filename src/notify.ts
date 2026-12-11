@@ -30,13 +30,13 @@ async function setup() {
   return ready;
 }
 
-export async function scheduleRestEnd(seconds:number, body:string) {
+export async function scheduleRestEnd(seconds:number, body:string, title:string = '⏱ Recupero finito') {
   await cancelRestEnd();
   if (seconds < 5) return;
   if (!(await setup())) return;
   try {
     scheduledId = await Notifications.scheduleNotificationAsync({
-      content:{title:'⏱ Recupero finito', body, sound:'default'},
+      content:{title, body, sound:'default'},
       trigger:{type:Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds:Math.round(seconds), channelId:CHANNEL}
     });
   } catch { scheduledId = null; }

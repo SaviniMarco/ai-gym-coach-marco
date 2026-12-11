@@ -63,7 +63,7 @@
                   ],
                   "sets": 4,
                   "reps": "8-10",
-                  "targetWeight": "",
+                  "targetWeight": "40",
                   "restSeconds": 90,
                   "tracking": {
                     "mode": "weight_reps"

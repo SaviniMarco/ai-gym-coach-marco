@@ -298,6 +298,33 @@ export function RestBar({seconds, finished, onAdd, onSkip, onOpen}:any) {
   </TouchableOpacity>;
 }
 
+// ---------- Cronometro serie a tempo ----------
+/** Pannello grande del cronometro: 3″ di preparazione, conto alla rovescia (o cronometro libero), pausa, +/−10″, stop. */
+export function SetClockPanel({clock, view, onPause, onResume, onAdd, onStop, onCancel}:any) {
+  if (!clock) return null;
+  const prep = view.phase === 'prep';
+  const paused = !!clock.pausedAt;
+  const big = prep ? String(view.seconds) : fmt(view.seconds);
+  const label = prep ? 'Pronti…' : paused ? 'In pausa' : clock.target ? `mancano · obiettivo ${fmt(clock.target)}` : 'cronometro';
+  return <View style={{marginTop:12, padding:14, borderRadius:16, backgroundColor:C.surface2, borderWidth:2, borderColor:C.accent}}>
+    <Text style={S.tiny}>{clock.name.toUpperCase()} · SERIE {clock.set+1}</Text>
+    <Text style={{fontSize:64, fontWeight:'900', color:prep ? C.warnText : C.accent, textAlign:'center', fontVariant:['tabular-nums']}}>{big}</Text>
+    <Text style={[S.muted,{textAlign:'center'}]}>{label}</Text>
+    {!!clock.target && <View style={{height:8, borderRadius:4, backgroundColor:C.border, marginTop:10, overflow:'hidden'}}>
+      <View style={{height:8, width:`${Math.round(view.progress*100)}%`, backgroundColor:C.accent}} />
+    </View>}
+    <View style={[S.rowNoWrap,{marginTop:12}]}>
+      <Btn flex small variant="secondary" icon={paused ? 'play' : 'pause'} text={paused ? 'Riprendi' : 'Pausa'} onPress={paused ? onResume : onPause} />
+      <Btn flex small variant="secondary" text="−10″" onPress={()=>onAdd(-10)} />
+      <Btn flex small variant="secondary" text="+10″" onPress={()=>onAdd(10)} />
+    </View>
+    <View style={S.rowNoWrap}>
+      <Btn flex small icon="checkmark" text={prep ? 'Stop' : `Stop e salva ${fmt(view.elapsed)}`} onPress={onStop} />
+      <Btn flex small variant="ghost" icon="close" text="Annulla" onPress={onCancel} />
+    </View>
+  </View>;
+}
+
 // ---------- Tabella serie (una riga per serie) ----------
 const BADGE:any = {warmup:'R', drop:'D', failure:'C'};
 const BADGE_COLOR:any = {warmup:C.warnText, drop:C.violet, failure:C.danger};
@@ -318,15 +345,17 @@ export function setColumns(mode:string) {
   return [{key:'weightKg', label:'KG', hint:'hintWeight'}, {key:'reps', label:'RIP.', hint:'hintReps'}];
 }
 
-export function SetTable({mode, log, prevText, showRpe, onUpdate, onToggle, onCycle, onCopyPrev}:any) {
+export function SetTable({mode, log, prevText, showRpe, onUpdate, onToggle, onCycle, onCopyPrev, onTimer, timerSet = -1}:any) {
   const cols = setColumns(mode);
+  const timed = !!onTimer && cols.some((c:any)=>c.duration);
   let n = 0;
   return <View>
     <View style={S.setHead}>
       <Text style={[S.setHeadText,{width:30}]}>#</Text>
       <Text style={[S.setHeadText,{width:66}]}>PRIMA</Text>
-      {cols.map((c:any)=><Text key={c.key} style={[S.setHeadText,{flex:1}]}>{c.label}</Text>)}
+      {cols.map((c:any)=><Text key={c.key} style={[S.setHeadText,{flex:1}]}>{c.duration ? 'TEMPO (sec)' : c.label}</Text>)}
       {showRpe && <Text style={[S.setHeadText,{width:44}]}>RPE</Text>}
+      {timed && <View style={{width:44}} />}
       <View style={{width:44}} />
     </View>
     {toArray(log).map((x:any, i:number)=>{
@@ -339,10 +368,13 @@ export function SetTable({mode, log, prevText, showRpe, onUpdate, onToggle, onCy
         <TouchableOpacity style={S.prevCell} disabled={!prev || x.done} onPress={()=>onCopyPrev(i)} hitSlop={4}>
           <Text style={S.prevText} numberOfLines={1}>{prev || '—'}</Text>
         </TouchableOpacity>
-        {cols.map((c:any)=><Cell key={c.key} value={x[c.key]} hint={x[c.hint]} done={x.done} keyboard={c.duration ? 'numbers-and-punctuation' : 'decimal-pad'}
+        {cols.map((c:any)=><Cell key={c.key} value={x[c.key]} hint={x[c.hint]} done={x.done} keyboard="decimal-pad"
           onChange={(v:string)=>onUpdate(i, c.key, v)}
           onBlur={c.duration ? ()=>{ const s = parseDurationInput(x[c.key]); if (txt(x[c.key]).trim()) onUpdate(i, c.key, s ? fmt(s) : ''); } : undefined} />)}
         {showRpe && <TextInput selectTextOnFocus keyboardType="number-pad" maxLength={3} value={txt(x.rpe)} placeholder="–" placeholderTextColor={C.faint} onChangeText={(v:string)=>onUpdate(i,'rpe',v)} style={[S.cellInput,{flex:0,width:44,fontSize:15}]} />}
+        {timed && <TouchableOpacity onPress={()=>onTimer(i)} disabled={x.done} style={[S.checkBtn, {marginRight:4}, timerSet===i && {backgroundColor:C.accent}, x.done && {opacity:0.3}]} accessibilityLabel="Avvia cronometro">
+          <Icon name={timerSet===i ? 'stop' : 'play'} size={22} color={timerSet===i ? C.accentInk : C.accent} />
+        </TouchableOpacity>}
         <TouchableOpacity onPress={()=>onToggle(i)} style={[S.checkBtn, x.done && S.checkBtnDone]} accessibilityLabel="Serie fatta">
           <Icon name="checkmark" size={24} color={x.done ? C.accentInk : C.muted} />
         </TouchableOpacity>

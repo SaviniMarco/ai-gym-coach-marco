@@ -360,3 +360,90 @@ test('ambienti Palestra / CrossFit separati', () => {
   assert.equal(m.history.find((x:any)=>x.id==='b').environment, 'crossfit');
   assert.equal(m.dataVersion, 14);
 });
+
+// ---------- v0.18: tempo, cronometro, esercizi saltati, peso suggerito, rotazione ----------
+import { nextExerciseIndex, skippedBefore, setWeightHint, suggestedWeightFor, missingWeight, newSetClock, setClockView, pauseSetClock, resumeSetClock, workoutsOfProgram, cleanDuration } from '../src/logic.ts';
+
+test('tempo: basta scrivere i secondi, accetta anche m:ss, m.ss e m,ss', () => {
+  assert.equal(parseDurationInput('45'), 45);
+  assert.equal(parseDurationInput('1.30'), 90);
+  assert.equal(parseDurationInput('1,30'), 90);
+  assert.equal(parseDurationInput('00:45'), 45);
+  assert.equal(cleanDuration('45'), '00:45');
+  assert.equal(cleanDuration('1,30'), '01:30');
+});
+
+const blk = (done:boolean[]) => ({log: done.map(d=>({done:d}))});
+test('esercizi saltati: finito l’esercizio, "Succ." torna al primo saltato', () => {
+  // 0 saltato, 1 saltato, 2 finito → torna a 0
+  let b = [blk([false,false]), blk([false]), blk([true,true]), blk([false])];
+  assert.deepEqual(skippedBefore(b, 2), [0, 1]);
+  assert.equal(nextExerciseIndex(b, 2), 0);
+  // finito anche lo 0 → va all'altro saltato (1)
+  b = [blk([true,true]), blk([false]), blk([true,true]), blk([false])];
+  assert.equal(nextExerciseIndex(b, 0), 1);
+  // finito l'1 → nessun saltato prima, va al 3
+  b = [blk([true,true]), blk([true]), blk([true,true]), blk([false])];
+  assert.equal(nextExerciseIndex(b, 1), 3);
+  // salto anche il corrente (non finito) → va avanti, non indietro
+  b = [blk([false]), blk([false]), blk([false])];
+  assert.equal(nextExerciseIndex(b, 1), 2);
+  // ultimo esercizio, finito, con saltati → torna al saltato invece di "Termina"
+  b = [blk([false]), blk([true])];
+  assert.equal(nextExerciseIndex(b, 1), 0);
+  // tutto fatto → -1 (Termina)
+  b = [blk([true]), blk([true])];
+  assert.equal(nextExerciseIndex(b, 1), -1);
+  // esercizio iniziato a metà non è "saltato"
+  b = [blk([true,false]), blk([true])];
+  assert.deepEqual(skippedBefore(b, 1), []);
+});
+
+test('peso suggerito: la prima volta dalla scheda, poi sempre l’ultimo peso usato', () => {
+  const block = {id:'lp', sets:3, reps:'8-10', targetWeight:'110', tracking:{mode:'weight_reps'}};
+  assert.equal(suggestedWeightFor(block, {}), '110', 'prima volta: kg della scheda');
+  assert.equal(defaultLogFor(block, {}, [])[0].hintWeight, '110');
+  // dopo una seduta: l'ultimo peso, NON il peso di progressione
+  const records = {lp:{lastWeight:120, nextSuggestedWeight:'123', deload:false}};
+  assert.equal(suggestedWeightFor(block, records), '120');
+  const prev = [set(115,10), set(120,9), set(120,8)];
+  const log = defaultLogFor(block, records, prev);
+  assert.deepEqual(log.map((x:any)=>x.hintWeight), ['115','120','120'], 'serie per serie come l’ultima volta');
+  // più serie di prima: ripete l'ultima
+  assert.equal(setWeightHint(block, records, prev, 5), '120');
+  // seduta di scarico: vale il peso di scarico
+  assert.equal(suggestedWeightFor(block, {lp:{lastWeight:120, nextSuggestedWeight:'108', deload:true}}), '108');
+});
+
+test('scheda senza kg di esempio viene segnalata', () => {
+  assert.equal(missingWeight({tracking:{mode:'weight_reps'}, targetWeight:''}), true);
+  assert.equal(missingWeight({tracking:{mode:'weight_reps'}, targetWeight:'40'}), false);
+  assert.equal(missingWeight({tracking:{mode:'duration'}, targetWeight:''}), false);
+});
+
+test('cronometro serie: preparazione, conto alla rovescia, pausa', () => {
+  const t0 = 1_000_000;
+  const c = newSetClock(7, 0, 45, 'Plank', t0);
+  assert.equal(setClockView(c, t0 + 1000).phase, 'prep');
+  assert.equal(setClockView(c, t0 + 1000).seconds, 2);
+  const v = setClockView(c, t0 + 3000 + 15000);
+  assert.deepEqual([v.phase, v.seconds, v.elapsed], ['run', 30, 15]);
+  // pausa di 10 secondi: il tempo non scorre
+  const p = pauseSetClock(c, t0 + 3000 + 15000);
+  assert.equal(setClockView(p, t0 + 60000).seconds, 30);
+  const r = resumeSetClock(p, t0 + 3000 + 25000);
+  assert.equal(setClockView(r, t0 + 3000 + 25000 + 30000).phase, 'done');
+  // senza obiettivo conta in avanti
+  const free = newSetClock(0, 0, 0, 'X', t0);
+  assert.equal(setClockView(free, t0 + 3000 + 12000).seconds, 12);
+});
+
+test('rotazione: la scheda reimportata (id nuovo, stesso titolo) propone il giorno dopo l’ultimo fatto', () => {
+  const bundle = {programs:[{id:'nuovo-id', title:'IperGym', days:[{name:'1'},{name:'2'},{name:'3'}]}]};
+  const h = [{kind:'workout', date:'2026-12-09', programId:'vecchio-id', programTitle:'IperGym', dayName:'2'}];
+  assert.equal(workoutsOfProgram(bundle.programs[0], h).length, 1);
+  assert.equal(nextWorkoutFor(bundle, h).dayIndex, 2);
+  // dopo l'ultimo giorno si ricomincia dal primo
+  const h2 = [...h, {kind:'workout', date:'2026-12-10', programId:'nuovo-id', programTitle:'IperGym', dayName:'3'}];
+  assert.equal(nextWorkoutFor(bundle, h2).dayIndex, 0);
+});

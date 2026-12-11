@@ -15,7 +15,7 @@ import {
   formatDate, isWorkSet, localDateKey, logVolume, mergeHistory, migrateState, mondayKey, mondayOf, normalizeBundle, normalizeExercise,
   num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, serializeSet, setDistanceValue, setDurationValue,
   setRepsValue, setRoundsValue, setWeightValue, suggestedWeightFor, toArray, todayKey, trackingLabel, txt, warmupList, weekdayShort,
-  workoutVolume, flattenBlocksAll, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock
+  workoutVolume, flattenBlocksAll, nextExerciseIndex, skippedBefore, setClockView, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock
 } from '../logic';
 import * as Store from '../storage';
 import { cancelRestEnd, scheduleRestEnd } from '../notify';
@@ -26,7 +26,7 @@ import { catalogImageFor } from '../equipment';
 import { demoFrames } from '../demos';
 import { ACCENTS, BACKGROUNDS, C, S, applyTheme, isValidHex } from '../theme';
 import {
-  wodElapsed, WodPanel, BarList, Btn, Card, Chip, ChipRow, Collapsible, ColumnChart, Empty, HowTo, ExerciseCard, SetTable, TechSheet, VideoButtons, ExerciseImage, Field, Icon, Kpi, MuscleChips, RestBar,
+  SetClockPanel, wodElapsed, WodPanel, BarList, Btn, Card, Chip, ChipRow, Collapsible, ColumnChart, Empty, HowTo, ExerciseCard, SetTable, TechSheet, VideoButtons, ExerciseImage, Field, Icon, Kpi, MuscleChips, RestBar,
   SettingToggle, Sheet, TabBar, Warn, needsAlternatives
 } from '../components';
 
@@ -37,15 +37,16 @@ const SET_TYPE_LABEL:any = {work:'Lavoro', warmup:'Risc.', drop:'Drop', failure:
 const clone = (x:any) => JSON.parse(JSON.stringify(x));
 
 export function renderLive(ctx:any, ...args:any[]):any {
-  const {activeWorkout, addWarmups, adjustAll, adjustLiveSets, copyLastSession, copyPrevSession, currentIndex, cycleSetType, discardWorkout, editingWorkoutId, goToExercise, gym, live, moveLive, mutateLive, previousLogFor, program, programIndex, records, removeLive, setSheet, settings, startFreeWorkout, startTimer, startWorkout, stats, toggleSet, updateSet, wodStart, wodPause, wodReset, wodRound, wodExtra, wodFinish, showMove, wodRunOf} = ctx;
+  const {setClock, startSetClock, pauseClock, resumeClock, addClock, cancelClock, stopSetClock, next, activeWorkout, addWarmups, adjustAll, adjustLiveSets, copyLastSession, copyPrevSession, currentIndex, cycleSetType, discardWorkout, editingWorkoutId, goToExercise, gym, live, moveLive, mutateLive, previousLogFor, program, programIndex, records, removeLive, setSheet, settings, startFreeWorkout, startTimer, startWorkout, stats, toggleSet, updateSet, wodStart, wodPause, wodReset, wodRound, wodExtra, wodFinish, showMove, wodRunOf} = ctx;
   return ((function renderLive() {
     if (!activeWorkout) return <Card title="Allenamento">
       <Empty icon="barbell-outline" text="Nessun allenamento attivo." />
       {program && <>
         <Text style={S.sectionSub}>{program.title}</Text>
-        {toArray(program.days).map((d:any,i:number)=><TouchableOpacity key={i} style={S.listItem} onPress={()=>startWorkout(programIndex, i)}>
-          <View style={S.between}><View style={{flex:1}}><Text style={S.itemTitle}>{d.name}</Text><Text style={S.muted}>{toArray(d.blocks).length} esercizi</Text></View><Icon name="play-circle" size={30} color={C.accent} /></View>
-        </TouchableOpacity>)}
+        {toArray(program.days).map((d:any,i:number)=>{ const isNext = !!next && next.programIndex === programIndex && next.dayIndex === i;
+          return <TouchableOpacity key={i} style={[S.listItem, isNext && {borderColor:C.accent, borderWidth:2}]} onPress={()=>startWorkout(programIndex, i)}>
+          <View style={S.between}><View style={{flex:1}}>{isNext && <Text style={[S.tiny,{color:C.accent}]}>PROSSIMO{next?.last ? ` · ultimo fatto: ${next.last.dayName}` : ''}</Text>}<Text style={S.itemTitle}>{d.name}</Text><Text style={S.muted}>{toArray(d.blocks).length} esercizi</Text></View><Icon name="play-circle" size={30} color={C.accent} /></View>
+        </TouchableOpacity>; })}
       </>}
       <View style={S.row}><Btn flex variant="secondary" icon="flash-outline" text="Allenamento libero" onPress={startFreeWorkout} /></View>
     </Card>;
@@ -56,7 +57,16 @@ export function renderLive(ctx:any, ...args:any[]):any {
     const prevWork = toArray(prevLog).filter((x:any)=>x.setType !== 'warmup');
     const exDone = ex && toArray(ex.log).length > 0 && toArray(ex.log).every((x:any)=>x.done);
     const isLast = currentIndex >= activeWorkout.blocks.length - 1;
+    const skipped = skippedBefore(activeWorkout.blocks, currentIndex);
+    const nextIdx = nextExerciseIndex(activeWorkout.blocks, currentIndex);
+    const goBack = nextIdx >= 0 && nextIdx < currentIndex;
+    const succIdx = nextIdx >= 0 ? nextIdx : (!isLast ? currentIndex + 1 : -1);
+    const clockHere = setClock && setClock.ex === currentIndex;
+    const clockView = setClock ? setClockView(setClock) : null;
     const mode = txt(ex?.tracking?.mode, 'weight_reps');
+    const timedMode = !!ex && !ex.wod && ['duration','distance_time','rounds_time'].includes(mode);
+    const nextTimed = timedMode ? toArray(ex.log).findIndex((x:any)=>!x.done) : -1;
+    const nextTarget = nextTimed >= 0 ? (parseDurationInput(ex.log[nextTimed]?.durationSec) || parseDurationInput(ex.log[nextTimed]?.hintDuration)) : 0;
     const prevText = (i:number) => {
       const p = prevWork[i]; if (!p) return '';
       if (mode==='weight_reps') return `${setWeightValue(p)||'-'}×${setRepsValue(p)||'-'}`;
@@ -79,12 +89,14 @@ export function renderLive(ctx:any, ...args:any[]):any {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginBottom:10}} keyboardShouldPersistTaps="handled">
         {activeWorkout.blocks.map((b:any,i:number)=>{ const all = toArray(b.log).length && toArray(b.log).every((x:any)=>x.done);
           return <TouchableOpacity key={b.id+'-'+i} onPress={()=>goToExercise(i)} style={[S.jump, all && S.jumpDone, i===currentIndex && S.jumpActive]}>
-            {all ? <Icon name="checkmark-circle" size={14} color={i===currentIndex ? C.accentInk : C.accent} /> : null}
+            {all ? <Icon name="checkmark-circle" size={14} color={i===currentIndex ? C.accentInk : C.accent} /> : skipped.includes(i) ? <Icon name="return-up-back" size={14} color={C.warnText} /> : null}
             <Text style={[S.jumpText, i===currentIndex && S.jumpTextActive]} numberOfLines={1}>{i+1}. {b.exerciseName}</Text>
           </TouchableOpacity>; })}
         <TouchableOpacity onPress={()=>setSheet({type:'picker', action:'add'})} style={S.jump}><Icon name="add" size={16} color={C.accent} /><Text style={S.jumpText}>Esercizio</Text></TouchableOpacity>
       </ScrollView>
   
+      {skipped.length > 0 && <Warn icon="return-up-back" text={`Saltati: ${skipped.map((k:number)=>activeWorkout.blocks[k].exerciseName).join(', ')}. Finito questo esercizio, "Succ." ti riporta lì.`} />}
+      {setClock && !clockHere && <TouchableOpacity onPress={()=>goToExercise(setClock.ex)}><Warn icon="timer-outline" text={`Cronometro in corso: ${setClock.name}, serie ${setClock.set+1} · ${clockView?.phase==='prep' ? 'parte tra ' + clockView.seconds : fmt(clockView?.seconds || 0)}. Tocca per tornarci.`} /></TouchableOpacity>}
       {!ex ? <Card><Empty icon="add-circle-outline" text="Aggiungi il primo esercizio." /><Btn icon="add" text="Scegli dalla libreria" onPress={()=>setSheet({type:'picker', action:'add'})} /></Card> :
       <Card>
         <ExerciseImage block={ex} big />
@@ -116,9 +128,12 @@ export function renderLive(ctx:any, ...args:any[]):any {
   
         {!!ex.wod && <WodPanel block={ex} run={wodRunOf(ex)} onStart={wodStart} onPause={wodPause} onReset={wodReset} onRound={wodRound} onExtra={wodExtra} onFinish={wodFinish} onShowMove={showMove} />}
         {!!ex.wod && <Text style={[S.tiny,{marginTop:10}]}>Punteggio registrato (modificabile):</Text>}
+        {timedMode && clockHere && <SetClockPanel clock={setClock} view={clockView} onPause={pauseClock} onResume={resumeClock} onAdd={addClock} onStop={()=>stopSetClock(true)} onCancel={cancelClock} />}
+        {timedMode && !setClock && nextTimed >= 0 && <Btn icon="stopwatch-outline" style={{marginTop:12}} text={`Avvia timer · serie ${nextTimed+1}${nextTarget ? ` · ${fmt(nextTarget)}` : ' (cronometro)'}`} onPress={()=>startSetClock(nextTimed)} />}
         <SetTable mode={mode} log={ex.log} prevText={prevText} showRpe={settings.showRpe}
-          onUpdate={updateSet} onToggle={toggleSet} onCycle={cycleSetType} onCopyPrev={copyPrevSession} />
-        <Text style={[S.tiny,{marginTop:4}]}>Il grigio è il valore suggerito: tocca ✓ per usarlo, oppure scrivi il tuo. Tocca il numero per riscaldamento/drop/cedimento, tocca “prima” per copiare l’ultima volta.</Text>
+          onUpdate={updateSet} onToggle={toggleSet} onCycle={cycleSetType} onCopyPrev={copyPrevSession}
+          onTimer={timedMode ? startSetClock : undefined} timerSet={clockHere ? setClock.set : -1} />
+        <Text style={[S.tiny,{marginTop:4}]}>{timedMode ? 'Tempo: scrivi solo i secondi (45) oppure minuti e secondi (1.30 o 1:30). ▶ avvia il cronometro della serie: a fine tempo vibra, segna la serie e parte il recupero. ' : ''}Il grigio è il valore suggerito: tocca ✓ per usarlo, oppure scrivi il tuo. Tocca il numero per riscaldamento/drop/cedimento, tocca “prima” per copiare l’ultima volta.</Text>
   
         <View style={S.row}>
           <Btn small variant="secondary" icon="add" text="Serie" onPress={()=>adjustLiveSets(1)} />
@@ -155,12 +170,12 @@ export function renderLive(ctx:any, ...args:any[]):any {
   
       <View style={S.rowNoWrap}>
         <Btn flex variant="secondary" icon="chevron-back" text="Prec." disabled={currentIndex===0} onPress={()=>goToExercise(currentIndex-1)} />
-        {isLast || !ex
+        {succIdx < 0 || !ex
           ? <Btn flex icon="flag" text="Termina" onPress={()=>setSheet({type:'finish'})} />
-          : <Btn flex variant={exDone ? 'primary' : 'secondary'} icon="chevron-forward" text="Succ." onPress={()=>goToExercise(currentIndex+1)} />}
+          : <Btn flex variant={exDone ? 'primary' : 'secondary'} icon={goBack ? 'return-up-back' : 'chevron-forward'} text={goBack ? `Saltato: ${activeWorkout.blocks[succIdx].exerciseName}` : 'Succ.'} onPress={()=>goToExercise(succIdx)} />}
       </View>
       <View style={S.rowNoWrap}>
-        {!isLast && ex && <Btn flex variant="ghost" icon="flag-outline" text="Termina" onPress={()=>setSheet({type:'finish'})} />}
+        {succIdx >= 0 && ex && <Btn flex variant="ghost" icon="flag-outline" text="Termina" onPress={()=>setSheet({type:'finish'})} />}
         <Btn flex variant="danger" icon="close" text={editingWorkoutId ? 'Annulla modifica' : 'Abbandona'} onPress={discardWorkout} />
       </View>
     </View>;

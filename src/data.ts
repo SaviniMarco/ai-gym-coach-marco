@@ -1,6 +1,6 @@
 // Dati statici: brief per ChatGPT Coach e libreria esercizi di base.
 
-export const VERSION = 'v17.0';
+export const VERSION = 'v18.0';
 export const STORE_KEY = 'AI_GYM_COACH_MARCO_V6';
 
 export const DEFAULT_SETTINGS = {weeklyGoal:3, autoRest:true, timerHaptics:true, timerNotification:true, keepAwake:true, confirmFinish:true, defaultRestSeconds:90, showRpe:false, themeAccent:'lime', themeBg:'grafite', voice:true, supersetGuide:true, offlineImages:true, gymEquipment:{}, lastReportSeen:'', environment:'palestra', activeProgramByEnv:{}, themeAccentCrossfit:'arancio'};
@@ -74,12 +74,12 @@ export const EMPTY_REQUEST = {
       'imageUrl e localImageUri possono restare vuoti',
       'tracking.mode deve essere uno tra weight_reps, reps, duration, distance_time, rounds_time',
       'i valori numerici reali vengono registrati separatamente: peso in kg, ripetizioni, secondi, km o round',
-      'targetWeight può essere testo descrittivo ma deve contenere solo il riferimento di programmazione, non note operative',
+      'targetWeight è OBBLIGATORIO per ogni esercizio e alternativa con tracking.mode weight_reps: un peso di esempio in kg per la prima seduta, stimato su livello, peso corporeo e attrezzo (l’app lo suggerisce la prima volta, poi propone l’ultimo peso usato)',
       'ogni esercizio principale deve avere almeno 3 alternatives',
       'ogni alternativa deve indicare id, exerciseName, equipmentName, targetMuscles, sets, reps, restSeconds, tracking e reason',
       'le alternative devono allenare lo stesso pattern/muscolo e poter essere usate se attrezzo occupato o non disponibile',
       'reps può restare un range di programmazione tipo 8-10, ma il live workout registra un numero effettivo separato',
-      'targetWeight deve essere SOLO un numero in kg (es. 40) oppure vuoto: niente testo, niente unità, niente frasi tipo "carico di prova"',
+      'targetWeight deve essere SOLO un numero in kg (es. 40): niente testo, niente unità, niente frasi tipo "carico di prova"; vuoto solo per corpo libero, tempo, distanza o round',
       'le alternative vanno SOLO nell’array alternatives, mai scritte dentro execution o notes',
       'execution contiene solo la tecnica (max 2-3 frasi); i link video vanno in videoUrl; indicazioni di carico/RIR vanno in notes (1 frase)',
       'i giorni vanno in ordine di esecuzione: l’app propone automaticamente il giorno successivo all’ultimo fatto',
@@ -124,8 +124,8 @@ export const EMPTY_REQUEST = {
             notes: 'RPE 7, lascia 2 ripetizioni di margine.',
             supersetGroup: '',
             alternatives: [
-              { id:'push-chest-press-panatta', exerciseName:'Chest Press Panatta', equipmentName:'Chest Press Panatta', targetMuscles:['Petto','Tricipiti','Spalle'], sets:4, reps:'8-10', targetWeight:'', restSeconds:90, tracking:{mode:'weight_reps'}, reason:'Usa se la macchina principale è occupata.' },
-              { id:'push-dumbbell-press', exerciseName:'Distensioni manubri su panca', equipmentName:'Panca + manubri', targetMuscles:['Petto','Tricipiti','Spalle'], sets:4, reps:'8-10', targetWeight:'', restSeconds:90, tracking:{mode:'weight_reps'}, reason:'Alternativa a pesi liberi con stesso pattern di spinta.' },
+              { id:'push-chest-press-panatta', exerciseName:'Chest Press Panatta', equipmentName:'Chest Press Panatta', targetMuscles:['Petto','Tricipiti','Spalle'], sets:4, reps:'8-10', targetWeight:'40', restSeconds:90, tracking:{mode:'weight_reps'}, reason:'Usa se la macchina principale è occupata.' },
+              { id:'push-dumbbell-press', exerciseName:'Distensioni manubri su panca', equipmentName:'Panca + manubri', targetMuscles:['Petto','Tricipiti','Spalle'], sets:4, reps:'8-10', targetWeight:'16', restSeconds:90, tracking:{mode:'weight_reps'}, reason:'Alternativa a pesi liberi con stesso pattern di spinta.' },
               { id:'push-pushup', exerciseName:'Push-up', equipmentName:'Corpo libero', targetMuscles:['Petto','Tricipiti','Spalle'], sets:4, reps:'10-15', targetWeight:'corpo libero', restSeconds:60, tracking:{mode:'reps'}, reason:'Usa se non sono disponibili macchine o panche.' }
             ],
             circuit: []

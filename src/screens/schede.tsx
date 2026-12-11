@@ -15,7 +15,7 @@ import {
   formatDate, isWorkSet, localDateKey, logVolume, mergeHistory, migrateState, mondayKey, mondayOf, normalizeBundle, normalizeExercise,
   num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, serializeSet, setDistanceValue, setDurationValue,
   setRepsValue, setRoundsValue, setWeightValue, suggestedWeightFor, toArray, todayKey, trackingLabel, txt, warmupList, weekdayShort,
-  workoutVolume, flattenBlocksAll, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, programEnv
+  workoutVolume, flattenBlocksAll, missingWeight, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, programEnv
 } from '../logic';
 import * as Store from '../storage';
 import { cancelRestEnd, scheduleRestEnd } from '../notify';
@@ -40,6 +40,7 @@ export function renderSchede(ctx:any, ...args:any[]):any {
   const {addAlt, addCircuit, addDay, addExercise, blocks, bundle, calendar, day, dayIndex, deleteAlt, deleteCircuit, deleteDay, deleteExercise, deleteProgram, duplicateDay, duplicateExercise, duplicateProgram, editMode, exportRegenRequest, importFile, moveExercise, newProgram, planDay, program, programIndex, records, renderLibraryList, setDayIndex, setEditMode, setExercisePhoto, setProgramIndex, setSheet, startWorkout, updateAlt, updateCircuit, updateDayName, updateExercise, updateProgram, selectProgram, settings, next, envHistory: history, env, envProgramIdx, selectEnv, setSettings} = ctx;
   return ((function renderSchede() {
     const missingAlt = blocks.filter(needsAlternatives).length;
+    const missingKg = blocks.filter((b:any)=>missingWeight(b) && !records?.[exerciseKey(b)]?.lastWeight).map((b:any)=>b.exerciseName);
     return <View>
       <Card title="Le mie schede" right={<Btn small variant="secondary" icon="download-outline" text="Importa" onPress={importFile} />}>
         {!bundle && <Empty icon="document-text-outline" text="Nessuna scheda. Importa il JSON generato da ChatGPT oppure creane una a mano." />}
@@ -79,6 +80,8 @@ export function renderSchede(ctx:any, ...args:any[]):any {
         </View>}
         {missingAlt > 0 && <><Warn text={`${missingAlt} esercizi hanno meno di 3 alternative. Rigenera la scheda con ChatGPT oppure aggiungile in Modifica.`} />
           <Btn small variant="secondary" icon="paper-plane-outline" text="Rigenera scheda con ChatGPT" onPress={()=>exportRegenRequest('alternative mancanti')} /></>}
+        {missingKg.length > 0 && <><Warn icon="barbell-outline" text={`${missingKg.length} esercizi senza kg di esempio e mai fatti (${missingKg.slice(0,3).join(', ')}${missingKg.length>3?'…':''}): la prima volta il peso non può essere suggerito. Aggiungilo in Modifica → Peso target o rigenera la scheda.`} />
+          <Btn small variant="secondary" icon="paper-plane-outline" text="Rigenera scheda con i kg" onPress={()=>exportRegenRequest('mancano i kg di esempio')} /></>}
         <View style={S.row}>
           <Btn flex icon="play" text="Inizia" onPress={()=>startWorkout()} />
           <Btn flex variant="secondary" icon="calendar-outline" text="Pianifica oggi" onPress={()=>{ planDay(todayKey(), programIndex, dayIndex); Alert.alert('Pianificato', `${day?.name} · oggi`); }} />

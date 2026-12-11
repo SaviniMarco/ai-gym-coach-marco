@@ -263,11 +263,11 @@ export function repRange(v:any) {
 }
 export function setWeightValue(x:any) { return parseWeight(x?.weightKg ?? x?.kg) || 0; }
 export function setRepsValue(x:any) { return parseWeight(x?.reps ?? x?.repsDone) || 0; }
-/** Durata da testo libero: "90", "1:30", "1'30", "2 min" → secondi. */
+/** Durata da testo libero: "45" (secondi), "1:30", "1.30", "1,30", "1'30", "2 min" → secondi. */
 export function parseDurationInput(v:any):number {
   if (typeof v === 'number') return Math.max(0, Math.round(v));
   const t = txt(v).trim();
-  const mmss = t.match(/^(\d+)\s*[:'.]\s*(\d{1,2})$/);
+  const mmss = t.match(/^(\d+)\s*[:'.,]\s*(\d{1,2})$/);
   if (mmss) return Number(mmss[1])*60 + Number(mmss[2]);
   if (/min|sec|"/.test(t.toLowerCase())) return parseDurationTarget(t);
   return Math.max(0, Math.round(parseWeight(t) || 0));
@@ -466,9 +466,26 @@ export function prList(exerciseName:string, rec:any) {
   return out;
 }
 
+/**
+ * Peso suggerito: la prima volta quello della scheda (targetWeight), poi sempre l'ultimo peso usato.
+ * Eccezione: durante una seduta di scarico automatico vale il peso di scarico (−10%).
+ */
 export function suggestedWeightFor(block:any, records:any) {
   const rec = records?.[exerciseKey(block)];
-  return numericString(rec?.nextSuggestedWeight || rec?.lastWeight || block?.targetWeight);
+  if (rec?.deload && rec?.nextSuggestedWeight) return numericString(rec.nextSuggestedWeight);
+  return numericString(rec?.lastWeight || block?.targetWeight);
+}
+/** Esercizio peso + ripetizioni senza un peso di esempio in kg nella scheda. */
+export function missingWeight(block:any) {
+  return txt(block?.tracking?.mode, 'weight_reps') === 'weight_reps' && !block?.wod && !parseWeight(block?.targetWeight);
+}
+/** Peso della serie i: quello della stessa serie l'ultima volta, poi l'ultimo peso usato, poi la scheda. */
+export function setWeightHint(block:any, records:any, previousLog:any[], i:number) {
+  const rec = records?.[exerciseKey(block)];
+  if (rec?.deload && rec?.nextSuggestedWeight) return numericString(rec.nextSuggestedWeight);
+  const prevWork = toArray(previousLog).filter((x:any)=>x?.setType !== 'warmup' && setWeightValue(x) > 0);
+  const p = prevWork[i] || prevWork[prevWork.length-1];
+  return p ? String(setWeightValue(p)) : suggestedWeightFor(block, records);
 }
 
 /**
@@ -481,9 +498,9 @@ export function defaultLogFor(block:any, records:any, previousLog:any[] = []) {
   const range = repRange(block?.reps);
   const prevWork = toArray(previousLog).filter((x:any)=>x?.setType !== 'warmup');
   const durationSecs = (mode==='duration' || mode==='distance_time' || mode==='rounds_time') ? (Number(block?.targetDurationSec) || parseDurationTarget(block?.reps) || 0) : 0;
-  const hintWeight = mode === 'weight_reps' ? suggestedWeightFor(block, records) : '';
   return Array.from({length: Math.max(1, Number(block?.sets)||1)}, (_,i)=>{
     const p = prevWork[i] || prevWork[prevWork.length-1];
+    const hintWeight = mode === 'weight_reps' ? setWeightHint(block, records, previousLog, i) : '';
     const hintReps = (mode==='weight_reps' || mode==='reps') ? String(setRepsValue(p) || (range ? range.low : 0) || '') : '';
     return {
       set: i+1, setType: 'work', done: false,
@@ -515,7 +532,7 @@ export function cleanNumber(v:any) {
 export function cleanDuration(v:any) {
   const t = txt(v).trim();
   if (!t) return '';
-  if (/^\d+\s*[:'.]\s*\d{1,2}$/.test(t) || /^\d+$/.test(t)) return fmt(parseDurationInput(t));
+  if (/^\d+\s*[:'.,]\s*\d{1,2}$/.test(t) || /^\d+$/.test(t)) return fmt(parseDurationInput(t));
   return '';
 }
 export function sanitizeLogEntry(x:any) {
@@ -560,10 +577,65 @@ export function supersetStep(blocks:any[], i:number) {
   return null;
 }
 
+// ---------- Cronometro serie a tempo ----------
+export const SET_CLOCK_PREP_MS = 3000;
+/** Nuovo cronometro: target in secondi (0 = cronometro libero che conta in avanti). Parte dopo 3″ di preparazione. */
+export function newSetClock(ex:number, set:number, target:number, name:string, now:number = Date.now()) {
+  return {ex, set, target:Math.max(0, Math.round(target||0)), name, startAt:now + SET_CLOCK_PREP_MS, pausedAt:null as number|null, pausedMs:0};
+}
+/** Secondi trascorsi (negativi durante la preparazione). */
+export function setClockElapsed(c:any, now:number = Date.now()) {
+  if (!c) return 0;
+  return ((c.pausedAt || now) - c.startAt - (c.pausedMs || 0)) / 1000;
+}
+/** Stato da mostrare: preparazione, in corso o finito; secondi da mostrare e avanzamento 0-1. */
+export function setClockView(c:any, now:number = Date.now()) {
+  const e = setClockElapsed(c, now);
+  if (e < 0) return {phase:'prep', seconds:Math.ceil(-e), elapsed:0, progress:0};
+  if (c.target > 0) {
+    const left = c.target - e;
+    return {phase: left <= 0 ? 'done' : 'run', seconds:Math.max(0, Math.ceil(left)), elapsed:Math.min(c.target, Math.floor(e)), progress:Math.min(1, e / c.target)};
+  }
+  return {phase:'run', seconds:Math.floor(e), elapsed:Math.floor(e), progress:0};
+}
+export function pauseSetClock(c:any, now:number = Date.now()) { return c && !c.pausedAt ? {...c, pausedAt:now} : c; }
+export function resumeSetClock(c:any, now:number = Date.now()) {
+  if (!c || !c.pausedAt) return c;
+  // in pausa durante la preparazione: si riparte con la preparazione rimanente
+  return {...c, pausedMs:(c.pausedMs||0) + (now - c.pausedAt), pausedAt:null};
+}
+
+// ---------- Esercizi saltati ----------
+const hasSets = (b:any) => toArray(b?.log).length > 0;
+const anyDone = (b:any) => toArray(b?.log).some((x:any)=>x.done);
+const pendingEx = (b:any) => hasSets(b) && toArray(b.log).some((x:any)=>!x.done);
+/** Esercizi prima di `current` lasciati senza nessuna serie fatta (es. macchina occupata). */
+export function skippedBefore(blocks:any[], current:number) {
+  return toArray(blocks).map((b:any,k:number)=>({b,k})).filter(({b,k})=>k < current && hasSets(b) && !anyDone(b)).map(({k})=>k);
+}
+/**
+ * Dove porta "Succ.":
+ * - esercizio corrente finito → torna al primo esercizio saltato; se non ce ne sono, il prossimo da fare;
+ * - esercizio corrente non finito (lo stai saltando) → il prossimo da fare dopo di lui, poi i saltati.
+ * Restituisce -1 se non resta niente da fare.
+ */
+export function nextExerciseIndex(blocks:any[], current:number) {
+  const list = toArray(blocks);
+  const curDone = hasSets(list[current]) && !pendingEx(list[current]);
+  const skipped = skippedBefore(list, current);
+  const after = list.findIndex((b:any,k:number)=>k > current && pendingEx(b));
+  if (curDone && skipped.length) return skipped[0];
+  if (after >= 0) return after;
+  if (skipped.length) return skipped[0];
+  const before = list.findIndex((b:any,k:number)=>k < current && pendingEx(b));
+  return before;
+}
+
 // ---------- Prossimo allenamento ----------
 /** Sessioni di una scheda: per id (dalla v0.16) o per titolo (sessioni precedenti). */
 export function workoutsOfProgram(program:any, history:any[]) {
-  return toArray(history).filter((h:any)=>h?.kind==='workout' && (h.programId ? h.programId === program?.id : h.programTitle === program?.title))
+  // per id oppure per titolo: se la scheda viene reimportata (id nuovo, stesso titolo) la rotazione continua
+  return toArray(history).filter((h:any)=>h?.kind==='workout' && ((!!h.programId && h.programId === program?.id) || (!!h.programTitle && h.programTitle === program?.title)))
     .sort((a:any,b:any)=>new Date(b.date).getTime()-new Date(a.date).getTime());
 }
 /** Traccia di una scheda: quante sessioni, l'ultima fatta, il prossimo giorno da fare. */
@@ -580,9 +652,10 @@ export function nextWorkoutFor(bundle:any, history:any[], activeProgramId:string
   if (!programs.length) return null;
   let pIdx = activeProgramId ? programs.findIndex((p:any)=>p.id === activeProgramId) : -1;
   if (pIdx < 0) {
+    const same = (w:any, p:any) => (!!w.programId && p.id === w.programId) || (!!w.programTitle && p.title === w.programTitle);
     const last = toArray(history).filter((h:any)=>h?.kind==='workout').sort((a:any,b:any)=>new Date(b.date).getTime()-new Date(a.date).getTime())
-      .find((w:any)=>programs.some((p:any)=>(w.programId ? p.id === w.programId : p.title === w.programTitle) && toArray(p.days).some((d:any)=>d.name === w.dayName)));
-    pIdx = last ? programs.findIndex((p:any)=>(last.programId ? p.id === last.programId : p.title === last.programTitle)) : 0;
+      .find((w:any)=>programs.some((p:any)=>same(w, p) && toArray(p.days).some((d:any)=>d.name === w.dayName)));
+    pIdx = last ? programs.findIndex((p:any)=>same(last, p) && toArray(p.days).some((d:any)=>d.name === last.dayName)) : 0;
     if (pIdx < 0) pIdx = 0;
   }
   const pr = programProgress(programs[pIdx], history);
