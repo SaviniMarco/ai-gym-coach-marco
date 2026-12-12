@@ -7,6 +7,14 @@
 - In allenamento le alternative con macchine di marca non spuntate vengono nascoste (solo se hai spuntato almeno una macchina).
 - **Comandi vocali** (riconoscimento vocale del telefono, `expo-speech-recognition`): pulsante microfono nella schermata Allenamento o ascolto continuo. Comandi: avanti, salta, indietro, fatto, "60 chili per 8", "fatto 10", avvia timer, "recupero 2 minuti", più 30 / meno 15, ferma timer, quanto manca, cronometro, aggiungi/togli serie, termina allenamento.
 - **Audio a richiesta:** "dove sono" (esercizio, serie, obiettivo), "peso" (suggerito e ultima volta), "cosa manca", "ripeti", "silenzio", "aiuto". Nuove impostazioni: velocità della voce, conto alla rovescia 3-2-1 a fine recupero, avviso a metà recupero.
+- **Storico per l'AI:** Progressi → "Analisi con AI" (ultimi 3, 6 o 12 mesi) e Altro → Dati → "Storico per AI". Il file contiene frequenza per settimana, andamento di ogni esercizio (serie recenti, e1RM, variazione %), sedute recenti compatte con note, misure, schede attuali, attrezzi della palestra e istruzioni per ChatGPT. Lo schema v4 è incluso, così ChatGPT può restituire una nuova scheda da importare. L'export completo resta in "Storico completo".
+- **Grafica e usabilità in palestra:**
+  - In allenamento c'è una barra fissa in basso con Prec., microfono e Succ. (o "Saltato: …" / "Termina"): niente più scorrimento fino in fondo.
+  - La foto dell'esercizio diventa una miniatura accanto al nome (toccala per ingrandirla), così le serie si vedono subito. La foto grande si riattiva in Altro → Aspetto.
+  - "Come si fa" e il testo di aiuto sotto le serie sono richiudibili.
+  - Nuova opzione Altro → Aspetto → "Testo e pulsanti": Normale, Grande, Molto grande. Fa crescere anche i pulsanti, le caselle kg/rip. e la spunta.
+  - Testi piccoli più leggibili (minimo 11-12 pt), pulsanti piccoli più alti, barra del recupero con tasti −15/+15/Salta più grandi.
+  - Nella checklist attrezzi le macchine di marca vengono prima degli attrezzi base.
 - Dati v15: le macchine Technogym/Panatta che erano presenti di default restano spuntate (quelle spente a mano restano spente). Migrazione con test.
 
 ## v0.18.0 — 2026-12-11

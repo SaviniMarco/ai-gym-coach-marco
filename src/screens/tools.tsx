@@ -24,7 +24,7 @@ import { GYM_GROUPS, GYM_ITEMS, gymSummary, isAvailable, isOn, CATALOG, CATALOG_
 import { prefetchAll, setImageCacheEnabled } from '../imagecache';
 import { catalogImageFor } from '../equipment';
 import { demoFrames } from '../demos';
-import { ACCENTS, BACKGROUNDS, C, S, applyTheme, isValidHex } from '../theme';
+import { ACCENTS, BACKGROUNDS, C, S, TEXT_SIZES, applyTheme, isValidHex } from '../theme';
 import {
   BarList, Btn, Card, Chip, ChipRow, Collapsible, ColumnChart, Empty, HowTo, ExerciseCard, SetTable, TechSheet, VideoButtons, ExerciseImage, Field, Icon, Kpi, MuscleChips, RestBar,
   SettingToggle, Sheet, TabBar, Warn, needsAlternatives
@@ -37,7 +37,7 @@ const SET_TYPE_LABEL:any = {work:'Lavoro', warmup:'Risc.', drop:'Drop', failure:
 const clone = (x:any) => JSON.parse(JSON.stringify(x));
 
 export function renderTools(ctx:any, ...args:any[]):any {
-  const {activeProfile, backupDirectoryUri, barWeight, connectFolder, customHex, downloadImages, exportFullBackup, exportHistory, exportRequest, externalBackup, gym, importFile, lastExternalBackupAt, openSnapshots, prefetch, profiles, request, resetAll, restoreFromFolder, saveStatus, setBarWeight, setCustomHex, setReq, setSettings, setSheet, setWorkWeight, settings, share, workWeight, env} = ctx;
+  const {exportHistoryForAI, activeProfile, backupDirectoryUri, barWeight, connectFolder, customHex, downloadImages, exportFullBackup, exportHistory, exportRequest, externalBackup, gym, importFile, lastExternalBackupAt, openSnapshots, prefetch, profiles, request, resetAll, restoreFromFolder, saveStatus, setBarWeight, setCustomHex, setReq, setSettings, setSheet, setWorkWeight, settings, share, workWeight, env} = ctx;
   return ((function renderTools() {
     // il colore principale è separato per ambiente: si modifica quello dell'ambiente attivo
     const accentKey = env === 'crossfit' ? 'themeAccentCrossfit' : 'themeAccent';
@@ -63,6 +63,9 @@ export function renderTools(ctx:any, ...args:any[]):any {
           <Field style={{flex:1}} label="Oppure un colore a scelta (es. #ff00aa)" value={customHex} onChange={setCustomHex} placeholder={isValidHex(curAccent) && !ACCENTS.some(a=>a.key===curAccent) ? curAccent : '#ff00aa'} />
           <Btn small text="Usa" onPress={()=>{ if (!isValidHex(customHex)) return Alert.alert('Colore non valido', 'Scrivi un colore esadecimale, ad esempio #ff00aa.'); setTheme({themeAccent:customHex.trim().startsWith('#') ? customHex.trim() : '#'+customHex.trim()}); setCustomHex(''); Keyboard.dismiss(); }} />
         </View>
+        <Text style={[S.label,{marginTop:12}]}>Testo e pulsanti</Text>
+        <ChipRow options={TEXT_SIZES.map(t=>({value:t.key, label:t.label}))} value={settings.textSize || 'normale'} onChange={(v:string)=>setTheme({textSize:v})} />
+        <SettingToggle label="Foto grande dell’esercizio in allenamento (altrimenti miniatura: toccala per ingrandire)" value={!!settings.livePhotoBig} onPress={()=>setSettings({...settings, livePhotoBig:!settings.livePhotoBig})} />
         <Text style={[S.label,{marginTop:12}]}>Sfondo</Text>
         <View style={{flexDirection:'row',gap:8}}>
           {BACKGROUNDS.map(b=>{ const on = settings.themeBg === b.key;
@@ -85,9 +88,10 @@ export function renderTools(ctx:any, ...args:any[]):any {
         </View>
         <View style={S.row}>
           <Btn flex variant="secondary" icon="images-outline" text="Backup + foto" onPress={exportFullBackup} />
-          <Btn flex variant="secondary" icon="share-outline" text="Esporta storico" onPress={exportHistory} />
+          <Btn flex variant="secondary" icon="sparkles-outline" text="Storico per AI" onPress={()=>exportHistoryForAI(12)} />
         </View>
         <View style={S.row}>
+          <Btn flex variant="secondary" icon="share-outline" text="Storico completo" onPress={exportHistory} />
           <Btn flex variant="secondary" icon="time-outline" text="Snapshot" onPress={openSnapshots} />
           <Btn flex variant="danger" icon="refresh" text="Reset" onPress={()=>Alert.alert('Reset completo?', 'Cancella i dati dell’app. Prima salvo uno snapshot interno; il backup esterno non viene toccato.', [{text:'Annulla', style:'cancel'}, {text:'Reset', style:'destructive', onPress:resetAll}])} />
         </View>

@@ -3,7 +3,7 @@
 export const VERSION = 'v19.0';
 export const STORE_KEY = 'AI_GYM_COACH_MARCO_V6';
 
-export const DEFAULT_SETTINGS = {weeklyGoal:3, autoRest:true, timerHaptics:true, timerNotification:true, keepAwake:true, confirmFinish:true, defaultRestSeconds:90, showRpe:false, themeAccent:'lime', themeBg:'grafite', voice:true, supersetGuide:true, offlineImages:true, gymEquipment:{}, lastReportSeen:'', environment:'palestra', activeProgramByEnv:{}, themeAccentCrossfit:'arancio', voiceRate:1, restCountdown:true, restHalfway:false, voiceHandsFree:false};
+export const DEFAULT_SETTINGS = {weeklyGoal:3, autoRest:true, timerHaptics:true, timerNotification:true, keepAwake:true, confirmFinish:true, defaultRestSeconds:90, showRpe:false, themeAccent:'lime', themeBg:'grafite', voice:true, supersetGuide:true, offlineImages:true, gymEquipment:{}, lastReportSeen:'', environment:'palestra', activeProgramByEnv:{}, themeAccentCrossfit:'arancio', voiceRate:1, restCountdown:true, restHalfway:false, voiceHandsFree:false, textSize:'normale', livePhotoBig:false, liveTips:false};
 
 export const EMPTY_REQUEST = {
   schema: 'ai_gym_coach_request_v4',

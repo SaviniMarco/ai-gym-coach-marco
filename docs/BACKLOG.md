@@ -104,6 +104,9 @@ Legenda: ✅ fatto · 🟡 parziale · ⬜ da fare · 📱 da verificare sul tel
 | Alternative nascoste se la macchina non è spuntata | ✅ | `isAvailable` + `catalogMatches` (testati) |
 | Comandi vocali | ✅ 📱 | `parseVoiceCommand` (puro, testato) + `expo-speech-recognition` |
 | Audio a richiesta (stato, peso, cosa manca, ripeti) e 3-2-1 | ✅ 📱 | |
+| Storico per l'AI (riassunto + istruzioni + schema v4) | ✅ | `historyForAI` (puro, testato) |
+| Barra fissa Prec./mic/Succ. in allenamento | ✅ 📱 | |
+| Dimensione testo e pulsanti | ✅ 📱 | `TEXT_SIZES` in `src/theme.ts` |
 | Foto ufficiali per le macchine non Technogym | ⬜ | Oggi solo Technogym (`src/equipment.ts`) |
 
 ## Bug noti / da verificare sul telefono

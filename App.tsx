@@ -14,7 +14,7 @@ import {
   formatDate, isWorkSet, localDateKey, logVolume, mergeHistory, migrateState, mondayKey, mondayOf, normalizeBundle, normalizeExercise,
   num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, serializeSet, setDistanceValue, setDurationValue,
   setRepsValue, setRoundsValue, setWeightValue, suggestedWeightFor, toArray, todayKey, trackingLabel, txt, warmupList, weekdayShort,
-  workoutVolume, flattenBlocksAll, missingWeight, nextExerciseIndex, skippedBefore, newSetClock, setClockView, setClockElapsed, pauseSetClock, resumeSetClock, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, programEnv, historyForEnv, parseVoiceCommand, VOICE_HELP
+  workoutVolume, flattenBlocksAll, missingWeight, nextExerciseIndex, skippedBefore, newSetClock, setClockView, setClockElapsed, pauseSetClock, resumeSetClock, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, programEnv, historyForEnv, parseVoiceCommand, VOICE_HELP, historyForAI
 } from './src/logic';
 import * as Store from './src/storage';
 import * as Screens from './src/screens';
@@ -96,7 +96,7 @@ function Main() {
   // tema scelto dall'utente: va applicato prima di disegnare
   // ambiente attivo: Palestra o CrossFit (colore principale diverso per riconoscerlo a colpo d'occhio)
   const env = settings.environment === 'crossfit' ? 'crossfit' : 'palestra';
-  applyTheme(env === 'crossfit' ? (settings.themeAccentCrossfit || 'arancio') : settings.themeAccent, settings.themeBg);
+  applyTheme(env === 'crossfit' ? (settings.themeAccentCrossfit || 'arancio') : settings.themeAccent, settings.themeBg, settings.textSize || 'normale');
   const [customHex, setCustomHex] = useState('');
   const scrollRef = useRef<any>(null);
   const settingsRef = useRef(settings); settingsRef.current = settings;
@@ -578,6 +578,23 @@ function Main() {
     });
   }
 
+  /** Storico da caricare su ChatGPT: riassunto compatto + istruzioni + schema per restituire una nuova scheda importabile. */
+  function exportHistoryForAI(weeks = 12) {
+    share(`storico_per_AI_${todayKey()}.json`, {
+      ...historyForAI(history, {weeks}),
+      instructionsForAI: [
+        'Sei il mio coach. Questo file è il mio storico allenamenti esportato dall’app Gym Coach.',
+        '1) Analizza: frequenza, aderenza, progressi per esercizio (e1RMChangePct, recent), stalli, squilibri tra gruppi muscolari, durata delle sedute.',
+        '2) Dimmi in breve cosa funziona, cosa no e cosa cambiare (carichi, volume, recuperi, esercizi).',
+        '3) Se te lo chiedo, genera una nuova scheda SOLO come JSON ai_gym_coach_bundle_v4 secondo responseFormat, usando SOLO gli attrezzi di gymInventory e partendo dai carichi reali di exercises (targetWeight = ultimo carico di lavoro, o leggermente più alto se c’è progressione).'
+      ],
+      athlete: request.athlete,
+      gymInventory: gymSummary(gym),
+      currentPrograms: toArray(bundle?.programs).map((p:any)=>({title:p.title, environment:programEnv(p), days:toArray(p.days).map((d:any)=>({name:d.name, exercises:toArray(d.blocks).map((b:any)=>`${b.exerciseName} ${b.sets}x${txt(b.reps)}${b.targetWeight ? ` @${b.targetWeight}` : ''}`)}))})),
+      bodyMetrics: bodyMetrics.slice(0, 12).map((m:any)=>({date:localDateKey(m.date), weightKg:m.weight || null, waistCm:m.waist || null, note:m.note || undefined})),
+      responseFormat: EMPTY_REQUEST.appReadableSchema
+    });
+  }
   function exportRegenRequest(reason:string) {
     const p = program || bundle?.programs?.[0];
     const missing = flattenBlocks(p).filter((b:any)=>toArray(b.alternatives).length < 3).map((b:any)=>b.exerciseName);
@@ -1132,8 +1149,13 @@ function Main() {
   const stats = liveStats();
   const headerSub = activeWorkout ? `● In corso: ${activeWorkout.dayName} · ${stats.minutes} min` : `${env === 'crossfit' ? 'CrossFit' : 'Palestra'} · ${program && programEnv(program) === env ? program.title : 'nessuna scheda'}`;
   const showRestBar = !!activeWorkout && (!!restEndAt || restDone) && !keyboardOpen;
+  // barra fissa in allenamento: Prec. / microfono / Succ. sempre a portata di pollice
+  const showLiveNav = tab === 'live' && !!activeWorkout?.blocks?.length && !keyboardOpen;
+  const navNext = activeWorkout ? nextExerciseIndex(activeWorkout.blocks, currentIndex) : -1;
+  const navSucc = navNext >= 0 ? navNext : (activeWorkout && currentIndex < activeWorkout.blocks.length - 1 ? currentIndex + 1 : -1);
+  const navCurDone = !!live && toArray(live.log).length > 0 && toArray(live.log).every((x:any)=>x.done);
 
-  const ctx:any = {listening, heard, toggleListening, voiceHelp:VOICE_HELP, setClock, startSetClock, pauseClock, resumeClock, addClock, cancelClock, stopSetClock, env, envHistory, envProgramIdx, selectEnv, wodStart, wodPause, wodReset, wodRound, wodExtra, wodFinish, showMove, wodRunOf, selectProgram, historyFilter, setHistoryFilter, activeProfile, activeWorkout, addAlt, addCircuit, addDay, addExercise, addFromLibrary, addLive, addProfile, addProgressPhoto, addRest, addWarmups, adjustAll, adjustLiveSets, adjustSet, announceNextSet, applyBackup, applyState, autoPicked, backupDirectoryUri, backupPayload, barWeight, beginSession, blocks, bodyMetrics, bundle, bundleImageUrls, calSelected, calWeek, calendar, clearRest, confirmReplaceActive, connectFolder, copyFromAbove, copyLastSession, copyPrevSession, currentIndex, currentState, customHex, cycleSetType, day, dayBlocks, dayIndex, deleteAlt, deleteCircuit, deleteDay, deleteExercise, deleteProfile, deleteProgram, deleteWorkout, discardWorkout, downloadImages, duplicateDay, duplicateExercise, duplicateProgram, editMode, editWorkout, editingWorkoutId, exerciseChart, exerciseHistory, expanded, exportFullBackup, exportHistory, exportRegenRequest, exportRequest, externalBackup, filter, finishWorkout, goTab, goToExercise, gym, headerSub, history, hydrated, importFile, insets, keyboardOpen, lastExternalBackupAt, library, libraryFiltered, live, liveRef, liveStats, manualDraft, mergeImport, metricDraft, moveExercise, moveLive, mutateBundle, mutateLive, newProgram, next, onRestFinished, openSnapshots, pickPhoto, planDay, prefetch, prepareBlock, previousLogFor, profileDraft, profiles, program, programIndex, progressPhotos, records, removeLive, removePlan, renameProfile, repeatWorkout, replaceLive, reportWeek, request, resetAll, rest, restDone, restEndAt, restNotified, restoreFromFolder, restoreSnapshot, saveMetric, saveStatus, scrollRef, scrollTop, search, sessionCopy, setActiveWorkout, setBackupDirectoryUri, setBarWeight, setBodyMetrics, setBundle, setCalSelected, setCalWeek, setCalendar, setCurrentIndex, setCustomHex, setDayIndex, setEditMode, setEditingWorkoutId, setExercisePhoto, setExpanded, setFilter, setHistory, setHydrated, setKeyboardOpen, setLastExternalBackupAt, setManualDraft, setMetricDraft, setPlanDone, setPrefetch, setProfileDraft, setProfiles, setProgramIndex, setProgressPhotos, setReportWeek, setReq, setRequest, setRest, setRestDone, setRestEndAt, setSaveStatus, setSearch, setSettings, setSheet, setShowUnavailable, setSnapshots, setTab, setWorkWeight, setWorkoutNote, settings, settingsRef, share, sheet, showRestBar, showUnavailable, snapshots, startFreeWorkout, startManualWorkout, startPlanned, startTimer, startWorkout, stateRef, stats, streak, switchProfile, syncRest, tab, toggleSet, updateAlt, updateCircuit, updateDayName, updateExercise, updateProgram, updateSet, warned10, weeklyCount, workWeight, workoutNote, workouts};
+  const ctx:any = {exportHistoryForAI, listening, heard, toggleListening, voiceHelp:VOICE_HELP, setClock, startSetClock, pauseClock, resumeClock, addClock, cancelClock, stopSetClock, env, envHistory, envProgramIdx, selectEnv, wodStart, wodPause, wodReset, wodRound, wodExtra, wodFinish, showMove, wodRunOf, selectProgram, historyFilter, setHistoryFilter, activeProfile, activeWorkout, addAlt, addCircuit, addDay, addExercise, addFromLibrary, addLive, addProfile, addProgressPhoto, addRest, addWarmups, adjustAll, adjustLiveSets, adjustSet, announceNextSet, applyBackup, applyState, autoPicked, backupDirectoryUri, backupPayload, barWeight, beginSession, blocks, bodyMetrics, bundle, bundleImageUrls, calSelected, calWeek, calendar, clearRest, confirmReplaceActive, connectFolder, copyFromAbove, copyLastSession, copyPrevSession, currentIndex, currentState, customHex, cycleSetType, day, dayBlocks, dayIndex, deleteAlt, deleteCircuit, deleteDay, deleteExercise, deleteProfile, deleteProgram, deleteWorkout, discardWorkout, downloadImages, duplicateDay, duplicateExercise, duplicateProgram, editMode, editWorkout, editingWorkoutId, exerciseChart, exerciseHistory, expanded, exportFullBackup, exportHistory, exportRegenRequest, exportRequest, externalBackup, filter, finishWorkout, goTab, goToExercise, gym, headerSub, history, hydrated, importFile, insets, keyboardOpen, lastExternalBackupAt, library, libraryFiltered, live, liveRef, liveStats, manualDraft, mergeImport, metricDraft, moveExercise, moveLive, mutateBundle, mutateLive, newProgram, next, onRestFinished, openSnapshots, pickPhoto, planDay, prefetch, prepareBlock, previousLogFor, profileDraft, profiles, program, programIndex, progressPhotos, records, removeLive, removePlan, renameProfile, repeatWorkout, replaceLive, reportWeek, request, resetAll, rest, restDone, restEndAt, restNotified, restoreFromFolder, restoreSnapshot, saveMetric, saveStatus, scrollRef, scrollTop, search, sessionCopy, setActiveWorkout, setBackupDirectoryUri, setBarWeight, setBodyMetrics, setBundle, setCalSelected, setCalWeek, setCalendar, setCurrentIndex, setCustomHex, setDayIndex, setEditMode, setEditingWorkoutId, setExercisePhoto, setExpanded, setFilter, setHistory, setHydrated, setKeyboardOpen, setLastExternalBackupAt, setManualDraft, setMetricDraft, setPlanDone, setPrefetch, setProfileDraft, setProfiles, setProgramIndex, setProgressPhotos, setReportWeek, setReq, setRequest, setRest, setRestDone, setRestEndAt, setSaveStatus, setSearch, setSettings, setSheet, setShowUnavailable, setSnapshots, setTab, setWorkWeight, setWorkoutNote, settings, settingsRef, share, sheet, showRestBar, showUnavailable, snapshots, startFreeWorkout, startManualWorkout, startPlanned, startTimer, startWorkout, stateRef, stats, streak, switchProfile, syncRest, tab, toggleSet, updateAlt, updateCircuit, updateDayName, updateExercise, updateProgram, updateSet, warned10, weeklyCount, workWeight, workoutNote, workouts};
   ctx.renderHome = (...a:any[]) => Screens.renderHome(ctx, ...a);
   ctx.renderSchede = (...a:any[]) => Screens.renderSchede(ctx, ...a);
   ctx.renderLibraryList = (...a:any[]) => Screens.renderLibraryList(ctx, ...a);
@@ -1155,7 +1177,7 @@ function Main() {
       </View>
 
       <KeyboardAvoidingView style={{flex:1}} behavior="padding">
-        <ScrollView ref={scrollRef} style={{flex:1}} contentContainerStyle={[S.content,{paddingBottom: showRestBar ? 110 : 40}]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+        <ScrollView ref={scrollRef} style={{flex:1}} contentContainerStyle={[S.content,{paddingBottom: (showRestBar ? 110 : 40) + (showLiveNav ? 64 : 0)}]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
           {!hydrated && <Empty icon="hourglass-outline" text="Caricamento dati…" />}
           {hydrated && tab === 'home' && ctx.renderHome()}
           {hydrated && tab === 'schede' && ctx.renderSchede()}
@@ -1166,6 +1188,13 @@ function Main() {
       </KeyboardAvoidingView>
 
       {showRestBar && <RestBar seconds={rest} finished={restDone && !restEndAt} onAdd={addRest} onSkip={clearRest} onOpen={()=>goTab('live')} />}
+      {showLiveNav && <View style={S.liveNav}>
+        <Btn flex variant="secondary" icon="chevron-back" text="Prec." disabled={currentIndex===0} onPress={()=>goToExercise(currentIndex-1)} />
+        <Btn variant={listening ? 'primary' : 'secondary'} icon={listening ? 'mic' : 'mic-outline'} onPress={toggleListening} style={{paddingHorizontal:16}} />
+        {navSucc < 0
+          ? <Btn flex icon="flag" text="Termina" onPress={()=>setSheet({type:'finish'})} />
+          : <Btn flex variant={navCurDone ? 'primary' : 'secondary'} icon={navSucc < currentIndex ? 'return-up-back' : 'chevron-forward'} text={navSucc < currentIndex ? `Saltato: ${activeWorkout.blocks[navSucc].exerciseName}` : 'Succ.'} onPress={()=>goToExercise(navSucc)} />}
+      </View>}
       {!keyboardOpen && <TabBar tab={tab} onChange={goTab} liveActive={!!activeWorkout} bottomInset={insets.bottom} />}
 
       {ctx.renderSheets()}

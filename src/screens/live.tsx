@@ -37,7 +37,7 @@ const SET_TYPE_LABEL:any = {work:'Lavoro', warmup:'Risc.', drop:'Drop', failure:
 const clone = (x:any) => JSON.parse(JSON.stringify(x));
 
 export function renderLive(ctx:any, ...args:any[]):any {
-  const {listening, heard, toggleListening, setClock, startSetClock, pauseClock, resumeClock, addClock, cancelClock, stopSetClock, next, activeWorkout, addWarmups, adjustAll, adjustLiveSets, copyLastSession, copyPrevSession, currentIndex, cycleSetType, discardWorkout, editingWorkoutId, goToExercise, gym, live, moveLive, mutateLive, previousLogFor, program, programIndex, records, removeLive, setSheet, settings, startFreeWorkout, startTimer, startWorkout, stats, toggleSet, updateSet, wodStart, wodPause, wodReset, wodRound, wodExtra, wodFinish, showMove, wodRunOf} = ctx;
+  const {expanded, setExpanded, setSettings, listening, heard, toggleListening, setClock, startSetClock, pauseClock, resumeClock, addClock, cancelClock, stopSetClock, next, activeWorkout, addWarmups, adjustAll, adjustLiveSets, copyLastSession, copyPrevSession, currentIndex, cycleSetType, discardWorkout, editingWorkoutId, goToExercise, gym, live, moveLive, mutateLive, previousLogFor, program, programIndex, records, removeLive, setSheet, settings, startFreeWorkout, startTimer, startWorkout, stats, toggleSet, updateSet, wodStart, wodPause, wodReset, wodRound, wodExtra, wodFinish, showMove, wodRunOf} = ctx;
   return ((function renderLive() {
     if (!activeWorkout) return <Card title="Allenamento">
       <Empty icon="barbell-outline" text="Nessun allenamento attivo." />
@@ -86,11 +86,10 @@ export function renderLive(ctx:any, ...args:any[]):any {
         <View><Text style={S.liveStatBig}>{stats.volume}</Text><Text style={S.liveStatLabel}>kg volume</Text></View>
       </View>
   
-      <View style={[S.rowNoWrap,{marginTop:0,marginBottom:10,alignItems:'center'}]}>
-        <Btn small flex variant={listening ? 'primary' : 'secondary'} icon={listening ? 'mic' : 'mic-outline'} text={listening ? (settings.voiceHandsFree ? 'In ascolto continuo… (tocca per spegnere)' : 'Parla ora…') : 'Comando vocale'} onPress={toggleListening} />
-        <Btn small variant="ghost" icon="help-circle-outline" onPress={()=>setSheet({type:'voice'})} />
-      </View>
-      {!!heard && listening && <Text style={[S.tiny,{marginTop:-6,marginBottom:8}]}>Ho sentito: “{heard}”</Text>}
+      {listening && <TouchableOpacity onPress={()=>setSheet({type:'voice'})} style={[S.warn,{backgroundColor:C.accentDim,borderColor:C.accent,marginTop:0}]}>
+        <Icon name="mic" size={16} color={C.accent} />
+        <Text style={[S.warnText,{color:C.text}]}>{settings.voiceHandsFree ? 'In ascolto continuo' : 'Parla ora'}{heard ? ` · ho sentito “${heard}”` : ''} · <Text style={S.accentText}>comandi ›</Text></Text>
+      </TouchableOpacity>}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginBottom:10}} keyboardShouldPersistTaps="handled">
         {activeWorkout.blocks.map((b:any,i:number)=>{ const all = toArray(b.log).length && toArray(b.log).every((x:any)=>x.done);
           return <TouchableOpacity key={b.id+'-'+i} onPress={()=>goToExercise(i)} style={[S.jump, all && S.jumpDone, i===currentIndex && S.jumpActive]}>
@@ -104,8 +103,9 @@ export function renderLive(ctx:any, ...args:any[]):any {
       {setClock && !clockHere && <TouchableOpacity onPress={()=>goToExercise(setClock.ex)}><Warn icon="timer-outline" text={`Cronometro in corso: ${setClock.name}, serie ${setClock.set+1} · ${clockView?.phase==='prep' ? 'parte tra ' + clockView.seconds : fmt(clockView?.seconds || 0)}. Tocca per tornarci.`} /></TouchableOpacity>}
       {!ex ? <Card><Empty icon="add-circle-outline" text="Aggiungi il primo esercizio." /><Btn icon="add" text="Scegli dalla libreria" onPress={()=>setSheet({type:'picker', action:'add'})} /></Card> :
       <Card>
-        <ExerciseImage block={ex} big />
+        {settings.livePhotoBig && <ExerciseImage block={ex} big />}
         <View style={S.between}>
+          {!settings.livePhotoBig && <TouchableOpacity onPress={()=>setSheet({type:'exercise', block:ex})} accessibilityLabel="Foto e scheda dell’esercizio"><ExerciseImage block={ex} /></TouchableOpacity>}
           <View style={{flex:1}}>
             <Text style={S.tiny}>ESERCIZIO {currentIndex+1} DI {activeWorkout.blocks.length}{ex.supersetGroup ? ` · SUPERSET ${ex.supersetGroup}` : ''}</Text>
             <Text style={S.h2}>{ex.exerciseName}</Text>
@@ -138,7 +138,8 @@ export function renderLive(ctx:any, ...args:any[]):any {
         <SetTable mode={mode} log={ex.log} prevText={prevText} showRpe={settings.showRpe}
           onUpdate={updateSet} onToggle={toggleSet} onCycle={cycleSetType} onCopyPrev={copyPrevSession}
           onTimer={timedMode ? startSetClock : undefined} timerSet={clockHere ? setClock.set : -1} />
-        <Text style={[S.tiny,{marginTop:4}]}>{timedMode ? 'Tempo: scrivi solo i secondi (45) oppure minuti e secondi (1.30 o 1:30). ▶ avvia il cronometro della serie: a fine tempo vibra, segna la serie e parte il recupero. ' : ''}Il grigio è il valore suggerito: tocca ✓ per usarlo, oppure scrivi il tuo. Tocca il numero per riscaldamento/drop/cedimento, tocca “prima” per copiare l’ultima volta.</Text>
+        <TouchableOpacity onPress={()=>setSettings({...settings, liveTips:!settings.liveTips})} hitSlop={8}><Text style={[S.tiny,{marginTop:6,color:C.accent}]}>{settings.liveTips ? 'Nascondi aiuto' : 'Come si usa? ›'}</Text></TouchableOpacity>
+        {!!settings.liveTips && <Text style={[S.tiny,{marginTop:4}]}>{timedMode ? 'Tempo: scrivi solo i secondi (45) oppure minuti e secondi (1.30 o 1:30). ▶ avvia il cronometro della serie: a fine tempo vibra, segna la serie e parte il recupero. ' : ''}Il grigio è il valore suggerito: tocca ✓ per usarlo, oppure scrivi il tuo. Tocca il numero per riscaldamento/drop/cedimento, tocca “prima” per copiare l’ultima volta.</Text>}
   
         <View style={S.row}>
           <Btn small variant="secondary" icon="add" text="Serie" onPress={()=>adjustLiveSets(1)} />
@@ -159,12 +160,17 @@ export function renderLive(ctx:any, ...args:any[]):any {
           <Chip icon="trash-outline" label="Rimuovi" danger onPress={removeLive} />
         </ScrollView>
   
-        <View style={[S.targetBox,{marginTop:12}]}>
-          <Text style={S.itemTitle}>Come si fa{ex.model || ex.brand ? ` · ${[ex.brand, ex.line, ex.model].filter(Boolean).join(' ')}` : ''}</Text>
-          {!ex.wod && <HowTo block={ex} />}
-          <TechSheet block={ex} stripUrls={stripUrls} />
-          <VideoButtons block={ex} />
-        </View>
+        {(()=>{ const open = expanded === 'howto-'+ex.id; return <View style={[S.targetBox,{marginTop:12}]}>
+          <TouchableOpacity onPress={()=>setExpanded(open ? null : 'howto-'+ex.id)} style={[S.between,{minHeight:36}]}>
+            <Text style={[S.itemTitle,{flex:1}]}>Come si fa{ex.model || ex.brand ? ` · ${[ex.brand, ex.line, ex.model].filter(Boolean).join(' ')}` : ''}</Text>
+            <Icon name={open ? 'chevron-up' : 'chevron-down'} color={C.accent} />
+          </TouchableOpacity>
+          {open && <>
+            {!ex.wod && <HowTo block={ex} />}
+            <TechSheet block={ex} stripUrls={stripUrls} />
+            <VideoButtons block={ex} />
+          </>}
+        </View>; })()}
         {toArray(ex.circuit).length > 0 && <View style={S.targetBox}>
           <Text style={S.tiny}>CIRCUITO</Text>
           {toArray(ex.circuit).map((c:any,i:number)=><Text key={i} style={S.body}>• {c.exerciseName} — {c.reps}</Text>)}
@@ -174,13 +180,7 @@ export function renderLive(ctx:any, ...args:any[]):any {
       </Card>}
   
       <View style={S.rowNoWrap}>
-        <Btn flex variant="secondary" icon="chevron-back" text="Prec." disabled={currentIndex===0} onPress={()=>goToExercise(currentIndex-1)} />
-        {succIdx < 0 || !ex
-          ? <Btn flex icon="flag" text="Termina" onPress={()=>setSheet({type:'finish'})} />
-          : <Btn flex variant={exDone ? 'primary' : 'secondary'} icon={goBack ? 'return-up-back' : 'chevron-forward'} text={goBack ? `Saltato: ${activeWorkout.blocks[succIdx].exerciseName}` : 'Succ.'} onPress={()=>goToExercise(succIdx)} />}
-      </View>
-      <View style={S.rowNoWrap}>
-        {succIdx >= 0 && ex && <Btn flex variant="ghost" icon="flag-outline" text="Termina" onPress={()=>setSheet({type:'finish'})} />}
+        <Btn flex variant={succIdx < 0 ? 'primary' : 'ghost'} icon="flag-outline" text="Termina" onPress={()=>setSheet({type:'finish'})} />
         <Btn flex variant="danger" icon="close" text={editingWorkoutId ? 'Annulla modifica' : 'Abbandona'} onPress={discardWorkout} />
       </View>
     </View>;

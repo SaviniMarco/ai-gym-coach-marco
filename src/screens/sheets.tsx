@@ -153,16 +153,6 @@ export function renderSheets(ctx:any, ...args:any[]):any {
         <TextInput style={[S.input,{marginTop:8}]} value={q} placeholder="Cerca: leg press, Panatta, lat, vogatore…" placeholderTextColor={C.faint} onChangeText={(v:string)=>setSheet({...sheet, q:v})} />
         <ChipRow options={[{value:'', label:'Tutti i brand'}, ...CATALOG_BRAND_NAMES.map(b=>({value:b, label:`${b}${CATALOG.some(i=>i.brand===b && gym[i.key]===true) ? ' ✓' : ''}`}))]} value={brand} onChange={(v:string)=>setSheet({...sheet, brand:v})} />
         {!filtering && <>
-          <Text style={[S.sectionSub,{marginTop:12}]}>Attrezzi base</Text>
-          {GYM_GROUPS.map(g=><View key={g}>
-            <Text style={S.tiny}>{g}</Text>
-            <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:4,marginBottom:6}}>
-              {GYM_ITEMS.filter(i=>i.group === g).map(i=>{ const on = isOn(i, gym);
-                return <TouchableOpacity key={i.key} onPress={()=>setG({[i.key]:!on})} style={[S.chip,{marginRight:0}, on && S.chipActive]}>
-                  <Icon name={on ? 'checkmark' : 'close'} size={13} color={on ? C.accentInk : C.muted} /><Text style={[S.chipText, on && S.chipTextActive]}>{i.label}</Text>
-                </TouchableOpacity>; })}
-            </View>
-          </View>)}
           <Text style={[S.sectionSub,{marginTop:12}]}>Macchine di marca</Text>
           <Text style={S.tiny}>Tocca una categoria per aprirla, oppure scegli un brand o cerca.</Text>
         </>}
@@ -190,6 +180,18 @@ export function renderSheets(ctx:any, ...args:any[]):any {
             </>}
           </View>; })}
         {!items.length && <Text style={[S.muted,{marginTop:10}]}>Nessuna macchina trovata. Se manca, scrivila in Altro → Profilo per ChatGPT Coach → Attrezzi disponibili.</Text>}
+        {!filtering && <>
+          <Text style={[S.sectionSub,{marginTop:18}]}>Attrezzi base</Text>
+          {GYM_GROUPS.map(g=><View key={g}>
+            <Text style={S.tiny}>{g}</Text>
+            <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:4,marginBottom:6}}>
+              {GYM_ITEMS.filter(i=>i.group === g).map(i=>{ const on = isOn(i, gym);
+                return <TouchableOpacity key={i.key} onPress={()=>setG({[i.key]:!on})} style={[S.chip,{marginRight:0}, on && S.chipActive]}>
+                  <Icon name={on ? 'checkmark' : 'close'} size={13} color={on ? C.accentInk : C.muted} /><Text style={[S.chipText, on && S.chipTextActive]}>{i.label}</Text>
+                </TouchableOpacity>; })}
+            </View>
+          </View>)}
+        </>}
       </Sheet>;
     }
     if (sheet.type === 'voice') {

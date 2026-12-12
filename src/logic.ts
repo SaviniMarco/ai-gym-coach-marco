@@ -964,3 +964,76 @@ export const VOICE_HELP = [
   {title:'Audio a richiesta', items:[['dove sono', 'esercizio, serie e obiettivo'], ['peso', 'peso suggerito e ultima volta'], ['cosa manca', 'esercizi e serie rimasti'], ['ripeti', 'ripete l’ultimo messaggio'], ['silenzio', 'interrompe la voce']]},
   {title:'Altro', items:[['termina allenamento', 'apre il riepilogo per salvare'], ['aiuto', 'elenco dei comandi'], ['smetti di ascoltare', 'spegne il microfono']]}
 ];
+
+// =====================================================================
+// Storico per l'AI: riassunto compatto da caricare su ChatGPT (analisi + nuova scheda). Puro, testato.
+// =====================================================================
+/** Serie di lavoro in forma breve: "60x8", "12 rip", "1:30", "2 km 10:00", "5 round". */
+export function shortSet(x:any, mode:string) {
+  const n = (v:number) => String(Math.round(v * 100) / 100);
+  if (mode === 'weight_reps') return `${n(setWeightValue(x)) || 0}x${n(setRepsValue(x)) || 0}`;
+  if (mode === 'reps') return `${n(setRepsValue(x))} rip`;
+  if (mode === 'duration') return fmt(setDurationValue(x));
+  if (mode === 'distance_time') return `${n(setDistanceValue(x))} km ${fmt(setDurationValue(x))}`;
+  return `${n(setRoundsValue(x))} round${setDurationValue(x) ? ' ' + fmt(setDurationValue(x)) : ''}`;
+}
+
+export function historyForAI(history:any[], opts:any = {}) {
+  const now = opts.now ? new Date(opts.now) : new Date();
+  const weeks = Number(opts.weeks) || 12;
+  const from = addDays(mondayOf(now), -7 * (weeks - 1));
+  const all = sortByDateDesc(toArray(history));
+  const workouts = all.filter((h:any)=>h.kind === 'workout' && new Date(h.date).getTime() >= from.getTime());
+  const entries = all.filter((h:any)=>h.kind === 'exercise' && new Date(h.date).getTime() >= from.getTime() && toArray(h.log).some(isWorkSet));
+  const day = (d:any) => localDateKey(d);
+
+  // frequenza settimanale
+  const perWeek:any = {};
+  for (let i = 0; i < weeks; i++) perWeek[localDateKey(addDays(from, 7 * i))] = 0;
+  workouts.forEach((w:any)=>{ const k = mondayKey(w.date); if (k in perWeek) perWeek[k]++; });
+
+  // andamento per esercizio (dal più vecchio al più recente)
+  const byEx = new Map<string, any[]>();
+  entries.forEach((e:any)=>{ const k = txt(e.exerciseId || e.exercise).toLowerCase(); if (!byEx.has(k)) byEx.set(k, []); byEx.get(k)!.push(e); });
+  const exercises = Array.from(byEx.values()).map((list:any[])=>{
+    const chron = [...list].reverse();
+    const mode = txt(chron[chron.length-1].trackingMode, 'weight_reps');
+    const sessions = chron.map((e:any)=>{
+      const work = toArray(e.log).filter(isWorkSet);
+      const top = work.reduce((a:any,x:any)=>!a || setWeightValue(x) * (1 + setRepsValue(x)/30) > setWeightValue(a) * (1 + setRepsValue(a)/30) ? x : a, null);
+      return {date: day(e.date), sets: work.map((x:any)=>shortSet(x, mode)).join(', '), ...(mode === 'weight_reps' ? {e1RM: estimate1RM(setWeightValue(top), setRepsValue(top)), volume: Math.round(logVolume(work))} : {})};
+    });
+    const first = sessions[0], last = sessions[sessions.length-1];
+    const out:any = {exercise: txt(chron[chron.length-1].exercise), equipment: txt(chron[chron.length-1].equipment), muscles: toArray(chron[chron.length-1].muscles), trackingMode: mode,
+      targetReps: txt(chron[chron.length-1].targetReps), sessionsCount: sessions.length, lastDate: last.date, recent: sessions.slice(-8)};
+    if (mode === 'weight_reps' && first.e1RM && sessions.length > 1) out.e1RMChangePct = Math.round((last.e1RM - first.e1RM) / first.e1RM * 1000) / 10;
+    if (mode === 'weight_reps') out.bestE1RM = Math.max(...sessions.map((s:any)=>s.e1RM || 0));
+    return out;
+  }).sort((a:any,b:any)=>b.sessionsCount - a.sessionsCount || a.exercise.localeCompare(b.exercise));
+
+  // sedute recenti, compatte
+  const recentSessions = workouts.slice(0, Number(opts.sessions) || 30).map((w:any)=>({
+    date: day(w.date), program: txt(w.programTitle), day: txt(w.dayName), environment: txt(w.environment), minutes: Number(w.durationMinutes) || null,
+    volumeKg: Number(w.volume) || Math.round(workoutVolume(w)),
+    exercises: toArray(w.exercises).map((e:any)=>{ const mode = txt(e?.tracking?.mode || e?.log?.[0]?.trackingMode, 'weight_reps');
+      return `${txt(e.exerciseName)}: ${toArray(e.log).filter(isWorkSet).map((x:any)=>shortSet(x, mode)).join(', ') || 'nessuna serie'}${txt(e.sessionNote) ? ` (nota: ${txt(e.sessionNote)})` : ''}`; }),
+    ...(txt(w.note) ? {note: txt(w.note)} : {})
+  }));
+
+  const minutes = workouts.map((w:any)=>Number(w.durationMinutes) || 0).filter(Boolean);
+  return {
+    schema: 'ai_gym_coach_history_for_ai_v1',
+    exportedAt: now.toISOString(),
+    period: {from: localDateKey(from), to: localDateKey(now), weeks},
+    summary: {
+      sessions: workouts.length,
+      avgPerWeek: Math.round(workouts.length / weeks * 10) / 10,
+      avgMinutes: minutes.length ? Math.round(minutes.reduce((a:number,b:number)=>a+b, 0) / minutes.length) : null,
+      totalVolumeKg: Math.round(workouts.reduce((a:number,w:any)=>a + (Number(w.volume) || workoutVolume(w)), 0)),
+      sessionsPerWeek: perWeek
+    },
+    exercises,
+    recentSessions,
+    legend: 'Serie: "60x8" = 60 kg per 8 ripetizioni; solo serie di lavoro completate (niente riscaldamento). e1RM = massimale stimato (Epley). Date in formato AAAA-MM-GG.'
+  };
+}

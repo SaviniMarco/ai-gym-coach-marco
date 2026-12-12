@@ -532,3 +532,25 @@ test('comandi vocali: navigazione, serie, timer e informazioni', () => {
 test('numeri detti a parole', () => {
   assert.equal(normalizeSpoken('ventuno trentotto quarantadue centoventi sessanta'), '21 38 42 120 60');
 });
+
+import { historyForAI, shortSet, exerciseEntry } from '../src/logic.ts';
+test('storico per AI: riassunto compatto con andamento per esercizio', () => {
+  const mk = (id:string, date:string, kg:number, reps:number) => {
+    const ex = {id:'cp', exerciseName:'Chest Press', equipmentName:'Technogym Chest Press', tracking:{mode:'weight_reps'}, targetMuscles:['Petto'], reps:'8-10',
+      log:[{set:1, setType:'warmup', done:true, weightKg:20, reps:10}, {set:1, setType:'work', done:true, weightKg:kg, reps}, {set:2, setType:'work', done:false, weightKg:kg, reps}]};
+    const w = {id, kind:'workout', date, programTitle:'Sala', dayName:'Giorno 1', durationMinutes:50, exercises:[ex], volume:kg*reps};
+    return [w, exerciseEntry(w, ex)];
+  };
+  const h = [...mk('w1', '2026-11-30T10:00:00', 50, 10), ...mk('w2', '2026-12-07T10:00:00', 55, 10)];
+  const r = historyForAI(h, {now:'2026-12-12T12:00:00', weeks:4});
+  assert.equal(r.schema, 'ai_gym_coach_history_for_ai_v1');
+  assert.equal(r.summary.sessions, 2);
+  assert.equal(r.exercises.length, 1);
+  assert.equal(r.exercises[0].recent[1].sets, '55x10', 'solo serie di lavoro fatte');
+  assert.equal(r.exercises[0].e1RMChangePct, 9.9);
+  assert.equal(r.recentSessions[0].date, '2026-12-07');
+  assert.deepEqual(r.recentSessions[0].exercises, ['Chest Press: 55x10']);
+  assert.equal(Object.keys(r.summary.sessionsPerWeek).length, 4);
+  assert.equal(historyForAI(h, {now:'2027-06-01', weeks:4}).summary.sessions, 0, 'fuori periodo');
+  assert.equal(shortSet({durationSec:'1:30', done:true}, 'duration'), '01:30');
+});
