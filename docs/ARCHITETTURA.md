@@ -8,9 +8,9 @@ src/screens/         Schermate: home, schede, live, progress, tools, sheets (ren
 src/figure.ts        Omino animato: schemi di movimento + cinematica inversa (puro, testato)
 src/demos.ts         Dimostrazioni fotografiche (Free Exercise DB, dominio pubblico)
 src/equipment.ts     Catalogo foto ufficiali macchine Technogym
-src/gym.ts           Inventario attrezzi della palestra (puro, testato)
+src/gym.ts           Inventario attrezzi + catalogo macchine di marca da spuntare (puro, testato)
 src/imagecache.ts    Cache immagini nella memoria del telefono
-src/voice.ts         Indicazioni vocali (expo-speech)
+src/voice.ts         Indicazioni vocali (expo-speech); i comandi vocali usano expo-speech-recognition in App.tsx, il parser è parseVoiceCommand in logic.ts
 src/data.ts          Costanti: versione, impostazioni di default, brief ChatGPT, libreria esercizi di base
 src/logic.ts         Logica pura (nessun import React): normalizzazione JSON, serie, record, date, migrazione dati
 src/storage.ts       Persistenza su file, snapshot, foto, backup esterno (SAF)

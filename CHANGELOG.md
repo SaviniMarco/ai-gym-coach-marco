@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.19.0 — 2026-12-12
+- **Catalogo attrezzi integrato:** 170 macchine curate per categoria (petto, dorso, spalle, braccia, gambe, glutei, core, cavi, rack e panche, cardio) di Technogym (Selection 900/700, Pure Strength, Kinesis, Skill Line, Excite), Panatta (Fit Evo, Freeweight HP), Life Fitness, Hammer Strength, Matrix, Cybex, Precor, gym80, Nautilus, Star Trac, Concept2 e Assault. Elenco rappresentativo, non ogni modello esistente.
+- **Checklist "Attrezzi della mia palestra":** ricerca, filtro per brand, categorie apribili, "Spunta tutte / Nessuna". Attrezzi base (manubri, cavi, panche, cardio) presenti di default; nuovi attrezzi funzionali (rack, sbarra, box, TRX, slitta, GHD…) da spuntare.
+- **Crea scheda con AI:** Schede → "Crea con AI" apre la checklist e poi esporta la richiesta per ChatGPT con solo le macchine spuntate (`gymInventory.brandMachines`, per categoria, con brand/linea/modello esatti). Le regole del brief vengono sempre dalla versione attuale dell'app.
+- In allenamento le alternative con macchine di marca non spuntate vengono nascoste (solo se hai spuntato almeno una macchina).
+- **Comandi vocali** (riconoscimento vocale del telefono, `expo-speech-recognition`): pulsante microfono nella schermata Allenamento o ascolto continuo. Comandi: avanti, salta, indietro, fatto, "60 chili per 8", "fatto 10", avvia timer, "recupero 2 minuti", più 30 / meno 15, ferma timer, quanto manca, cronometro, aggiungi/togli serie, termina allenamento.
+- **Audio a richiesta:** "dove sono" (esercizio, serie, obiettivo), "peso" (suggerito e ultima volta), "cosa manca", "ripeti", "silenzio", "aiuto". Nuove impostazioni: velocità della voce, conto alla rovescia 3-2-1 a fine recupero, avviso a metà recupero.
+- Dati v15: le macchine Technogym/Panatta che erano presenti di default restano spuntate (quelle spente a mano restano spente). Migrazione con test.
+
 ## v0.18.0 — 2026-12-11
 - **Cronometro per gli esercizi a tempo** (plank, cardio, circuiti): pulsante "Avvia timer" e ▶ su ogni serie. 3″ di preparazione con voce, conto alla rovescia grande, pausa, ±10″, avviso a 10″. A fine tempo vibra, dice "Tempo!", segna la serie e parte il recupero. Senza tempo obiettivo fa da cronometro libero; "Stop e salva" registra il tempo fatto. Notifica anche a schermo bloccato.
 - **Tempo in secondi:** basta scrivere `45`. Valgono anche `1:30`, `1.30` e `1,30`. Tastiera numerica.

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Gym Coach Marco",
     "slug": "ai-gym-coach-marco",
-    "version": "0.18.0",
+    "version": "0.19.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0b0c0f",
@@ -28,7 +28,8 @@
         "VIBRATE",
         "WAKE_LOCK",
         "SCHEDULE_EXACT_ALARM",
-        "USE_EXACT_ALARM"
+        "USE_EXACT_ALARM",
+        "RECORD_AUDIO"
       ]
     },
     "plugins": [
@@ -43,6 +44,17 @@
         "expo-notifications",
         {
           "color": "#c8f53c"
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Serve il microfono per i comandi vocali durante l'allenamento.",
+          "speechRecognitionPermission": "Serve il riconoscimento vocale per i comandi durante l'allenamento.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.as"
+          ]
         }
       ]
     ]

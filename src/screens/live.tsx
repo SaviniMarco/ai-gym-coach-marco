@@ -20,7 +20,7 @@ import {
 import * as Store from '../storage';
 import { cancelRestEnd, scheduleRestEnd } from '../notify';
 import { say, setVoiceEnabled, spokenSet } from '../voice';
-import { GYM_GROUPS, GYM_ITEMS, gymSummary, isAvailable } from '../gym';
+import { GYM_GROUPS, GYM_ITEMS, gymSummary, isAvailable, isOn, CATALOG, CATALOG_BRAND_NAMES, CATALOG_CATEGORIES, searchCatalog, selectedCount } from '../gym';
 import { prefetchAll, setImageCacheEnabled } from '../imagecache';
 import { catalogImageFor } from '../equipment';
 import { demoFrames } from '../demos';
@@ -37,7 +37,7 @@ const SET_TYPE_LABEL:any = {work:'Lavoro', warmup:'Risc.', drop:'Drop', failure:
 const clone = (x:any) => JSON.parse(JSON.stringify(x));
 
 export function renderLive(ctx:any, ...args:any[]):any {
-  const {setClock, startSetClock, pauseClock, resumeClock, addClock, cancelClock, stopSetClock, next, activeWorkout, addWarmups, adjustAll, adjustLiveSets, copyLastSession, copyPrevSession, currentIndex, cycleSetType, discardWorkout, editingWorkoutId, goToExercise, gym, live, moveLive, mutateLive, previousLogFor, program, programIndex, records, removeLive, setSheet, settings, startFreeWorkout, startTimer, startWorkout, stats, toggleSet, updateSet, wodStart, wodPause, wodReset, wodRound, wodExtra, wodFinish, showMove, wodRunOf} = ctx;
+  const {listening, heard, toggleListening, setClock, startSetClock, pauseClock, resumeClock, addClock, cancelClock, stopSetClock, next, activeWorkout, addWarmups, adjustAll, adjustLiveSets, copyLastSession, copyPrevSession, currentIndex, cycleSetType, discardWorkout, editingWorkoutId, goToExercise, gym, live, moveLive, mutateLive, previousLogFor, program, programIndex, records, removeLive, setSheet, settings, startFreeWorkout, startTimer, startWorkout, stats, toggleSet, updateSet, wodStart, wodPause, wodReset, wodRound, wodExtra, wodFinish, showMove, wodRunOf} = ctx;
   return ((function renderLive() {
     if (!activeWorkout) return <Card title="Allenamento">
       <Empty icon="barbell-outline" text="Nessun allenamento attivo." />
@@ -86,6 +86,11 @@ export function renderLive(ctx:any, ...args:any[]):any {
         <View><Text style={S.liveStatBig}>{stats.volume}</Text><Text style={S.liveStatLabel}>kg volume</Text></View>
       </View>
   
+      <View style={[S.rowNoWrap,{marginTop:0,marginBottom:10,alignItems:'center'}]}>
+        <Btn small flex variant={listening ? 'primary' : 'secondary'} icon={listening ? 'mic' : 'mic-outline'} text={listening ? (settings.voiceHandsFree ? 'In ascolto continuo… (tocca per spegnere)' : 'Parla ora…') : 'Comando vocale'} onPress={toggleListening} />
+        <Btn small variant="ghost" icon="help-circle-outline" onPress={()=>setSheet({type:'voice'})} />
+      </View>
+      {!!heard && listening && <Text style={[S.tiny,{marginTop:-6,marginBottom:8}]}>Ho sentito: “{heard}”</Text>}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginBottom:10}} keyboardShouldPersistTaps="handled">
         {activeWorkout.blocks.map((b:any,i:number)=>{ const all = toArray(b.log).length && toArray(b.log).every((x:any)=>x.done);
           return <TouchableOpacity key={b.id+'-'+i} onPress={()=>goToExercise(i)} style={[S.jump, all && S.jumpDone, i===currentIndex && S.jumpActive]}>

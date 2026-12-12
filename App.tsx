@@ -14,12 +14,13 @@ import {
   formatDate, isWorkSet, localDateKey, logVolume, mergeHistory, migrateState, mondayKey, mondayOf, normalizeBundle, normalizeExercise,
   num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, serializeSet, setDistanceValue, setDurationValue,
   setRepsValue, setRoundsValue, setWeightValue, suggestedWeightFor, toArray, todayKey, trackingLabel, txt, warmupList, weekdayShort,
-  workoutVolume, flattenBlocksAll, missingWeight, nextExerciseIndex, skippedBefore, newSetClock, setClockView, setClockElapsed, pauseSetClock, resumeSetClock, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, programEnv, historyForEnv
+  workoutVolume, flattenBlocksAll, missingWeight, nextExerciseIndex, skippedBefore, newSetClock, setClockView, setClockElapsed, pauseSetClock, resumeSetClock, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, programEnv, historyForEnv, parseVoiceCommand, VOICE_HELP
 } from './src/logic';
 import * as Store from './src/storage';
 import * as Screens from './src/screens';
 import { cancelRestEnd, scheduleRestEnd } from './src/notify';
-import { say, setVoiceEnabled, spokenSet } from './src/voice';
+import { say, setVoiceEnabled, setVoiceRate, spokenSet, stopSpeaking, repeatLast, isSpeaking } from './src/voice';
+import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { GYM_GROUPS, GYM_ITEMS, gymSummary, isAvailable } from './src/gym';
 import { prefetchAll, setImageCacheEnabled } from './src/imagecache';
 import { catalogImageFor } from './src/equipment';
@@ -101,6 +102,7 @@ function Main() {
   const settingsRef = useRef(settings); settingsRef.current = settings;
   const restNotified = useRef(false);
   const warned10 = useRef(false);
+  const restCues = useRef<any>({total:0});
   const liveRef = useRef<any>({w:null, i:0});
 
   // ---- derivati ----
@@ -145,6 +147,7 @@ function Main() {
   const live = activeWorkout?.blocks?.[currentIndex] || null;
   liveRef.current = {w:activeWorkout, i:currentIndex};
   useEffect(() => { setVoiceEnabled(settings.voice !== false); }, [settings.voice]);
+  useEffect(() => { setVoiceRate(settings.voiceRate || 1); }, [settings.voiceRate]);
   useEffect(() => { setImageCacheEnabled(settings.offlineImages !== false); }, [settings.offlineImages]);
   const gym = settings.gymEquipment || {};
   const next = useMemo(() => {
@@ -248,6 +251,9 @@ function Main() {
     const remaining = Math.max(0, Math.ceil((restEndAt - Date.now())/1000));
     setRest(remaining);
     if (remaining === 10 && !warned10.current) { warned10.current = true; say('Dieci secondi'); }
+    const cue = restCues.current;
+    if (settingsRef.current.restHalfway && remaining === Math.floor(cue.total/2) && cue.total >= 60 && !cue.half) { cue.half = true; say('Metà recupero'); }
+    if (settingsRef.current.restCountdown !== false && remaining >= 1 && remaining <= 3 && !cue['c'+remaining]) { cue['c'+remaining] = true; say(remaining===3 ? 'Tre' : remaining===2 ? 'Due' : 'Uno'); }
     if (remaining <= 0) onRestFinished();
   }
   useEffect(() => {
@@ -263,6 +269,7 @@ function Main() {
     restNotified.current = false; setRestDone(false); warned10.current = d <= 20;
     if (!d) { clearRest(); return; }
     const end = Date.now() + d*1000;
+    restCues.current = {total:d};
     setRestEndAt(end); setRest(d);
     if (settings.timerNotification) {
       const next = live ? live.exerciseName : 'prossima serie';
@@ -329,6 +336,96 @@ function Main() {
     const id = setInterval(()=>{ setClockTick(t=>t+1); clockCheckRef.current?.(); }, 200);
     return () => clearInterval(id);
   }, [setClock]);
+
+  // ---- comandi vocali (riconoscimento vocale del telefono) ----
+  const [listening, setListening] = useState(false);
+  const [heard, setHeard] = useState('');
+  const wantListen = useRef(false);     // ascolto continuo richiesto
+  const voiceRef = useRef<(t:string)=>void>(()=>{});
+  const VOICE_WORDS = ['avanti','salta','indietro','fatto','chili','ripetizioni','timer','recupero','cronometro','ferma','quanto manca','peso','ripeti','silenzio','aiuto','termina allenamento'];
+  async function startListening(continuous = !!settingsRef.current.voiceHandsFree) {
+    try {
+      const perm = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      if (!perm.granted) { wantListen.current = false; return Alert.alert('Microfono non autorizzato', 'Per i comandi vocali consenti il microfono nelle impostazioni Android dell’app.'); }
+      wantListen.current = continuous;
+      ExpoSpeechRecognitionModule.start({lang:'it-IT', interimResults:false, continuous, maxAlternatives:1, contextualStrings:VOICE_WORDS,
+        androidIntentOptions:{EXTRA_LANGUAGE_MODEL:'web_search'}});
+      setListening(true);
+    } catch (e:any) { wantListen.current = false; setListening(false); Alert.alert('Comandi vocali non disponibili', String(e?.message || e)); }
+  }
+  function stopListening() { wantListen.current = false; setListening(false); try { ExpoSpeechRecognitionModule.abort(); } catch {} }
+  function toggleListening() { if (listening) stopListening(); else startListening(); }
+  useSpeechRecognitionEvent('result', (ev:any) => { if (ev?.isFinal !== false) voiceRef.current(txt(ev?.results?.[0]?.transcript)); });
+  useSpeechRecognitionEvent('end', () => {
+    setListening(false);
+    // ascolto continuo: riparte da solo finché l'allenamento è in corso
+    if (wantListen.current && liveRef.current.w) setTimeout(()=>{ if (wantListen.current) startListening(true); }, 400);
+  });
+  useSpeechRecognitionEvent('error', (ev:any) => {
+    const code = txt(ev?.error);
+    if (code === 'no-speech' || code === 'speech-timeout' || code === 'aborted') return; // 'end' arriva comunque
+    wantListen.current = false; setListening(false);
+    if (code === 'network') say('Riconoscimento vocale non disponibile senza rete', true);
+    else if (code === 'not-allowed') Alert.alert('Microfono non autorizzato', 'Consenti il microfono nelle impostazioni Android dell’app.');
+  });
+  // fine allenamento: microfono spento
+  useEffect(() => { if (!activeWorkout && wantListen.current) stopListening(); }, [!!activeWorkout]);
+
+  voiceRef.current = (text:string) => {
+    if (!text) return;
+    if (isSpeaking()) return; // è l'app che parla
+    setHeard(text);
+    const cmd = parseVoiceCommand(text);
+    const w = activeWorkout; const ex = live;
+    const reply = (t:string) => say(t, true);
+    const pending = () => toArray(ex?.log).findIndex((x:any)=>!x.done);
+    const mode = txt(ex?.tracking?.mode, 'weight_reps');
+    const needWorkout = !['help','silence','repeat','stopListening','unknown'].includes(cmd.type);
+    if (needWorkout && !w) return reply('Nessun allenamento in corso');
+    switch (cmd.type) {
+      case 'next': case 'skip': {
+        const k = nextExerciseIndex(w.blocks, currentIndex);
+        const t = cmd.type === 'skip' ? (w.blocks.findIndex((b:any,i:number)=>i > currentIndex && toArray(b.log).some((x:any)=>!x.done)) >= 0 ? w.blocks.findIndex((b:any,i:number)=>i > currentIndex && toArray(b.log).some((x:any)=>!x.done)) : k) : (k >= 0 ? k : currentIndex + 1);
+        if (t < 0 || t >= w.blocks.length || t === currentIndex) return reply('Non ci sono altri esercizi. Di’ termina allenamento per salvare.');
+        return goToExercise(t);
+      }
+      case 'prev': return currentIndex > 0 ? goToExercise(currentIndex - 1) : reply('Sei già al primo esercizio');
+      case 'done': {
+        const i = pending(); if (!ex || i < 0) return reply('Serie già tutte fatte. Di’ avanti.');
+        const extra:any = {};
+        if (cmd.weightKg != null) extra.weightKg = String(cmd.weightKg);
+        if (cmd.reps != null) { if (mode === 'rounds_time') extra.rounds = String(cmd.reps); else extra.reps = String(cmd.reps); }
+        if (cmd.durationSec) extra.durationSec = fmt(cmd.durationSec);
+        if (setClock && setClock.ex === currentIndex && setClock.set === i) { stopSetClock(true); return; }
+        const shown = spokenSet({...ex.log[i], ...extra}, mode);
+        markSet(currentIndex, i, extra);
+        const left = toArray(ex.log).length - i - 1;
+        return reply(`Serie ${i+1} fatta${shown ? ': ' + shown : ''}. ${left ? `Ne ${left === 1 ? 'manca una' : `mancano ${left}`}.` : 'Esercizio completato.'}`);
+      }
+      case 'timerStart': { const sec = cmd.seconds || num(ex?.restSeconds, settings.defaultRestSeconds || 90); startTimer(sec); return reply(`Recupero ${sec >= 60 ? `${Math.floor(sec/60)} minut${Math.floor(sec/60) === 1 ? 'o' : 'i'}${sec%60 ? ` e ${sec%60}` : ''}` : `${sec} secondi`}`); }
+      case 'timerStop': clearRest(); return reply('Recupero chiuso');
+      case 'timerAdd': addRest(cmd.seconds); return reply(`${cmd.seconds > 0 ? 'Più' : 'Meno'} ${Math.abs(cmd.seconds)} secondi`);
+      case 'timeLeft': return reply(restEndAt ? `Mancano ${Math.max(0, Math.ceil((restEndAt - Date.now())/1000))} secondi` : setClock ? `Cronometro a ${Math.floor(Math.max(0, setClockElapsed(setClock)))} secondi` : 'Nessun recupero in corso');
+      case 'clockStart': { const i = pending(); if (!ex || i < 0) return reply('Nessuna serie da cronometrare'); if (setClock) return reply('Cronometro già in corso'); return startSetClock(i); }
+      case 'clockStop': return setClock ? stopSetClock(true) : reply('Nessun cronometro in corso');
+      case 'addSet': adjustLiveSets(1); return reply('Serie aggiunta');
+      case 'removeSet': adjustLiveSets(-1); return reply('Serie tolta');
+      case 'status': { const i = pending(); if (!ex) return reply('Nessun esercizio');
+        return reply(i < 0 ? `${ex.exerciseName}: completato.` : `${ex.exerciseName}, serie ${i+1} di ${toArray(ex.log).length}. ${spokenSet(ex.log[i], mode)}. Recupero ${num(ex.restSeconds, 90)} secondi.`); }
+      case 'weight': { if (!ex) return reply('Nessun esercizio');
+        const sug = suggestedWeightFor(ex, records); const prev = toArray(previousLogFor(exerciseKey(ex))).filter((x:any)=>x.setType !== 'warmup')[0];
+        return reply([sug ? `Peso suggerito ${String(sug).replace('.', ',')} chili.` : 'Nessun peso suggerito.', prev ? `Ultima volta ${spokenSet(prev, mode)}.` : ''].join(' ')); }
+      case 'remaining': { const exLeft = w.blocks.filter((b:any)=>toArray(b.log).some((x:any)=>!x.done)); const sets = w.blocks.reduce((a:number,b:any)=>a + toArray(b.log).filter((x:any)=>!x.done).length, 0);
+        return reply(exLeft.length ? `Mancano ${exLeft.length} esercizi e ${sets} serie. Prossimo: ${exLeft.find((b:any)=>b !== ex)?.exerciseName || ex?.exerciseName}.` : 'Hai finito tutto. Di’ termina allenamento.'); }
+      case 'finish': setTab('live'); return setSheet({type:'finish'});
+      case 'repeat': return repeatLast();
+      case 'silence': return stopSpeaking();
+      case 'help': setSheet({type:'voice'}); return reply('Puoi dire: avanti, salta, fatto, sessanta chili per otto, avvia timer, quanto manca, peso, cosa manca, termina allenamento.');
+      case 'stopListening': stopListening(); return reply('Microfono spento');
+      default: if (wantListen.current) return; // ascolto continuo: le frasi non riconosciute (chiacchiere) si ignorano
+        return reply('Non ho capito. Di’ aiuto per i comandi.');
+    }
+  };
 
   // ---- schermo acceso durante l'allenamento ----
   useEffect(() => {
@@ -471,9 +568,11 @@ function Main() {
     share(`storico_gymcoach_${todayKey()}.json`, {schema:'ai_gym_history_bundle_v2', exportedAt:new Date().toISOString(),
       workouts:history.filter((x:any)=>x.kind==='workout'), exerciseLogs:history.filter((x:any)=>x.kind==='exercise'), records, bodyMetrics, settings});
   }
+  // le regole del brief vengono sempre dalla versione attuale dell'app (la richiesta salvata può averne di vecchie)
+  const briefStatic = () => ({coachInstructions:EMPTY_REQUEST.coachInstructions, appReadableSchema:EMPTY_REQUEST.appReadableSchema, outputRequired:EMPTY_REQUEST.outputRequired});
   function exportRequest() {
-    share('richiesta_scheda_gym_coach_v4.json', {...request, schema:'ai_gym_coach_request_v4', createdAt:new Date().toISOString(),
-      gymInventory: {...gymSummary(gym), rule:'Usa SOLO gli attrezzi in available, anche per le alternative.'},
+    share('richiesta_scheda_gym_coach_v4.json', {...request, ...briefStatic(), schema:'ai_gym_coach_request_v4', createdAt:new Date().toISOString(),
+      gymInventory: gymSummary(gym),
       currentPrograms: toArray(bundle?.programs).map((p:any)=>({title:p.title, days:toArray(p.days).map((d:any)=>d.name)})),
       recentRecords: Object.values(records).slice(0,30).map((r:any)=>({exercise:r.exerciseName, bestWeight:r.bestWeight, estimated1RM:r.estimated1RM, lastWeight:r.lastWeight, lastReps:r.lastReps}))
     });
@@ -482,10 +581,10 @@ function Main() {
   function exportRegenRequest(reason:string) {
     const p = program || bundle?.programs?.[0];
     const missing = flattenBlocks(p).filter((b:any)=>toArray(b.alternatives).length < 3).map((b:any)=>b.exerciseName);
-    share(`rigenera_scheda_${todayKey()}.json`, {...request, schema:'ai_gym_coach_request_v4', createdAt:new Date().toISOString(),
+    share(`rigenera_scheda_${todayKey()}.json`, {...request, ...briefStatic(), schema:'ai_gym_coach_request_v4', createdAt:new Date().toISOString(),
       purpose:`RIGENERA la scheda esistente mantenendo struttura, giorni ed esercizi. Motivo: ${reason}. Aggiungi almeno 3 alternative reali (array alternatives) a ogni esercizio, targetWeight numerico OBBLIGATORIO (kg di esempio) per ogni esercizio e alternativa peso+ripetizioni, niente link o alternative dentro execution.`,
       exercisesMissingAlternatives: missing, exercisesMissingWeight: flattenBlocks(p).filter(missingWeight).map((b:any)=>b.exerciseName), currentProgram: p,
-      gymInventory: {...gymSummary(gym), rule:'Usa SOLO gli attrezzi in available, anche per le alternative.'},
+      gymInventory: gymSummary(gym),
       recentRecords: Object.values(records).slice(0,30).map((r:any)=>({exercise:r.exerciseName, bestWeight:r.bestWeight, lastWeight:r.lastWeight, lastReps:r.lastReps}))
     });
   }
@@ -1034,7 +1133,7 @@ function Main() {
   const headerSub = activeWorkout ? `● In corso: ${activeWorkout.dayName} · ${stats.minutes} min` : `${env === 'crossfit' ? 'CrossFit' : 'Palestra'} · ${program && programEnv(program) === env ? program.title : 'nessuna scheda'}`;
   const showRestBar = !!activeWorkout && (!!restEndAt || restDone) && !keyboardOpen;
 
-  const ctx:any = {setClock, startSetClock, pauseClock, resumeClock, addClock, cancelClock, stopSetClock, env, envHistory, envProgramIdx, selectEnv, wodStart, wodPause, wodReset, wodRound, wodExtra, wodFinish, showMove, wodRunOf, selectProgram, historyFilter, setHistoryFilter, activeProfile, activeWorkout, addAlt, addCircuit, addDay, addExercise, addFromLibrary, addLive, addProfile, addProgressPhoto, addRest, addWarmups, adjustAll, adjustLiveSets, adjustSet, announceNextSet, applyBackup, applyState, autoPicked, backupDirectoryUri, backupPayload, barWeight, beginSession, blocks, bodyMetrics, bundle, bundleImageUrls, calSelected, calWeek, calendar, clearRest, confirmReplaceActive, connectFolder, copyFromAbove, copyLastSession, copyPrevSession, currentIndex, currentState, customHex, cycleSetType, day, dayBlocks, dayIndex, deleteAlt, deleteCircuit, deleteDay, deleteExercise, deleteProfile, deleteProgram, deleteWorkout, discardWorkout, downloadImages, duplicateDay, duplicateExercise, duplicateProgram, editMode, editWorkout, editingWorkoutId, exerciseChart, exerciseHistory, expanded, exportFullBackup, exportHistory, exportRegenRequest, exportRequest, externalBackup, filter, finishWorkout, goTab, goToExercise, gym, headerSub, history, hydrated, importFile, insets, keyboardOpen, lastExternalBackupAt, library, libraryFiltered, live, liveRef, liveStats, manualDraft, mergeImport, metricDraft, moveExercise, moveLive, mutateBundle, mutateLive, newProgram, next, onRestFinished, openSnapshots, pickPhoto, planDay, prefetch, prepareBlock, previousLogFor, profileDraft, profiles, program, programIndex, progressPhotos, records, removeLive, removePlan, renameProfile, repeatWorkout, replaceLive, reportWeek, request, resetAll, rest, restDone, restEndAt, restNotified, restoreFromFolder, restoreSnapshot, saveMetric, saveStatus, scrollRef, scrollTop, search, sessionCopy, setActiveWorkout, setBackupDirectoryUri, setBarWeight, setBodyMetrics, setBundle, setCalSelected, setCalWeek, setCalendar, setCurrentIndex, setCustomHex, setDayIndex, setEditMode, setEditingWorkoutId, setExercisePhoto, setExpanded, setFilter, setHistory, setHydrated, setKeyboardOpen, setLastExternalBackupAt, setManualDraft, setMetricDraft, setPlanDone, setPrefetch, setProfileDraft, setProfiles, setProgramIndex, setProgressPhotos, setReportWeek, setReq, setRequest, setRest, setRestDone, setRestEndAt, setSaveStatus, setSearch, setSettings, setSheet, setShowUnavailable, setSnapshots, setTab, setWorkWeight, setWorkoutNote, settings, settingsRef, share, sheet, showRestBar, showUnavailable, snapshots, startFreeWorkout, startManualWorkout, startPlanned, startTimer, startWorkout, stateRef, stats, streak, switchProfile, syncRest, tab, toggleSet, updateAlt, updateCircuit, updateDayName, updateExercise, updateProgram, updateSet, warned10, weeklyCount, workWeight, workoutNote, workouts};
+  const ctx:any = {listening, heard, toggleListening, voiceHelp:VOICE_HELP, setClock, startSetClock, pauseClock, resumeClock, addClock, cancelClock, stopSetClock, env, envHistory, envProgramIdx, selectEnv, wodStart, wodPause, wodReset, wodRound, wodExtra, wodFinish, showMove, wodRunOf, selectProgram, historyFilter, setHistoryFilter, activeProfile, activeWorkout, addAlt, addCircuit, addDay, addExercise, addFromLibrary, addLive, addProfile, addProgressPhoto, addRest, addWarmups, adjustAll, adjustLiveSets, adjustSet, announceNextSet, applyBackup, applyState, autoPicked, backupDirectoryUri, backupPayload, barWeight, beginSession, blocks, bodyMetrics, bundle, bundleImageUrls, calSelected, calWeek, calendar, clearRest, confirmReplaceActive, connectFolder, copyFromAbove, copyLastSession, copyPrevSession, currentIndex, currentState, customHex, cycleSetType, day, dayBlocks, dayIndex, deleteAlt, deleteCircuit, deleteDay, deleteExercise, deleteProfile, deleteProgram, deleteWorkout, discardWorkout, downloadImages, duplicateDay, duplicateExercise, duplicateProgram, editMode, editWorkout, editingWorkoutId, exerciseChart, exerciseHistory, expanded, exportFullBackup, exportHistory, exportRegenRequest, exportRequest, externalBackup, filter, finishWorkout, goTab, goToExercise, gym, headerSub, history, hydrated, importFile, insets, keyboardOpen, lastExternalBackupAt, library, libraryFiltered, live, liveRef, liveStats, manualDraft, mergeImport, metricDraft, moveExercise, moveLive, mutateBundle, mutateLive, newProgram, next, onRestFinished, openSnapshots, pickPhoto, planDay, prefetch, prepareBlock, previousLogFor, profileDraft, profiles, program, programIndex, progressPhotos, records, removeLive, removePlan, renameProfile, repeatWorkout, replaceLive, reportWeek, request, resetAll, rest, restDone, restEndAt, restNotified, restoreFromFolder, restoreSnapshot, saveMetric, saveStatus, scrollRef, scrollTop, search, sessionCopy, setActiveWorkout, setBackupDirectoryUri, setBarWeight, setBodyMetrics, setBundle, setCalSelected, setCalWeek, setCalendar, setCurrentIndex, setCustomHex, setDayIndex, setEditMode, setEditingWorkoutId, setExercisePhoto, setExpanded, setFilter, setHistory, setHydrated, setKeyboardOpen, setLastExternalBackupAt, setManualDraft, setMetricDraft, setPlanDone, setPrefetch, setProfileDraft, setProfiles, setProgramIndex, setProgressPhotos, setReportWeek, setReq, setRequest, setRest, setRestDone, setRestEndAt, setSaveStatus, setSearch, setSettings, setSheet, setShowUnavailable, setSnapshots, setTab, setWorkWeight, setWorkoutNote, settings, settingsRef, share, sheet, showRestBar, showUnavailable, snapshots, startFreeWorkout, startManualWorkout, startPlanned, startTimer, startWorkout, stateRef, stats, streak, switchProfile, syncRest, tab, toggleSet, updateAlt, updateCircuit, updateDayName, updateExercise, updateProgram, updateSet, warned10, weeklyCount, workWeight, workoutNote, workouts};
   ctx.renderHome = (...a:any[]) => Screens.renderHome(ctx, ...a);
   ctx.renderSchede = (...a:any[]) => Screens.renderSchede(ctx, ...a);
   ctx.renderLibraryList = (...a:any[]) => Screens.renderLibraryList(ctx, ...a);

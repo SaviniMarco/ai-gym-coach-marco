@@ -19,8 +19,8 @@ import {
 } from '../logic';
 import * as Store from '../storage';
 import { cancelRestEnd, scheduleRestEnd } from '../notify';
-import { say, setVoiceEnabled, spokenSet } from '../voice';
-import { GYM_GROUPS, GYM_ITEMS, gymSummary, isAvailable } from '../gym';
+import { say, setVoiceEnabled, setVoiceRate, spokenSet } from '../voice';
+import { GYM_GROUPS, GYM_ITEMS, gymSummary, isAvailable, isOn, CATALOG, CATALOG_BRAND_NAMES, CATALOG_CATEGORIES, searchCatalog, selectedCount } from '../gym';
 import { prefetchAll, setImageCacheEnabled } from '../imagecache';
 import { catalogImageFor } from '../equipment';
 import { demoFrames } from '../demos';
@@ -94,16 +94,9 @@ export function renderTools(ctx:any, ...args:any[]):any {
       </Card>
   
       <Card title="La mia palestra" right={<Icon name="business-outline" color={C.accent} />}>
-        <Text style={S.muted}>Spegni gli attrezzi che non ci sono: le alternative che li usano vengono nascoste e la richiesta a ChatGPT usa solo quelli disponibili.</Text>
-        {GYM_GROUPS.map(g=><View key={g}>
-          <Text style={S.sectionSub}>{g}</Text>
-          <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>
-            {GYM_ITEMS.filter(i=>i.group === g).map(i=>{ const on = gym[i.key] !== false;
-              return <TouchableOpacity key={i.key} onPress={()=>setSettings({...settings, gymEquipment:{...gym, [i.key]:!on}})} style={[S.chip,{marginRight:0}, on && S.chipActive]}>
-                <Icon name={on ? 'checkmark' : 'close'} size={13} color={on ? C.accentInk : C.muted} /><Text style={[S.chipText, on && S.chipTextActive]}>{i.label}</Text>
-              </TouchableOpacity>; })}
-          </View>
-        </View>)}
+        <Text style={S.muted}>Checklist degli attrezzi presenti: catalogo integrato con {CATALOG.length} macchine (Technogym, Panatta, Life Fitness, Hammer Strength, Matrix e altri) + attrezzi base. ChatGPT genera la scheda solo con quelli spuntati.</Text>
+        <Text style={[S.body,{marginTop:6}]}><Text style={S.accentText}>{selectedCount(gym)}</Text> macchine di marca · <Text style={S.accentText}>{GYM_ITEMS.filter(i=>isOn(i, gym)).length}</Text> attrezzi base</Text>
+        <View style={S.row}><Btn flex icon="checkbox-outline" text="Apri checklist attrezzi" onPress={()=>setSheet({type:'gym'})} /></View>
       </Card>
   
       <Card title="Immagini senza internet" right={<Icon name="cloud-download-outline" color={C.accent} />}>
@@ -119,6 +112,15 @@ export function renderTools(ctx:any, ...args:any[]):any {
         <SettingToggle label="Vibrazione a fine recupero" value={settings.timerHaptics} onPress={()=>setSettings({...settings, timerHaptics:!settings.timerHaptics})} />
         <SettingToggle label="Schermo sempre acceso durante l’allenamento" value={settings.keepAwake} onPress={()=>setSettings({...settings, keepAwake:!settings.keepAwake})} />
         <SettingToggle label="Indicazioni vocali (fine recupero, prossima serie, cambio esercizio)" value={settings.voice !== false} onPress={()=>{ const v = settings.voice === false; setSettings({...settings, voice:v}); if (v) { setVoiceEnabled(true); say('Indicazioni vocali attive'); } }} />
+        {settings.voice !== false && <>
+          <Text style={S.label}>Velocità della voce</Text>
+          <ChipRow options={[{value:0.85, label:'Lenta'}, {value:1, label:'Normale'}, {value:1.2, label:'Veloce'}]} value={settings.voiceRate || 1} onChange={(v:number)=>{ setSettings({...settings, voiceRate:v}); setVoiceRate(v); say('Prova velocità voce'); }} />
+          <SettingToggle label="Conto alla rovescia 3-2-1 a fine recupero" value={settings.restCountdown !== false} onPress={()=>setSettings({...settings, restCountdown:settings.restCountdown === false})} />
+          <SettingToggle label="Avviso a metà recupero (recuperi da 60 s in su)" value={!!settings.restHalfway} onPress={()=>setSettings({...settings, restHalfway:!settings.restHalfway})} />
+        </>}
+        <SettingToggle label="Comandi vocali: ascolto continuo durante l’allenamento (senza toccare il microfono)" value={!!settings.voiceHandsFree} onPress={()=>setSettings({...settings, voiceHandsFree:!settings.voiceHandsFree})} />
+        <TouchableOpacity onPress={()=>setSheet({type:'voice'})}><Text style={S.linkText}>Elenco dei comandi vocali</Text></TouchableOpacity>
+        <Text style={S.tiny}>Il microfono si accende dalla schermata Allenamento. Il riconoscimento usa il servizio vocale di Google del telefono: senza rete può non funzionare.</Text>
         <SettingToggle label="Superset guidati (passaggio automatico tra gli esercizi della coppia)" value={settings.supersetGuide !== false} onPress={()=>setSettings({...settings, supersetGuide:settings.supersetGuide === false})} />
    <SettingToggle label="Mostra colonna RPE nelle serie" value={settings.showRpe} onPress={()=>setSettings({...settings, showRpe:!settings.showRpe})} />
         <SettingToggle label="Conferma prima di salvare la sessione" value={settings.confirmFinish} onPress={()=>setSettings({...settings, confirmFinish:!settings.confirmFinish})} />
@@ -145,7 +147,11 @@ export function renderTools(ctx:any, ...args:any[]):any {
         <Field label="Preferenze" value={request.athlete.preferences} onChange={(v:string)=>setReq('athlete.preferences', v)} multi />
         <Field label="Attrezzi disponibili in palestra" value={request.gym.availableEquipment} onChange={(v:string)=>setReq('gym.availableEquipment', v)} multi />
         <Field label="Brand / note palestra" value={request.gym.equipmentBrands} onChange={(v:string)=>setReq('gym.equipmentBrands', v)} multi />
-        <View style={S.row}><Btn flex icon="paper-plane-outline" text="Esporta richiesta Coach" onPress={exportRequest} /></View>
+        <Text style={[S.tiny,{marginTop:6}]}>Attrezzi dalla checklist: {selectedCount(gym)} macchine di marca + {GYM_ITEMS.filter(i=>isOn(i, gym)).length} attrezzi base.</Text>
+        <View style={S.row}>
+          <Btn flex variant="secondary" icon="checkbox-outline" text="Attrezzi" onPress={()=>setSheet({type:'gym', create:true})} />
+          <Btn flex icon="paper-plane-outline" text="Esporta richiesta Coach" onPress={exportRequest} />
+        </View>
       </Card>
   
       <Card title="Calcolatori">

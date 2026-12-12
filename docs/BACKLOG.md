@@ -95,7 +95,19 @@ Legenda: ✅ fatto · 🟡 parziale · ⬜ da fare · 📱 da verificare sul tel
 | Kg di esempio obbligatori nella scheda | ✅ | Brief + avviso import/Schede (`missingWeight`) |
 | Prossimo giorno anche dopo reimport della scheda | ✅ | `workoutsOfProgram` per id o titolo |
 
+## v0.19 — Catalogo attrezzi e comandi vocali (12/12)
+
+| Voce | Stato | Note |
+|---|---|---|
+| Catalogo macchine di marca (Technogym, Panatta e altri) | ✅ | `CATALOG` in `src/gym.ts` (testato): elenco curato, non completo |
+| Checklist attrezzi presenti + "Crea con AI" | ✅ 📱 | Sheet `gym`, `gymSummary().brandMachines` nella richiesta |
+| Alternative nascoste se la macchina non è spuntata | ✅ | `isAvailable` + `catalogMatches` (testati) |
+| Comandi vocali | ✅ 📱 | `parseVoiceCommand` (puro, testato) + `expo-speech-recognition` |
+| Audio a richiesta (stato, peso, cosa manca, ripeti) e 3-2-1 | ✅ 📱 | |
+| Foto ufficiali per le macchine non Technogym | ⬜ | Oggi solo Technogym (`src/equipment.ts`) |
+
 ## Bug noti / da verificare sul telefono
 
 - 📱 Permesso notifiche al primo avvio del timer (Android 13+). Se negato, il timer funziona lo stesso ma senza notifica a schermo bloccato.
+- 📱 Comandi vocali: riconoscimento con rete e senza; ascolto continuo con la musica in cuffia.
 - 📱 Tastiera sui campi in basso nella schermata Allenamento (edge-to-edge di Android 15+).
