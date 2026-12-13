@@ -254,7 +254,7 @@ export async function readTextFile(uri:string) { return FileSystem.readAsStringA
 
 export async function writeShareFile(filename:string, data:any) {
   const path = (FileSystem.cacheDirectory || DOC) + filename;
-  await FileSystem.writeAsStringAsync(path, JSON.stringify(data, null, 2));
+  await FileSystem.writeAsStringAsync(path, typeof data === 'string' ? data : JSON.stringify(data, null, 2));
   return path;
 }
 

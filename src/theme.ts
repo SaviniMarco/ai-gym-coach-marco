@@ -59,8 +59,8 @@ export const S:any = {};
 let current = '';
 
 /** Applica colore principale + sfondo. accent può essere una chiave di ACCENTS o un colore #rrggbb. */
-export function applyTheme(accent:string = 'lime', background:string = 'grafite') {
-  const sig = `${accent}|${background}`;
+export function applyTheme(accent:string = 'lime', background:string = 'grafite', size:string = 'normale') {
+  const sig = `${accent}|${background}|${size}`;
   if (sig === current) return;
   current = sig;
   const acc = ACCENTS.find(a=>a.key === accent)?.accent || (isValidHex(accent) ? txtHex(accent) : ACCENTS[0].accent);
@@ -74,11 +74,30 @@ export function applyTheme(accent:string = 'lime', background:string = 'grafite'
     done: mix(bg.surface, acc, 0.12)
   });
   Object.keys(S).forEach(k=>delete S[k]);
-  Object.assign(S, build());
+  Object.assign(S, build(TEXT_SIZES.find(t=>t.key === size)?.scale || 1));
 }
 
 
-function build() { return StyleSheet.create({
+/** Dimensione di testo e pulsanti (Altro → Aspetto): utile in palestra, con il telefono lontano o le mani sudate. */
+export const TEXT_SIZES = [{key:'normale', label:'Normale', scale:1}, {key:'grande', label:'Grande', scale:1.12}, {key:'enorme', label:'Molto grande', scale:1.25}];
+// stili toccabili: oltre al testo crescono anche altezza e larghezza
+const TOUCH = new Set(['btn','btnSmall','check','checkBtn','metricStep','metricInput','cellInput','setBadge','rpeInput','restBtn','tab','heroBtn','logo']);
+
+function scaleStyles(raw:any, k:number) {
+  if (k === 1) return raw;
+  const out:any = {};
+  for (const [name, st] of Object.entries<any>(raw)) {
+    const x = {...st};
+    if (name === 'tabText') { out[name] = x; continue; } // le etichette della barra in basso devono restare su una riga
+    for (const p of ['fontSize','lineHeight']) if (typeof x[p] === 'number') x[p] = Math.round(x[p] * k);
+    if (TOUCH.has(name)) for (const p of ['minHeight','height','width','minWidth']) if (typeof x[p] === 'number') x[p] = Math.round(x[p] * k);
+    out[name] = x;
+  }
+  return out;
+}
+
+function build(k = 1) { return StyleSheet.create(scaleStyles(raw(), k)); }
+function raw():any { return ({
   root:{flex:1,backgroundColor:C.bg},
   header:{flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:16,paddingBottom:10,borderBottomWidth:1,borderBottomColor:C.border,backgroundColor:C.bg},
   logo:{width:40,height:40,borderRadius:12,backgroundColor:C.accent,alignItems:'center',justifyContent:'center'},
@@ -95,7 +114,7 @@ function build() { return StyleSheet.create({
   itemTitle:{fontSize:15,fontWeight:'800',color:C.text},
   body:{fontSize:14,lineHeight:20,color:C.textSoft},
   muted:{fontSize:13,lineHeight:18,color:C.muted,marginTop:2},
-  tiny:{fontSize:11,color:C.muted},
+  tiny:{fontSize:12,color:C.muted},
   label:{fontSize:12,color:C.textSoft,fontWeight:'800',marginBottom:5},
   sectionSub:{fontSize:13,fontWeight:'900',color:C.muted,marginTop:12,marginBottom:6,textTransform:'uppercase',letterSpacing:0.6},
   accentText:{color:C.accent,fontWeight:'900'},
@@ -108,7 +127,7 @@ function build() { return StyleSheet.create({
   btnSecondary:{backgroundColor:C.raised,borderWidth:1,borderColor:C.borderStrong},
   btnDanger:{backgroundColor:C.dangerBg,borderWidth:1,borderColor:C.dangerBorder},
   btnGhost:{backgroundColor:'transparent',borderWidth:1,borderColor:C.border},
-  btnSmall:{minHeight:36,paddingHorizontal:11,paddingVertical:6,borderRadius:11},
+  btnSmall:{minHeight:40,paddingHorizontal:11,paddingVertical:6,borderRadius:11},
   btnText:{fontWeight:'900',color:C.accentInk,fontSize:14},
   btnTextLight:{color:C.text},
   btnTextDanger:{color:'#fecaca'},
@@ -116,9 +135,9 @@ function build() { return StyleSheet.create({
 
   chip:{flexDirection:'row',alignItems:'center',gap:5,backgroundColor:C.raised,borderWidth:1,borderColor:C.borderStrong,borderRadius:999,paddingHorizontal:12,paddingVertical:8,marginRight:7},
   chipActive:{backgroundColor:C.accent,borderColor:C.accent},
-  chipText:{color:C.textSoft,fontWeight:'800',fontSize:12},
+  chipText:{color:C.textSoft,fontWeight:'800',fontSize:13},
   chipTextActive:{color:C.accentInk},
-  tag:{alignSelf:'flex-start',fontSize:10,fontWeight:'900',color:C.textSoft,backgroundColor:C.raised,paddingVertical:3,paddingHorizontal:8,borderRadius:999,overflow:'hidden'},
+  tag:{alignSelf:'flex-start',fontSize:11,fontWeight:'900',color:C.textSoft,backgroundColor:C.raised,paddingVertical:3,paddingHorizontal:8,borderRadius:999,overflow:'hidden'},
 
   input:{borderWidth:1,borderColor:C.borderStrong,borderRadius:12,paddingHorizontal:12,paddingVertical:10,color:C.text,backgroundColor:C.surface2,fontSize:15},
   multi:{minHeight:76,textAlignVertical:'top'},
@@ -138,17 +157,17 @@ function build() { return StyleSheet.create({
   // tab bar
   nav:{flexDirection:'row',backgroundColor:C.surface2,borderTopWidth:1,borderTopColor:C.border,paddingTop:6,paddingHorizontal:6},
   tab:{flex:1,alignItems:'center',justifyContent:'center',paddingVertical:6,borderRadius:12,minHeight:52},
-  tabText:{fontSize:11,color:C.muted,fontWeight:'800',marginTop:2},
+  tabText:{fontSize:12,color:C.muted,fontWeight:'800',marginTop:2},
   tabTextActive:{color:C.accent},
   tabDot:{position:'absolute',top:4,right:'28%',width:9,height:9,borderRadius:5,backgroundColor:C.gold,borderWidth:2,borderColor:C.surface2},
 
   // rest bar
   restBar:{flexDirection:'row',alignItems:'center',gap:8,marginHorizontal:10,marginBottom:8,paddingVertical:8,paddingHorizontal:12,borderRadius:16,backgroundColor:C.accentDim,borderWidth:1,borderColor:C.accent},
   restBarDone:{backgroundColor:C.accent},
-  restTime:{fontSize:26,fontWeight:'900',color:C.accent,fontVariant:['tabular-nums'],minWidth:84},
-  restLabel:{fontSize:11,color:C.textSoft,fontWeight:'800'},
-  restBtn:{paddingHorizontal:10,paddingVertical:8,borderRadius:10,backgroundColor:C.raised},
-  restBtnText:{color:C.text,fontWeight:'900',fontSize:12},
+  restTime:{fontSize:30,fontWeight:'900',color:C.accent,fontVariant:['tabular-nums'],minWidth:84},
+  restLabel:{fontSize:12,color:C.textSoft,fontWeight:'800'},
+  restBtn:{minWidth:52,minHeight:44,paddingHorizontal:10,borderRadius:12,backgroundColor:C.raised,alignItems:'center',justifyContent:'center'},
+  restBtnText:{color:C.text,fontWeight:'900',fontSize:15},
 
   // sheet / modal
   sheetBackdrop:{flex:1,backgroundColor:'rgba(0,0,0,0.6)',justifyContent:'flex-end'},
@@ -163,14 +182,14 @@ function build() { return StyleSheet.create({
   exLabel:{fontSize:15,fontWeight:'900',color:C.accent},
   bigImage:{height:190,width:'100%',borderRadius:18,backgroundColor:C.surface3,marginBottom:10},
   chips:{flexDirection:'row',flexWrap:'wrap',gap:5,marginTop:6},
-  muscleChip:{fontSize:10,color:C.textSoft,backgroundColor:C.raised,paddingVertical:3,paddingHorizontal:7,borderRadius:999,overflow:'hidden'},
+  muscleChip:{fontSize:11,color:C.textSoft,backgroundColor:C.raised,paddingVertical:3,paddingHorizontal:7,borderRadius:999,overflow:'hidden'},
   editBox:{borderTopWidth:1,borderTopColor:C.border,marginTop:10,paddingTop:6},
   altBox:{backgroundColor:C.surface3,borderRadius:12,padding:10,marginTop:8,borderWidth:1,borderColor:C.border},
 
   // live
   liveStats:{flexDirection:'row',justifyContent:'space-around',backgroundColor:C.surface2,borderWidth:1,borderColor:C.border,borderRadius:16,paddingVertical:10,marginBottom:10},
   liveStatBig:{fontSize:17,fontWeight:'900',color:C.text,textAlign:'center'},
-  liveStatLabel:{fontSize:10,color:C.muted,textAlign:'center',marginTop:1},
+  liveStatLabel:{fontSize:11,color:C.muted,textAlign:'center',marginTop:1},
   jump:{flexDirection:'row',alignItems:'center',gap:5,backgroundColor:C.surface3,borderWidth:1,borderColor:C.border,borderRadius:12,paddingHorizontal:10,paddingVertical:8,marginRight:7,maxWidth:200},
   jumpActive:{backgroundColor:C.accent,borderColor:C.accent},
   jumpDone:{borderColor:C.accent},
@@ -186,12 +205,12 @@ function build() { return StyleSheet.create({
   setRowWarm:{borderStyle:'dashed'},
   setTop:{flexDirection:'row',alignItems:'center',gap:8,marginBottom:8},
   setType:{borderRadius:999,paddingHorizontal:9,paddingVertical:5,backgroundColor:C.raised},
-  setTypeText:{fontSize:10,fontWeight:'900',color:C.textSoft},
+  setTypeText:{fontSize:11,fontWeight:'900',color:C.textSoft},
   setNumber:{fontSize:13,fontWeight:'900',color:C.text},
   prevMini:{fontSize:11,color:C.muted,marginLeft:'auto'},
   metricGrid:{flexDirection:'row',gap:8},
   metricBox:{flex:1,backgroundColor:C.surface3,borderRadius:12,padding:7,borderWidth:1,borderColor:C.border},
-  metricLabel:{fontSize:10,fontWeight:'900',color:C.muted,marginBottom:5,letterSpacing:0.5},
+  metricLabel:{fontSize:11,fontWeight:'900',color:C.muted,marginBottom:5,letterSpacing:0.5},
   metricValueRow:{flexDirection:'row',alignItems:'center',gap:4},
   metricStep:{width:38,height:44,borderRadius:10,backgroundColor:C.raised,alignItems:'center',justifyContent:'center'},
   metricStepText:{fontSize:22,fontWeight:'900',color:C.text},
@@ -213,8 +232,8 @@ function build() { return StyleSheet.create({
   colChart:{flexDirection:'row',alignItems:'flex-end',gap:6,height:120,marginTop:8},
   colWrap:{flex:1,alignItems:'center',justifyContent:'flex-end',height:'100%'},
   col:{width:'100%',backgroundColor:C.accent,borderTopLeftRadius:6,borderTopRightRadius:6,minHeight:3},
-  colLabel:{fontSize:9,color:C.muted,marginTop:4},
-  colValue:{fontSize:9,color:C.textSoft,marginBottom:2,fontWeight:'800'},
+  colLabel:{fontSize:10,color:C.muted,marginTop:4},
+  colValue:{fontSize:10,color:C.textSoft,marginBottom:2,fontWeight:'800'},
   prBadge:{backgroundColor:C.goldBg,color:'#fde68a',fontWeight:'900',fontSize:12,paddingHorizontal:8,paddingVertical:4,borderRadius:999,overflow:'hidden',alignSelf:'flex-start'},
   photo:{width:120,height:160,borderRadius:12,backgroundColor:C.surface3},
 
@@ -223,7 +242,7 @@ function build() { return StyleSheet.create({
   dayCell:{flex:1,alignItems:'center',paddingVertical:8,borderRadius:12,backgroundColor:C.surface2,borderWidth:1,borderColor:C.border},
   dayCellToday:{borderColor:C.accent},
   dayCellSel:{backgroundColor:C.raised,borderColor:C.accent,borderWidth:2},
-  dayName:{fontSize:10,color:C.muted,fontWeight:'800'},
+  dayName:{fontSize:11,color:C.muted,fontWeight:'800'},
   dayNum:{fontSize:16,color:C.text,fontWeight:'900',marginTop:2},
   dayDots:{flexDirection:'row',gap:3,marginTop:4,height:6},
   dotDone:{width:6,height:6,borderRadius:3,backgroundColor:C.accent},
@@ -238,7 +257,7 @@ function build() { return StyleSheet.create({
 
   // tabella serie (stile app pro: una riga per serie)
   setHead:{flexDirection:'row',alignItems:'center',gap:6,paddingHorizontal:4,marginTop:14,marginBottom:4},
-  setHeadText:{fontSize:10,fontWeight:'900',color:C.faint,letterSpacing:0.8,textAlign:'center'},
+  setHeadText:{fontSize:11,fontWeight:'900',color:C.faint,letterSpacing:0.8,textAlign:'center'},
   setLine:{flexDirection:'row',alignItems:'center',gap:6,paddingVertical:5,paddingHorizontal:4,borderRadius:12,marginBottom:2},
   setLineDone:{backgroundColor:C.done},
   setBadge:{width:30,height:30,borderRadius:9,alignItems:'center',justifyContent:'center',backgroundColor:C.raised},
@@ -255,7 +274,9 @@ function build() { return StyleSheet.create({
   heroSub:{fontSize:13,color:C.accentInk,opacity:0.75,marginTop:2,fontWeight:'700'},
   heroBtn:{marginTop:14,backgroundColor:C.accentInk,borderRadius:16,minHeight:52,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:8},
   heroBtnText:{color:C.accent,fontSize:16,fontWeight:'900'},
-  linkText:{color:C.accent,fontWeight:'800',fontSize:13,marginTop:4}
+  linkText:{color:C.accent,fontWeight:'800',fontSize:13,marginTop:4},
+  // barra fissa in allenamento (Prec. / Succ.)
+  liveNav:{flexDirection:'row',gap:8,paddingHorizontal:10,paddingBottom:8,paddingTop:8,backgroundColor:C.bg,borderTopWidth:1,borderTopColor:C.border}
 }); }
 
 applyTheme();

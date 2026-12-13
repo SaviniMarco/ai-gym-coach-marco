@@ -260,15 +260,59 @@ test('report settimanale: confronto con la settimana prima', () => {
   assert.deepEqual(r.muscles[0], {muscle:'Petto', sets:2, prev:2});
 });
 
-import { isAvailable, itemsFor } from '../src/gym.ts';
+import { isAvailable, itemsFor, catalogMatches, gymSummary, searchCatalog, CATALOG, isOn, GYM_ITEMS } from '../src/gym.ts';
 test('inventario palestra: alternative con attrezzi non disponibili vengono riconosciute', () => {
   const gym = {'pn-row':false, 'bench':false};
   assert.equal(isAvailable({exerciseName:'Rematore iso-laterale', equipmentName:'Panatta Row iso-laterale'}, gym), false);
   assert.equal(isAvailable({exerciseName:'Rematore manubrio su panca', equipmentName:'Manubrio + panca'}, gym), false, 'serve la panca');
   assert.equal(isAvailable({exerciseName:'Pulley basso', equipmentName:'Cavo basso'}, gym), true);
   assert.equal(isAvailable({exerciseName:'Esercizio sconosciuto', equipmentName:'Attrezzo strano'}, gym), true, 'non riconosciuto = disponibile');
-  assert.deepEqual(itemsFor({exerciseName:'Leg Press', equipmentName:'Technogym Selection Leg Press'}).map(i=>i.key), ['tg-leg-press']);
-  assert.deepEqual(itemsFor({exerciseName:'Leg Press orizzontale', equipmentName:'Panatta Horizontal Leg Press'}).map(i=>i.key), ['pn-leg-press']);
+  assert.deepEqual(catalogMatches({exerciseName:'Leg Press', equipmentName:'Technogym Selection Leg Press'}).map(i=>i.key), ['tg-leg-press']);
+  assert.deepEqual(catalogMatches({exerciseName:'Leg Press orizzontale', equipmentName:'Panatta Horizontal Leg Press'}).map(i=>i.key), ['pn-leg-press']);
+  assert.deepEqual(itemsFor({exerciseName:'Panca piana', equipmentName:'Bilanciere + panca'}).map(i=>i.key), ['barbell','bench']);
+});
+
+test('catalogo attrezzi: chiavi uniche, brand principali, ricerca e riconoscimento', () => {
+  const keys = CATALOG.map(i=>i.key);
+  assert.equal(new Set(keys).size, keys.length, 'chiavi duplicate');
+  assert.ok(CATALOG.length >= 150);
+  for (const b of ['Technogym','Panatta','Life Fitness','Hammer Strength','Matrix']) assert.ok(CATALOG.filter(i=>i.brand===b).length >= 10, b);
+  assert.ok(searchCatalog('leg press').length >= 8);
+  assert.ok(searchCatalog('', 'Panatta', 'Gambe').every(i=>i.brand==='Panatta' && i.category==='Gambe'));
+  // la linea restringe: Pure Strength Leg Press non è la Selection
+  assert.deepEqual(catalogMatches({exerciseName:'Leg Press', brand:'Technogym', line:'Pure Strength'}).map(i=>i.key), ['tg-pure-leg-press']);
+  assert.deepEqual(catalogMatches({exerciseName:'Chest Press Machine', equipmentName:'macchina chest press'}), [], 'senza brand non è una macchina di catalogo');
+  assert.deepEqual(catalogMatches({exerciseName:'Rematore', equipmentName:'Hammer Strength Iso-Lateral Row'}).map(i=>i.key), ['hs-row']);
+});
+
+test('checklist palestra: con macchine spuntate le altre marche non sono disponibili', () => {
+  const gym = {'tg-leg-press':true, 'pn-hack':true};
+  assert.equal(isAvailable({exerciseName:'Leg Press', equipmentName:'Technogym Selection 900 Leg Press'}, gym), true);
+  assert.equal(isAvailable({exerciseName:'Leg Press', equipmentName:'Matrix Ultra Leg Press'}, gym), false);
+  assert.equal(isAvailable({exerciseName:'Hack squat', brand:'Panatta', equipmentName:'Hack Squat'}, gym), true);
+  assert.equal(isAvailable({exerciseName:'Leg press', equipmentName:'Macchina leg press'}, gym), true, 'generica senza brand: resta disponibile');
+  assert.equal(isAvailable({exerciseName:'Leg Press', equipmentName:'Matrix Ultra Leg Press'}, {}), true, 'nessuna spunta: catalogo ignorato');
+  const s = gymSummary(gym);
+  assert.equal(s.brandMachinesCount, 2);
+  assert.deepEqual(s.brandMachines.Gambe, ['Technogym Selection 900 Leg Press', 'Panatta Freeweight HP Hack Squat']);
+  assert.match(s.rule, /brandMachines/);
+  // attrezzi funzionali meno comuni: fuori dalla richiesta finché non vengono spuntati, ma non bloccano le schede esistenti
+  const sled = GYM_ITEMS.find(i=>i.key==='sled');
+  assert.equal(isOn(sled, {}), false);
+  assert.ok(gymSummary({}).unavailable.includes('Funzionale Slitta'));
+  assert.equal(isAvailable({exerciseName:'Spinta slitta', equipmentName:'Slitta'}, {}), true);
+  assert.equal(isAvailable({exerciseName:'Spinta slitta', equipmentName:'Slitta'}, {sled:false}), false);
+});
+
+test('migrazione v15: le macchine Technogym/Panatta già presenti restano spuntate', () => {
+  const m = migrateState({dataVersion:14, settings:{gymEquipment:{'pn-row':false, bench:false}}});
+  assert.equal(m.settings.gymEquipment['tg-leg-press'], true);
+  assert.equal(m.settings.gymEquipment['pn-row'], false, 'spenta a mano: resta spenta');
+  assert.equal(m.settings.gymEquipment.bench, false);
+  assert.equal(m.settings.gymEquipment['hs-row'], undefined, 'le nuove marche non vengono spuntate');
+  const again = migrateState(m);
+  assert.deepEqual(again.settings.gymEquipment, m.settings.gymEquipment);
+  assert.equal(migrateState({dataVersion:15, settings:{gymEquipment:{}}}).settings.gymEquipment['tg-leg-press'], undefined);
 });
 
 import { DATA_VERSION, programProgress, wodClock, normalizeWod } from '../src/logic.ts';
@@ -358,7 +402,7 @@ test('ambienti Palestra / CrossFit separati', () => {
   assert.deepEqual(historyForEnv(h, bundle, 'crossfit').map((x:any)=>x.id || x.exerciseId), ['b','f1-amrap','c']);
   const m = migrateState({bundle, history:h});
   assert.equal(m.history.find((x:any)=>x.id==='b').environment, 'crossfit');
-  assert.equal(m.dataVersion, 14);
+  assert.equal(m.dataVersion, DATA_VERSION);
 });
 
 // ---------- v0.18: tempo, cronometro, esercizi saltati, peso suggerito, rotazione ----------
@@ -446,4 +490,134 @@ test('rotazione: la scheda reimportata (id nuovo, stesso titolo) propone il gior
   // dopo l'ultimo giorno si ricomincia dal primo
   const h2 = [...h, {kind:'workout', date:'2026-12-10', programId:'nuovo-id', programTitle:'IperGym', dayName:'3'}];
   assert.equal(nextWorkoutFor(bundle, h2).dayIndex, 0);
+});
+
+import { parseVoiceCommand, normalizeSpoken, spokenSeconds } from '../src/logic.ts';
+test('comandi vocali: navigazione, serie, timer e informazioni', () => {
+  const p = (t:string) => parseVoiceCommand(t);
+  assert.equal(p('Avanti').type, 'next');
+  assert.equal(p('prossimo esercizio').type, 'next');
+  assert.equal(p('salta').type, 'skip');
+  assert.equal(p('torna indietro').type, 'prev');
+  assert.deepEqual(p('fatto'), {type:'done'});
+  assert.deepEqual(p('60 chili per 8'), {type:'done', weightKg:60, reps:8});
+  assert.deepEqual(p('fatto 22,5 kg per dieci'), {type:'done', weightKg:22.5, reps:10});
+  assert.deepEqual(p('fatto 12'), {type:'done', reps:12});
+  assert.deepEqual(p('dodici ripetizioni'), {type:'done', reps:12});
+  assert.deepEqual(p('avvia timer'), {type:'timerStart'});
+  assert.deepEqual(p('recupero 2 minuti'), {type:'timerStart', seconds:120});
+  assert.deepEqual(p('timer un minuto e mezzo'), {type:'timerStart', seconds:90});
+  assert.deepEqual(p('timer 1 minuto e 15'), {type:'timerStart', seconds:75});
+  assert.deepEqual(p('salta recupero'), {type:'timerStop'});
+  assert.deepEqual(p('ferma il timer'), {type:'timerStop'});
+  assert.deepEqual(p('più 30'), {type:'timerAdd', seconds:30});
+  assert.deepEqual(p('meno quindici secondi'), {type:'timerAdd', seconds:-15});
+  assert.equal(p('quanto manca?').type, 'timeLeft');
+  assert.equal(p('avvia cronometro').type, 'clockStart');
+  assert.equal(p('ferma cronometro').type, 'clockStop');
+  assert.equal(p('aggiungi una serie').type, 'addSet');
+  assert.equal(p('togli l’ultima serie').type, 'removeSet');
+  assert.equal(p('che peso metto').type, 'weight');
+  assert.equal(p('cosa manca').type, 'remaining');
+  assert.equal(p('a che punto sono').type, 'status');
+  assert.equal(p('ripeti').type, 'repeat');
+  assert.equal(p('silenzio').type, 'silence');
+  assert.equal(p('termina allenamento').type, 'finish');
+  assert.equal(p('smetti di ascoltare').type, 'stopListening');
+  assert.equal(p('quali comandi ci sono').type, 'help');
+  assert.equal(p('Tempo!').type, 'unknown', 'la frase "Tempo!" detta dall’app non è un comando');
+  assert.equal(normalizeSpoken('Tre serie, ventidue virgola'), '3 serie 22 virgola');
+  assert.equal(spokenSeconds('2 minuti e 30'), 150);
+});
+test('numeri detti a parole', () => {
+  assert.equal(normalizeSpoken('ventuno trentotto quarantadue centoventi sessanta'), '21 38 42 120 60');
+});
+
+import { historyForAI, shortSet, exerciseEntry } from '../src/logic.ts';
+test('storico per AI: riassunto compatto con andamento per esercizio', () => {
+  const mk = (id:string, date:string, kg:number, reps:number) => {
+    const ex = {id:'cp', exerciseName:'Chest Press', equipmentName:'Technogym Chest Press', tracking:{mode:'weight_reps'}, targetMuscles:['Petto'], reps:'8-10',
+      log:[{set:1, setType:'warmup', done:true, weightKg:20, reps:10}, {set:1, setType:'work', done:true, weightKg:kg, reps}, {set:2, setType:'work', done:false, weightKg:kg, reps}]};
+    const w = {id, kind:'workout', date, programTitle:'Sala', dayName:'Giorno 1', durationMinutes:50, exercises:[ex], volume:kg*reps};
+    return [w, exerciseEntry(w, ex)];
+  };
+  const h = [...mk('w1', '2026-11-30T10:00:00', 50, 10), ...mk('w2', '2026-12-07T10:00:00', 55, 10)];
+  const r = historyForAI(h, {now:'2026-12-12T12:00:00', weeks:4});
+  assert.equal(r.schema, 'ai_gym_coach_history_for_ai_v1');
+  assert.equal(r.summary.sessions, 2);
+  assert.equal(r.exercises.length, 1);
+  assert.equal(r.exercises[0].recent[1].sets, '55x10', 'solo serie di lavoro fatte');
+  assert.equal(r.exercises[0].e1RMChangePct, 9.9);
+  assert.equal(r.recentSessions[0].date, '2026-12-07');
+  assert.deepEqual(r.recentSessions[0].exercises, ['Chest Press: 55x10']);
+  assert.equal(Object.keys(r.summary.sessionsPerWeek).length, 4);
+  assert.equal(historyForAI(h, {now:'2027-06-01', weeks:4}).summary.sessions, 0, 'fuori periodo');
+  assert.equal(shortSet({durationSec:'1:30', done:true}, 'duration'), '01:30');
+});
+
+import { sessionMinutes, isStaleWorkout, doneSetsCount, haversine, cleanTrack, kmSplits, bestEffort, runSummary, currentPace, formatPace, formatDuration, simplifyRoute, runWorkout, runStats, toGPX, historyForEnv as hfe, workoutEnv as wenv } from '../src/logic.ts';
+test('durata sessione: un allenamento dimenticato aperto non dura 20 ore', () => {
+  const start = Date.parse('2026-12-12T18:00:00Z');
+  assert.equal(sessionMinutes({startedAt:new Date(start).toISOString()}, start + 50*60000), 50);
+  assert.equal(sessionMinutes({startedAt:new Date(start).toISOString(), lastActivityAt:start + 40*60000}, start + 21*3600000), 45, 'finisce 5 min dopo l’ultima attività');
+  assert.equal(sessionMinutes({startedAt:new Date(start).toISOString(), durationMinutesOverride:30}, start + 99*3600000), 30);
+  assert.equal(isStaleWorkout({startedAt:new Date(start).toISOString()}, start + 21*3600000), true);
+  assert.equal(isStaleWorkout({startedAt:new Date(start).toISOString()}, start + 30*60000), false);
+  assert.equal(isStaleWorkout({startedAt:new Date(start).toISOString(), manualEntry:true}, start + 21*3600000), false);
+  assert.equal(doneSetsCount({blocks:[{log:[{done:true},{done:false}]},{log:[{done:true}]}]}), 2);
+});
+
+// percorso finto: verso nord a 3 m/s (5:33/km), un punto ogni 2 s
+function fakeRun(km:number, speed = 3, pauseAtKm = 0) {
+  const pts:any[] = []; const t0 = Date.parse('2026-12-13T08:00:00Z'); const step = speed * 2; let seg = 0; let lat = 45; let mt = 0; let t = t0;
+  for (let d = 0; d <= km*1000; d += step) {
+    if (pauseAtKm && Math.abs(d - pauseAtKm*1000) < step/2) { seg++; t += 120000; }
+    pts.push({t, lat, lon:9, alt:120 + d/100, acc:5, mt, seg});
+    lat += step / 111195; t += 2000; mt += 2;
+  }
+  return pts;
+}
+test('corsa: distanza, km parziali, migliori prestazioni e passo', () => {
+  assert.ok(Math.abs(haversine({lat:45, lon:9}, {lat:45.001, lon:9}) - 111.2) < 0.5);
+  const pts = fakeRun(5.2);
+  const s = runSummary(pts, pts[pts.length-1].mt);
+  assert.ok(Math.abs(s.distanceKm - 5.2) < 0.02, String(s.distanceKm));
+  assert.equal(s.splits.length, 5);
+  assert.ok(s.splits.every((x:number)=>Math.abs(x - 333) <= 1), s.splits.join(','));
+  assert.ok(Math.abs(s.best[1000] - 333) <= 1);
+  assert.ok(Math.abs(s.best[5000] - 1667) <= 2);
+  assert.equal(s.best[10000], undefined);
+  assert.ok(Math.abs(s.paceSecPerKm - 333) <= 2);
+  assert.ok(s.elevGainM >= 48 && s.elevGainM <= 52, String(s.elevGainM));
+  assert.ok(Math.abs(currentPace(pts) - 333) < 5);
+  assert.equal(formatPace(333), '5:33');
+  assert.equal(formatDuration(3930), '1:05:30');
+  assert.equal(formatDuration(1510), '25:10');
+});
+test('corsa: GPS impreciso e pause non falsano la distanza', () => {
+  const pts = fakeRun(2, 3, 1);
+  const noisy = [...pts.slice(0, 100), {...pts[100], lat:45.05, acc:5}, {...pts[101], acc:80}, ...pts.slice(102)];
+  const s = runSummary(noisy, 667);
+  assert.ok(Math.abs(s.distanceKm - 2) < 0.02, String(s.distanceKm));
+  assert.equal(cleanTrack(noisy).length < noisy.length, true);
+});
+test('corsa: salvataggio nello storico, statistiche e GPX', () => {
+  const pts = fakeRun(5.2);
+  const sum = runSummary(pts, pts[pts.length-1].mt);
+  const route = simplifyRoute(pts, 100);
+  assert.ok(route.length <= 101);
+  const [w, e] = runWorkout({...sum, startedAt:pts[0].t, route});
+  assert.equal(w.environment, 'corsa');
+  assert.equal(wenv({run:{}}), 'corsa');
+  assert.equal(e.trackingMode, 'distance_time');
+  assert.equal(hfe([w, e], null, 'corsa').length, 2);
+  assert.equal(hfe([w, e], null, 'palestra').length, 0);
+  const st = runStats([w, e], '2026-12-13T12:00:00');
+  assert.equal(st.count, 1); assert.equal(st.weekKm, 5.2); assert.ok(st.best[5000].sec > 0); assert.equal(st.weeks.length, 8);
+  const gpx = toGPX(w);
+  assert.match(gpx, /<gpx version="1.1"/); assert.match(gpx, /<trkpt lat="45" lon="9">/); assert.equal((gpx.match(/<trkpt/g) || []).length, route.length);
+});
+test('migrazione v16: corsa in corso conservata, valori non validi scartati', () => {
+  assert.equal(migrateState({activeRun:{startedAt:123, points:[{lat:1}]}}).activeRun.points.length, 1);
+  assert.equal(migrateState({activeRun:{foo:1}}).activeRun, null);
 });

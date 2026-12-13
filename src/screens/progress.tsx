@@ -20,7 +20,7 @@ import {
 import * as Store from '../storage';
 import { cancelRestEnd, scheduleRestEnd } from '../notify';
 import { say, setVoiceEnabled, spokenSet } from '../voice';
-import { GYM_GROUPS, GYM_ITEMS, gymSummary, isAvailable } from '../gym';
+import { GYM_GROUPS, GYM_ITEMS, gymSummary, isAvailable, isOn, CATALOG, CATALOG_BRAND_NAMES, CATALOG_CATEGORIES, searchCatalog, selectedCount } from '../gym';
 import { prefetchAll, setImageCacheEnabled } from '../imagecache';
 import { catalogImageFor } from '../equipment';
 import { demoFrames } from '../demos';
@@ -58,7 +58,7 @@ export function renderReport(ctx:any, ...args:any[]):any {
 }
 
 export function renderProgress(ctx:any, ...args:any[]):any {
-  const {addProgressPhoto, bodyMetrics, calendar, deleteWorkout, editWorkout, expanded, envHistory: history, library, manualDraft, metricDraft, progressPhotos, records, renderReport, repeatWorkout, reportWeek, saveMetric, setBodyMetrics, setExpanded, setManualDraft, setMetricDraft, setProgressPhotos, setReportWeek, setSheet, settings, startManualWorkout, streak, workouts, historyFilter, setHistoryFilter, bundle, env, envProgramIdx, selectEnv, setSettings} = ctx;
+  const {exportHistoryForAI, addProgressPhoto, bodyMetrics, calendar, deleteWorkout, editWorkout, expanded, envHistory: history, library, manualDraft, metricDraft, progressPhotos, records, renderReport, repeatWorkout, reportWeek, saveMetric, setBodyMetrics, setExpanded, setManualDraft, setMetricDraft, setProgressPhotos, setReportWeek, setSheet, settings, startManualWorkout, streak, workouts, historyFilter, setHistoryFilter, bundle, env, envProgramIdx, selectEnv, setSettings} = ctx;
   return ((function renderProgress() {
     const cutoff = Date.now() - 30*86400000;
     const last30 = workouts.filter((w:any)=>new Date(w.date).getTime() >= cutoff);
@@ -85,6 +85,14 @@ export function renderProgress(ctx:any, ...args:any[]):any {
         <TouchableOpacity onPress={()=>setReportWeek(w=>Math.min(0, w+1))} hitSlop={8}><Icon name="chevron-forward" color={reportWeek >= 0 ? C.faint : C.text} /></TouchableOpacity>
       </View>}>{renderReport(reportWeek, false)}</Card>
   
+      <Card title="Analisi con AI" right={<Icon name="sparkles-outline" color={C.accent} />}>
+        <Text style={S.muted}>Esporta il tuo storico in un file pronto da caricare su ChatGPT: progressi per esercizio, sedute recenti, frequenza, misure, attrezzi della palestra e istruzioni. ChatGPT lo analizza e può restituire una nuova scheda da importare.</Text>
+        <View style={S.row}>
+          <Btn flex icon="share-outline" text="Ultimi 3 mesi" onPress={()=>exportHistoryForAI(12)} />
+          <Btn flex variant="secondary" text="6 mesi" onPress={()=>exportHistoryForAI(26)} />
+          <Btn flex variant="secondary" text="1 anno" onPress={()=>exportHistoryForAI(52)} />
+        </View>
+      </Card>
       <Card title="Allenamenti per settimana"><ColumnChart data={weeks} /><Text style={S.tiny}>In giallo le settimane con obiettivo ({settings.weeklyGoal}) raggiunto · {streak} settimane consecutive.</Text></Card>
       <Card title="Volume per sessione (kg)">{volumes.length ? <ColumnChart data={volumes} /> : <Text style={S.muted}>Nessun allenamento.</Text>}</Card>
       <Card title="Serie per muscolo · 7 giorni">{muscleData.length ? <BarList data={muscleData} /> : <Text style={S.muted}>I dati compariranno dopo gli allenamenti.</Text>}</Card>

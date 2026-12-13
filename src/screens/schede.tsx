@@ -20,7 +20,7 @@ import {
 import * as Store from '../storage';
 import { cancelRestEnd, scheduleRestEnd } from '../notify';
 import { say, setVoiceEnabled, spokenSet } from '../voice';
-import { GYM_GROUPS, GYM_ITEMS, gymSummary, isAvailable } from '../gym';
+import { GYM_GROUPS, GYM_ITEMS, gymSummary, isAvailable, isOn, CATALOG, CATALOG_BRAND_NAMES, CATALOG_CATEGORIES, searchCatalog, selectedCount } from '../gym';
 import { prefetchAll, setImageCacheEnabled } from '../imagecache';
 import { catalogImageFor } from '../equipment';
 import { demoFrames } from '../demos';
@@ -54,7 +54,10 @@ export function renderSchede(ctx:any, ...args:any[]):any {
           <Text style={S.tiny}>{pr.last ? `Ultimo: ${pr.last.dayName} · ${formatDate(pr.last.date)}` : 'Mai usata'} → prossimo: <Text style={{color:C.accent,fontWeight:'800'}}>{toArray(p.days)[pr.nextDayIndex]?.name || '—'}</Text></Text>
           {!!p.goal && <Text style={S.tiny} numberOfLines={2}>{p.goal}</Text>}
         </TouchableOpacity>; })}
-        <View style={S.row}><Btn small variant="secondary" icon="add" text="Nuova scheda" onPress={newProgram} /></View>
+        <View style={S.row}>
+          <Btn small icon="sparkles-outline" text="Crea con AI" onPress={()=>setSheet({type:'gym', create:true})} />
+          <Btn small variant="secondary" icon="add" text="Nuova scheda vuota" onPress={newProgram} />
+        </View>
       </Card>
   
       {program && <Card title={day?.name || 'Giorni'} right={<Btn small variant={editMode ? 'primary' : 'secondary'} icon={editMode ? 'checkmark' : 'create-outline'} text={editMode ? 'Fine' : 'Modifica'} onPress={()=>setEditMode(!editMode)} />}>

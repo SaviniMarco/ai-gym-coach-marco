@@ -1,9 +1,9 @@
 // Dati statici: brief per ChatGPT Coach e libreria esercizi di base.
 
-export const VERSION = 'v18.0';
+export const VERSION = 'v20.0';
 export const STORE_KEY = 'AI_GYM_COACH_MARCO_V6';
 
-export const DEFAULT_SETTINGS = {weeklyGoal:3, autoRest:true, timerHaptics:true, timerNotification:true, keepAwake:true, confirmFinish:true, defaultRestSeconds:90, showRpe:false, themeAccent:'lime', themeBg:'grafite', voice:true, supersetGuide:true, offlineImages:true, gymEquipment:{}, lastReportSeen:'', environment:'palestra', activeProgramByEnv:{}, themeAccentCrossfit:'arancio'};
+export const DEFAULT_SETTINGS = {weeklyGoal:3, autoRest:true, timerHaptics:true, timerNotification:true, keepAwake:true, confirmFinish:true, defaultRestSeconds:90, showRpe:false, themeAccent:'lime', themeBg:'grafite', voice:true, supersetGuide:true, offlineImages:true, gymEquipment:{}, lastReportSeen:'', environment:'palestra', activeProgramByEnv:{}, themeAccentCrossfit:'arancio', voiceRate:1, restCountdown:true, restHalfway:false, voiceHandsFree:false, textSize:'normale', livePhotoBig:false, liveTips:false, themeAccentCorsa:'blu', runVoice:true};
 
 export const EMPTY_REQUEST = {
   schema: 'ai_gym_coach_request_v4',
@@ -87,6 +87,7 @@ export const EMPTY_REQUEST = {
       'allenamenti funzionali / CrossFit: blocchi con type amrap | emom | for_time | tabata | intervals | rounds e campo wod {format, minutes, capMinutes, rounds, workSec, restSec, scheme}; i movimenti vanno in circuit[] come {exerciseName, reps, weight, notes, alternatives:[almeno 3 nomi]}',
       'le alternative di un blocco WOD sono WOD completi (con wod e circuit), per esempio una versione leggera o alle macchine',
       'una sessione completa = riscaldamento (rounds) + forza (serie classiche) + WOD + finisher; più schede possono convivere: dai a ogni programma un id stabile',
+      'gymInventory è la checklist degli attrezzi presenti fatta nell’app: rispettala SEMPRE (esercizi principali e alternative); se brandMachines non è vuoto usa quelle macchine con brand/line/model identici, non chiedere di nuovo quali attrezzi ci sono',
       'imageUrl: solo foto ufficiali del produttore per quel modello esatto; se non sei sicuro lascialo vuoto (l’app usa il suo catalogo)'
     ],
     importableExample: {

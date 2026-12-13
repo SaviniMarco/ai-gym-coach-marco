@@ -708,7 +708,11 @@ export function plateList(totalWeight:any, barWeight:any) {
 
 // ---------- Migrazione dati (v6 → v10 → v11) ----------
 // Porta qualsiasi stato salvato alla struttura corrente. Regola: non cancella mai dati sconosciuti.
-export const DATA_VERSION = 14;
+export const DATA_VERSION = 16;
+
+/** Macchine Technogym/Panatta che fino alla v0.18 erano "presenti di default" (da v0.19 il catalogo è da spuntare). */
+export const LEGACY_DEFAULT_ON = ['tg-chest-press','tg-chest-incline','tg-pectoral','tg-vertical-traction','tg-low-row','tg-upper-back','tg-shoulder-press','tg-delts','tg-arm-curl','tg-arm-extension','tg-leg-press','tg-leg-extension','tg-leg-curl','tg-multi-hip','tg-total-abdominal','pn-chest-press','pn-super-declined','pn-lat','pn-row','pn-tbar','pn-leg-press','pn-hyper','pn-abductor'];
+
 
 export function migrateState(saved:any) {
   const s = saved && typeof saved === 'object' ? {...saved} : {};
@@ -757,8 +761,23 @@ export function migrateState(saved:any) {
     activeWorkout.blocks = toArray(activeWorkout.blocks).map((b:any)=>({...b, log: toArray(b.log).map((x:any)=>x?.done ? x : sanitizeLogEntry(x))}));
   }
 
+  // v15: le macchine di marca diventano "da spuntare". Chi aveva già dati le teneva presenti di default:
+  // restano presenti, tranne quelle spente a mano.
+  let settings = s.settings;
+  if (settings && typeof settings === 'object' && Number(s.dataVersion || 0) < 15) {
+    const gym = {...(settings.gymEquipment || {})};
+    LEGACY_DEFAULT_ON.forEach(k => { if (gym[k] !== false) gym[k] = true; });
+    settings = {...settings, gymEquipment: gym};
+  }
+
+  // v16: corsa all'aperto in corso (activeRun) valida o niente
+  const ar = s.activeRun;
+  const activeRun = ar && typeof ar === 'object' && Number.isFinite(Number(ar.startedAt)) ? {...ar, points: toArray(ar.points)} : null;
+
   return {
     ...s,
+    activeRun,
+    ...(settings ? {settings} : {}),
     dataVersion: DATA_VERSION,
     activeWorkout,
     bundle,
@@ -824,7 +843,7 @@ export function estimateDayMinutes(blocks:any[]) {
 }
 
 // ---------- Ambienti: Palestra / CrossFit ----------
-export type Env = 'palestra' | 'crossfit';
+export type Env = 'palestra' | 'crossfit' | 'corsa';
 export const ENVS:Env[] = ['palestra', 'crossfit'];
 /** Ambiente di una scheda: esplicito (environment) o dedotto da stile/titolo/WOD. */
 export function programEnv(p:any):Env {
@@ -837,7 +856,8 @@ export function programEnv(p:any):Env {
 }
 export function workoutEnv(w:any, programs:any[] = []):Env {
   const e = txt(w?.environment);
-  if (e === 'palestra' || e === 'crossfit') return e as Env;
+  if (e === 'palestra' || e === 'crossfit' || e === 'corsa') return e as Env;
+  if (w?.run) return 'corsa';
   const p = toArray(programs).find((x:any)=>w?.programId ? x.id === w.programId : x.title === w?.programTitle);
   if (p) return programEnv(p);
   return toArray(w?.exercises).some((x:any)=>x?.wod) ? 'crossfit' : 'palestra';
@@ -852,4 +872,340 @@ export function historyForEnv(history:any[], bundle:any, env:Env) {
     if (h?.kind === 'exercise') return (envOf.get(h.workoutId) ?? (h.wod ? 'crossfit' : 'palestra')) === env;
     return true;
   });
+}
+
+// =====================================================================
+// Comandi vocali: dal testo riconosciuto (italiano) a un'azione. Puro, testato.
+// =====================================================================
+const NUM_WORDS:Record<string, number> = {zero:0, un:1, uno:1, una:1, due:2, tre:3, quattro:4, cinque:5, sei:6, sette:7, otto:8, nove:9, dieci:10,
+  undici:11, dodici:12, tredici:13, quattordici:14, quindici:15, sedici:16, diciassette:17, diciotto:18, diciannove:19, venti:20,
+  venticinque:25, trenta:30, quaranta:40, quarantacinque:45, cinquanta:50, sessanta:60, settanta:70, ottanta:80, novanta:90, cento:100, mezzo:0.5};
+
+const TENS:Record<string, number> = {vent:20, trent:30, quarant:40, cinquant:50, sessant:60, settant:70, ottant:80, novant:90};
+const UNITS:Record<string, number> = {uno:1, due:2, tre:3, quattro:4, cinque:5, sei:6, sette:7, otto:8, nove:9};
+/** "ventidue" → 22, "trentotto" → 38, "centoventi" → 120; null se non è un numero. */
+function wordNumber(w:string):number|null {
+  if (w in NUM_WORDS) return NUM_WORDS[w];
+  if (w.startsWith('cento') && w.length > 5) { const r = wordNumber(w.slice(5)); return r === null ? null : 100 + r; }
+  for (const [stem, v] of Object.entries(TENS)) {
+    if (!w.startsWith(stem)) continue;
+    const rest = w.slice(stem.length).replace(/^[ia]/, '');
+    if (!rest) return v;
+    if (rest in UNITS) return v + UNITS[rest];
+    if (('u' + rest) in UNITS || ('o' + rest) in UNITS) return v + (UNITS['u' + rest] ?? UNITS['o' + rest]);
+  }
+  return null;
+}
+
+/** Testo normalizzato: minuscolo, senza accenti/punteggiatura, numeri in parole → cifre, "7 e mezzo" → "7.5". */
+export function normalizeSpoken(raw:string) {
+  let t = String(raw ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/(\d),(\d)/g, '$1.$2').replace(/[^a-z0-9.\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  t = t.split(' ').map(w => { const n = wordNumber(w); return n === null ? w : String(n); }).join(' ');
+  t = t.replace(/(\d+) (minut[oi] )?e 0\.5\b/g, (_m, a, u) => `${Number(a) + 0.5}${u ? ' minuti' : ''}`).replace(/\b0\.5 minut[oi]\b/g, '30 secondi');
+  return t;
+}
+
+/** Secondi detti a voce: "90", "90 secondi", "2 minuti", "1 minuto e 30", "un minuto e mezzo". */
+export function spokenSeconds(t:string):number {
+  const m = t.match(/(\d+(?:\.\d+)?) ?(?:minut[oi]|min)(?: e (\d+)(?: ?second[oi])?)?/);
+  if (m) return Math.round(Number(m[1]) * 60 + Number(m[2] || 0));
+  const s = t.match(/(\d+) ?(?:second[oi]|sec)?\b/);
+  return s ? Number(s[1]) : 0;
+}
+
+export type VoiceCommand =
+  | {type:'next'} | {type:'skip'} | {type:'prev'} | {type:'done', weightKg?:number, reps?:number, durationSec?:number}
+  | {type:'timerStart', seconds?:number} | {type:'timerStop'} | {type:'timerAdd', seconds:number} | {type:'timeLeft'}
+  | {type:'clockStart'} | {type:'clockStop'} | {type:'status'} | {type:'weight'} | {type:'remaining'} | {type:'repeat'}
+  | {type:'addSet'} | {type:'removeSet'} | {type:'finish'} | {type:'silence'} | {type:'help'} | {type:'stopListening'} | {type:'unknown', text:string};
+
+export function parseVoiceCommand(raw:string):VoiceCommand {
+  const t = normalizeSpoken(raw);
+  const has = (re:RegExp) => re.test(t);
+  if (!t) return {type:'unknown', text:''};
+  if (has(/\b(smetti di ascoltare|stop ascolto|basta comandi|fine comandi|spegni (il )?microfono)\b/)) return {type:'stopListening'};
+  if (has(/\b(silenzio|zitto|zitta|stai zitt|basta parlare|stop voce)\b/)) return {type:'silence'};
+  if (has(/\b(aiuto|comandi|cosa posso dire|che cosa posso dire)\b/)) return {type:'help'};
+  if (has(/\b(termina|finisci|chiudi|concludi|salva) (l )?allenamento\b/)) return {type:'finish'};
+  // timer di recupero
+  if (has(/\b(ferma|stop|stoppa|annulla|salta|togli|basta)\b.*\b(timer|recupero|pausa)\b/)) return {type:'timerStop'};
+  if (has(/\b(quanto manca|quanto recupero|tempo rimasto|quanti secondi|quanto tempo)\b/)) return {type:'timeLeft'};
+  if (has(/\b(aggiungi|piu|allunga)\b/) && has(/\d/) && !has(/\bserie\b/)) return {type:'timerAdd', seconds: spokenSeconds(t) || 30};
+  if (has(/\b(meno|togli|accorcia)\b/) && has(/\d/) && !has(/\bserie\b/)) return {type:'timerAdd', seconds: -(spokenSeconds(t) || 15)};
+  // cronometro delle serie a tempo
+  if (has(/\b(ferma|stop|stoppa)\b.*\bcronometro\b/)) return {type:'clockStop'};
+  if (has(/\bcronometro\b/)) return {type:'clockStart'};
+  if (has(/\b(timer|recupero|pausa)\b/)) { const s = spokenSeconds(t); return s ? {type:'timerStart', seconds:s} : {type:'timerStart'}; }
+  // serie
+  if (has(/\b(aggiungi|metti)\b.*\bserie\b/)) return {type:'addSet'};
+  if (has(/\b(togli|rimuovi|elimina)\b.*\bserie\b/)) return {type:'removeSet'};
+  if (has(/\b(fatto|fatta|fatte|finito|finita|completat[ao]|serie ok|ok serie|registra|segna)\b/) || has(/\d+(\.\d+)? (chili|chilo|kg|kili)\b/) || has(/\d+ (ripetizioni|ripetizione|rip|reps)\b/)) {
+    const out:any = {type:'done'};
+    const kg = t.match(/(\d+(?:\.\d+)?) ?(?:chili|chilo|kg|kili)\b/);
+    if (kg) out.weightKg = Number(kg[1]);
+    const reps = t.match(/\bper (\d+)\b/) || t.match(/(\d+) ?(?:ripetizioni|ripetizione|rip|reps|volte)\b/);
+    if (reps) out.reps = Number(reps[1]);
+    const dur = t.match(/(\d+(?:\.\d+)?) ?(?:minut[oi]|second[oi])/);
+    if (dur && !kg && !reps) out.durationSec = spokenSeconds(t);
+    if (!kg && !reps && !dur) { const n = t.match(/\b(\d+(?:\.\d+)?)\b/); if (n) out.reps = Number(n[1]); }
+    return out;
+  }
+  // navigazione
+  if (has(/\bsalta\b/)) return {type:'skip'};
+  if (has(/\b(indietro|precedente|torna)\b/)) return {type:'prev'};
+  if (has(/\b(avanti|prossimo|prossima|successivo|successiva|next|vai)\b/)) return {type:'next'};
+  // informazioni a richiesta
+  if (has(/\b(peso|chili|carico|suggerimento|ultima volta)\b/)) return {type:'weight'};
+  if (has(/\b(quanti esercizi|cosa manca|che manca|riepilogo)\b/)) return {type:'remaining'};
+  if (has(/\b(ripeti|non ho capito|come scusa)\b/)) return {type:'repeat'};
+  if (has(/\b(dove sono|che serie|a che punto|stato|cosa devo fare|che esercizio|quale esercizio)\b/)) return {type:'status'};
+  return {type:'unknown', text:t};
+}
+
+export const VOICE_HELP = [
+  {title:'Esercizi', items:[['avanti / prossimo', 'esercizio successivo (torna ai saltati)'], ['salta', 'salta questo esercizio'], ['indietro', 'esercizio precedente']]},
+  {title:'Serie', items:[['fatto', 'segna la serie con i valori proposti'], ['60 chili per 8', 'segna la serie con peso e ripetizioni'], ['fatto 10', 'segna la serie con 10 ripetizioni'], ['aggiungi serie / togli serie', 'cambia il numero di serie']]},
+  {title:'Timer', items:[['avvia timer / recupero', 'recupero previsto dalla scheda'], ['recupero 2 minuti', 'recupero di durata a scelta'], ['più 30 / meno 15', 'allunga o accorcia il recupero'], ['ferma timer', 'chiude il recupero'], ['quanto manca', 'secondi rimasti'], ['cronometro / ferma cronometro', 'serie a tempo']]},
+  {title:'Audio a richiesta', items:[['dove sono', 'esercizio, serie e obiettivo'], ['peso', 'peso suggerito e ultima volta'], ['cosa manca', 'esercizi e serie rimasti'], ['ripeti', 'ripete l’ultimo messaggio'], ['silenzio', 'interrompe la voce']]},
+  {title:'Altro', items:[['termina allenamento', 'apre il riepilogo per salvare'], ['aiuto', 'elenco dei comandi'], ['smetti di ascoltare', 'spegne il microfono']]}
+];
+
+// =====================================================================
+// Storico per l'AI: riassunto compatto da caricare su ChatGPT (analisi + nuova scheda). Puro, testato.
+// =====================================================================
+/** Serie di lavoro in forma breve: "60x8", "12 rip", "1:30", "2 km 10:00", "5 round". */
+export function shortSet(x:any, mode:string) {
+  const n = (v:number) => String(Math.round(v * 100) / 100);
+  if (mode === 'weight_reps') return `${n(setWeightValue(x)) || 0}x${n(setRepsValue(x)) || 0}`;
+  if (mode === 'reps') return `${n(setRepsValue(x))} rip`;
+  if (mode === 'duration') return fmt(setDurationValue(x));
+  if (mode === 'distance_time') return `${n(setDistanceValue(x))} km ${fmt(setDurationValue(x))}`;
+  return `${n(setRoundsValue(x))} round${setDurationValue(x) ? ' ' + fmt(setDurationValue(x)) : ''}`;
+}
+
+export function historyForAI(history:any[], opts:any = {}) {
+  const now = opts.now ? new Date(opts.now) : new Date();
+  const weeks = Number(opts.weeks) || 12;
+  const from = addDays(mondayOf(now), -7 * (weeks - 1));
+  const all = sortByDateDesc(toArray(history));
+  const workouts = all.filter((h:any)=>h.kind === 'workout' && new Date(h.date).getTime() >= from.getTime());
+  const entries = all.filter((h:any)=>h.kind === 'exercise' && new Date(h.date).getTime() >= from.getTime() && toArray(h.log).some(isWorkSet));
+  const day = (d:any) => localDateKey(d);
+
+  // frequenza settimanale
+  const perWeek:any = {};
+  for (let i = 0; i < weeks; i++) perWeek[localDateKey(addDays(from, 7 * i))] = 0;
+  workouts.forEach((w:any)=>{ const k = mondayKey(w.date); if (k in perWeek) perWeek[k]++; });
+
+  // andamento per esercizio (dal più vecchio al più recente)
+  const byEx = new Map<string, any[]>();
+  entries.forEach((e:any)=>{ const k = txt(e.exerciseId || e.exercise).toLowerCase(); if (!byEx.has(k)) byEx.set(k, []); byEx.get(k)!.push(e); });
+  const exercises = Array.from(byEx.values()).map((list:any[])=>{
+    const chron = [...list].reverse();
+    const mode = txt(chron[chron.length-1].trackingMode, 'weight_reps');
+    const sessions = chron.map((e:any)=>{
+      const work = toArray(e.log).filter(isWorkSet);
+      const top = work.reduce((a:any,x:any)=>!a || setWeightValue(x) * (1 + setRepsValue(x)/30) > setWeightValue(a) * (1 + setRepsValue(a)/30) ? x : a, null);
+      return {date: day(e.date), sets: work.map((x:any)=>shortSet(x, mode)).join(', '), ...(mode === 'weight_reps' ? {e1RM: estimate1RM(setWeightValue(top), setRepsValue(top)), volume: Math.round(logVolume(work))} : {})};
+    });
+    const first = sessions[0], last = sessions[sessions.length-1];
+    const out:any = {exercise: txt(chron[chron.length-1].exercise), equipment: txt(chron[chron.length-1].equipment), muscles: toArray(chron[chron.length-1].muscles), trackingMode: mode,
+      targetReps: txt(chron[chron.length-1].targetReps), sessionsCount: sessions.length, lastDate: last.date, recent: sessions.slice(-8)};
+    if (mode === 'weight_reps' && first.e1RM && sessions.length > 1) out.e1RMChangePct = Math.round((last.e1RM - first.e1RM) / first.e1RM * 1000) / 10;
+    if (mode === 'weight_reps') out.bestE1RM = Math.max(...sessions.map((s:any)=>s.e1RM || 0));
+    return out;
+  }).sort((a:any,b:any)=>b.sessionsCount - a.sessionsCount || a.exercise.localeCompare(b.exercise));
+
+  // sedute recenti, compatte
+  const recentSessions = workouts.slice(0, Number(opts.sessions) || 30).map((w:any)=>({
+    date: day(w.date), program: txt(w.programTitle), day: txt(w.dayName), environment: txt(w.environment), minutes: Number(w.durationMinutes) || null,
+    volumeKg: Number(w.volume) || Math.round(workoutVolume(w)),
+    exercises: toArray(w.exercises).map((e:any)=>{ const mode = txt(e?.tracking?.mode || e?.log?.[0]?.trackingMode, 'weight_reps');
+      return `${txt(e.exerciseName)}: ${toArray(e.log).filter(isWorkSet).map((x:any)=>shortSet(x, mode)).join(', ') || 'nessuna serie'}${txt(e.sessionNote) ? ` (nota: ${txt(e.sessionNote)})` : ''}`; }),
+    ...(txt(w.note) ? {note: txt(w.note)} : {})
+  }));
+
+  const minutes = workouts.map((w:any)=>Number(w.durationMinutes) || 0).filter(Boolean);
+  return {
+    schema: 'ai_gym_coach_history_for_ai_v1',
+    exportedAt: now.toISOString(),
+    period: {from: localDateKey(from), to: localDateKey(now), weeks},
+    summary: {
+      sessions: workouts.length,
+      avgPerWeek: Math.round(workouts.length / weeks * 10) / 10,
+      avgMinutes: minutes.length ? Math.round(minutes.reduce((a:number,b:number)=>a+b, 0) / minutes.length) : null,
+      totalVolumeKg: Math.round(workouts.reduce((a:number,w:any)=>a + (Number(w.volume) || workoutVolume(w)), 0)),
+      sessionsPerWeek: perWeek
+    },
+    exercises,
+    recentSessions,
+    legend: 'Serie: "60x8" = 60 kg per 8 ripetizioni; solo serie di lavoro completate (niente riscaldamento). e1RM = massimale stimato (Epley). Date in formato AAAA-MM-GG.'
+  };
+}
+
+// =====================================================================
+// Durata reale della sessione: un allenamento dimenticato aperto non deve durare 20 ore. Puro, testato.
+// =====================================================================
+export const IDLE_LIMIT_MIN = 90;
+/** Minuti della sessione: se dall'ultima attività sono passati più di 90 minuti, la sessione finisce lì (+5 min). */
+export function sessionMinutes(w:any, now:number = Date.now()) {
+  if (!w) return 0;
+  if (w.durationMinutesOverride) return Number(w.durationMinutesOverride);
+  const start = new Date(w.startedAt).getTime(); if (!Number.isFinite(start)) return 0;
+  const last = Number(w.lastActivityAt) || start;
+  const end = now - last > IDLE_LIMIT_MIN * 60000 ? last + 5 * 60000 : now;
+  return Math.max(0, Math.round((end - start) / 60000));
+}
+/** Allenamento rimasto aperto: nessuna attività da più di 4 ore. */
+export function isStaleWorkout(w:any, now:number = Date.now()) {
+  if (!w || w.manualEntry || w.editingId) return false;
+  const last = Number(w.lastActivityAt) || new Date(w.startedAt).getTime();
+  return Number.isFinite(last) && now - last > 4 * 3600000;
+}
+export const doneSetsCount = (w:any) => toArray(w?.blocks).reduce((a:number,b:any)=>a + toArray(b?.log).filter((x:any)=>x?.done).length, 0);
+
+// =====================================================================
+// Corsa all'aperto (GPS): distanza, passo, km parziali, migliori prestazioni, GPX. Puro, testato.
+// Un punto è {t: ms epoch, lat, lon, alt?, acc?, mt: secondi di movimento (pause escluse), seg: tratto (cambia dopo ogni pausa)}.
+// =====================================================================
+export function haversine(a:any, b:any) {
+  const R = 6371000, r = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
+  const h = Math.sin(dLat/2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon/2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** Scarta i punti GPS imprecisi (> 35 m), i salti impossibili (> 11 m/s, cioè sotto 1:30/km) e il tremolio da fermo (< 2 m). */
+export function cleanTrack(points:any[]) {
+  const out:any[] = [];
+  for (const p of toArray(points)) {
+    if (!Number.isFinite(p?.lat) || !Number.isFinite(p?.lon)) continue;
+    if (Number(p.acc) > 35) continue;
+    const prev = out[out.length-1];
+    if (prev && prev.seg === p.seg) {
+      const d = haversine(prev, p); const dt = Math.max(0.001, (p.mt ?? p.t/1000) - (prev.mt ?? prev.t/1000));
+      if (d < 2) continue;
+      if (d / dt > 11) continue;
+    }
+    out.push(p);
+  }
+  return out;
+}
+
+/** Distanza cumulata (m) punto per punto; tra due tratti (pausa) la distanza non si somma. */
+export function cumulative(points:any[]) {
+  let d = 0; const out:number[] = [];
+  points.forEach((p:any, i:number) => { if (i && points[i-1].seg === p.seg) d += haversine(points[i-1], p); out.push(d); });
+  return out;
+}
+
+/** Tempo (s di movimento) per coprire `meters` nel tratto più veloce (finestra scorrevole). 0 se la corsa è più corta. */
+export function bestEffort(points:any[], meters:number) {
+  const c = cumulative(points); let best = 0; let j = 0;
+  for (let i = 0; i < points.length; i++) {
+    while (j < i && c[i] - c[j+1] >= meters) j++;
+    if (c[i] - c[j] >= meters) {
+      // interpolazione: tempo esatto per "meters" partendo da j
+      const over = c[i] - c[j] - meters; const segLen = c[i] - c[i-1] || 1;
+      const t = (points[i].mt - points[j].mt) - over / segLen * (points[i].mt - points[i-1].mt);
+      if (!best || t < best) best = t;
+    }
+  }
+  return Math.round(best);
+}
+
+/** Tempi dei singoli km (secondi), interpolati sul punto esatto del km. */
+export function kmSplits(points:any[]) {
+  const c = cumulative(points); const out:number[] = []; let mark = 1000; let lastT = points[0]?.mt || 0;
+  for (let i = 1; i < points.length; i++) {
+    while (c[i] >= mark) {
+      const f = (mark - c[i-1]) / ((c[i] - c[i-1]) || 1);
+      const t = points[i-1].mt + f * (points[i].mt - points[i-1].mt);
+      out.push(Math.round(t - lastT)); lastT = t; mark += 1000;
+    }
+  }
+  return out;
+}
+
+export function elevationGain(points:any[]) {
+  let g = 0; let ref:number|null = null;
+  for (const p of points) { if (!Number.isFinite(p.alt)) continue; if (ref === null) { ref = p.alt; continue; } const d = p.alt - ref; if (d > 3) { g += d; ref = p.alt; } else if (d < -3) ref = p.alt; }
+  return Math.round(g);
+}
+
+/** Passo in s/km → "5:30". */
+export function formatPace(sec:number) { if (!sec || !Number.isFinite(sec) || sec > 3600) return '--:--'; const s = Math.round(sec); return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; }
+/** Durata lunga → "1:05:30" / "25:10". */
+export function formatDuration(sec:number) { const s = Math.max(0, Math.round(sec)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60; return h ? `${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}` : `${m}:${String(x).padStart(2,'0')}`; }
+
+/** Passo degli ultimi ~30 s di movimento (s/km). */
+export function currentPace(points:any[], windowSec = 30) {
+  const pts = cleanTrack(points); if (pts.length < 2) return 0;
+  const last = pts[pts.length-1]; let d = 0; let i = pts.length - 1;
+  while (i > 0 && last.mt - pts[i-1].mt <= windowSec && pts[i-1].seg === last.seg) { d += haversine(pts[i-1], pts[i]); i--; }
+  const dt = last.mt - pts[i].mt;
+  return d > 20 && dt > 0 ? dt / (d / 1000) : 0;
+}
+
+export const RUN_EFFORTS = [{m:1000, label:'1 km'}, {m:5000, label:'5 km'}, {m:10000, label:'10 km'}, {m:21097, label:'Mezza'}];
+
+/** Riassunto di una corsa (movingSec = tempo di movimento dal cronometro, pause escluse). */
+export function runSummary(points:any[], movingSec:number) {
+  const pts = cleanTrack(points);
+  const c = cumulative(pts); const distM = c[c.length-1] || 0;
+  const best:any = {}; RUN_EFFORTS.forEach(e=>{ const t = distM >= e.m ? bestEffort(pts, e.m) : 0; if (t) best[e.m] = t; });
+  return {distanceKm: Math.round(distM / 10) / 100, durationSec: Math.round(movingSec), paceSecPerKm: distM > 50 ? Math.round(movingSec / (distM / 1000)) : 0,
+    splits: kmSplits(pts), elevGainM: elevationGain(pts), best};
+}
+
+/** Percorso ridotto per il salvataggio: al massimo maxN punti [lat, lon, secondi dall'inizio, quota]. */
+export function simplifyRoute(points:any[], maxN = 600) {
+  const pts = cleanTrack(points); if (!pts.length) return [];
+  const step = Math.max(1, Math.ceil(pts.length / maxN)); const t0 = pts[0].t;
+  const pick = pts.filter((_:any, i:number)=>i % step === 0 || i === pts.length - 1);
+  return pick.map((p:any)=>[Math.round(p.lat*1e6)/1e6, Math.round(p.lon*1e6)/1e6, Math.round((p.t - t0)/1000), Number.isFinite(p.alt) ? Math.round(p.alt) : null, p.seg || 0]);
+}
+
+/** Voce di storico per una corsa: compatibile con record, grafici e storico (tracking distance_time). */
+export function runWorkout(run:any) {
+  const id = run.id || `run-${new Date(run.startedAt).getTime()}`;
+  const ex = {id:'run-outdoor', exerciseName: run.manual ? 'Corsa (manuale)' : 'Corsa all’aperto', equipmentName:'Corsa', type:'cardio', targetMuscles:['Cardio','Gambe'], tracking:{mode:'distance_time'},
+    log:[{set:1, setType:'work', done:true, distanceKm: run.distanceKm, durationSec: run.durationSec, trackingMode:'distance_time'}]};
+  const w:any = {id, kind:'workout', date: new Date(run.startedAt).toISOString(), startedAt: new Date(run.startedAt).toISOString(), programTitle:'Corsa', dayName: run.title || 'Corsa all’aperto',
+    environment:'corsa', exercises:[ex], durationMinutes: Math.max(1, Math.round(run.durationSec / 60)), volume:0, note: txt(run.note),
+    run: {distanceKm: run.distanceKm, durationSec: run.durationSec, paceSecPerKm: run.paceSecPerKm, splits: toArray(run.splits), elevGainM: run.elevGainM || 0, best: run.best || {}, route: toArray(run.route), manual: !!run.manual}};
+  return [w, exerciseEntry(w, ex)];
+}
+
+/** Statistiche delle corse salvate: settimana, mese, totale e migliori prestazioni di sempre. */
+export function runStats(history:any[], now:any = new Date()) {
+  const runs = sortByDateDesc(toArray(history).filter((h:any)=>h?.kind === 'workout' && h.run));
+  const wk = mondayOf(now).getTime(); const n = new Date(now); const mo = new Date(n.getFullYear(), n.getMonth(), 1).getTime();
+  const km = (l:any[]) => Math.round(l.reduce((a:number,r:any)=>a + (Number(r.run.distanceKm) || 0), 0) * 10) / 10;
+  const best:any = {};
+  runs.forEach((r:any)=>{ Object.entries(r.run.best || {}).forEach(([m, t]:any)=>{ if (t && (!best[m] || t < best[m].sec)) best[m] = {sec:t, date:r.date, id:r.id}; }); });
+  const longest = runs.reduce((a:any,r:any)=>!a || r.run.distanceKm > a.run.distanceKm ? r : a, null);
+  const weeks:any[] = [];
+  for (let i = 7; i >= 0; i--) { const s = addDays(mondayOf(now), -7*i); const e = addDays(s, 7); weeks.push({label:`${s.getDate()}/${s.getMonth()+1}`, value: km(runs.filter((r:any)=>{ const t = new Date(r.date).getTime(); return t >= s.getTime() && t < e.getTime(); }))}); }
+  return {runs, count: runs.length, weekKm: km(runs.filter((r:any)=>new Date(r.date).getTime() >= wk)), monthKm: km(runs.filter((r:any)=>new Date(r.date).getTime() >= mo)), totalKm: km(runs),
+    best, longest: longest ? {km: longest.run.distanceKm, date: longest.date} : null, weeks};
+}
+
+/** GPX 1.1 da caricare su Strava, Garmin Connect o altre app (strava.com → Carica attività). */
+export function toGPX(w:any) {
+  const route = toArray(w?.run?.route); const t0 = new Date(w?.startedAt || w?.date).getTime();
+  const esc = (x:string) => x.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const segs:any[][] = []; route.forEach((p:any)=>{ const k = p[4] || 0; (segs[k] = segs[k] || []).push(p); });
+  const pts = (l:any[]) => l.map((p:any)=>`      <trkpt lat="${p[0]}" lon="${p[1]}">${p[3] != null ? `<ele>${p[3]}</ele>` : ''}<time>${new Date(t0 + p[2]*1000).toISOString()}</time></trkpt>`).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Gym Coach Marco" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata><time>${new Date(t0).toISOString()}</time></metadata>
+  <trk>
+    <name>${esc(txt(w?.dayName, 'Corsa'))}</name>
+    <type>running</type>
+${segs.filter(Boolean).map(l=>`    <trkseg>\n${pts(l)}\n    </trkseg>`).join('\n')}
+  </trk>
+</gpx>
+`;
 }

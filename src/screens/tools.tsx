@@ -19,12 +19,12 @@ import {
 } from '../logic';
 import * as Store from '../storage';
 import { cancelRestEnd, scheduleRestEnd } from '../notify';
-import { say, setVoiceEnabled, spokenSet } from '../voice';
-import { GYM_GROUPS, GYM_ITEMS, gymSummary, isAvailable } from '../gym';
+import { say, setVoiceEnabled, setVoiceRate, spokenSet } from '../voice';
+import { GYM_GROUPS, GYM_ITEMS, gymSummary, isAvailable, isOn, CATALOG, CATALOG_BRAND_NAMES, CATALOG_CATEGORIES, searchCatalog, selectedCount } from '../gym';
 import { prefetchAll, setImageCacheEnabled } from '../imagecache';
 import { catalogImageFor } from '../equipment';
 import { demoFrames } from '../demos';
-import { ACCENTS, BACKGROUNDS, C, S, applyTheme, isValidHex } from '../theme';
+import { ACCENTS, BACKGROUNDS, C, S, TEXT_SIZES, applyTheme, isValidHex } from '../theme';
 import {
   BarList, Btn, Card, Chip, ChipRow, Collapsible, ColumnChart, Empty, HowTo, ExerciseCard, SetTable, TechSheet, VideoButtons, ExerciseImage, Field, Icon, Kpi, MuscleChips, RestBar,
   SettingToggle, Sheet, TabBar, Warn, needsAlternatives
@@ -37,19 +37,19 @@ const SET_TYPE_LABEL:any = {work:'Lavoro', warmup:'Risc.', drop:'Drop', failure:
 const clone = (x:any) => JSON.parse(JSON.stringify(x));
 
 export function renderTools(ctx:any, ...args:any[]):any {
-  const {activeProfile, backupDirectoryUri, barWeight, connectFolder, customHex, downloadImages, exportFullBackup, exportHistory, exportRequest, externalBackup, gym, importFile, lastExternalBackupAt, openSnapshots, prefetch, profiles, request, resetAll, restoreFromFolder, saveStatus, setBarWeight, setCustomHex, setReq, setSettings, setSheet, setWorkWeight, settings, share, workWeight, env} = ctx;
+  const {exportHistoryForAI, activeProfile, backupDirectoryUri, barWeight, connectFolder, customHex, downloadImages, exportFullBackup, exportHistory, exportRequest, externalBackup, gym, importFile, lastExternalBackupAt, openSnapshots, prefetch, profiles, request, resetAll, restoreFromFolder, saveStatus, setBarWeight, setCustomHex, setReq, setSettings, setSheet, setWorkWeight, settings, share, workWeight, env} = ctx;
   return ((function renderTools() {
     // il colore principale è separato per ambiente: si modifica quello dell'ambiente attivo
-    const accentKey = env === 'crossfit' ? 'themeAccentCrossfit' : 'themeAccent';
+    const accentKey = env === 'crossfit' ? 'themeAccentCrossfit' : env === 'corsa' ? 'themeAccentCorsa' : 'themeAccent';
     const setTheme = (patch:any) => setSettings((x:any)=>{ const p = {...patch}; if ('themeAccent' in p && accentKey !== 'themeAccent') { p[accentKey] = p.themeAccent; delete p.themeAccent; } return {...x, ...p}; });
-    const curAccent = env === 'crossfit' ? (settings.themeAccentCrossfit || 'arancio') : settings.themeAccent;
+    const curAccent = env === 'crossfit' ? (settings.themeAccentCrossfit || 'arancio') : env === 'corsa' ? (settings.themeAccentCorsa || 'blu') : settings.themeAccent;
     return <View>
       <Card title="Profilo" right={<Btn small variant="secondary" icon="people-outline" text="Cambia" onPress={()=>setSheet({type:'profiles'})} />}>
         <Text style={S.body}>Stai usando il profilo <Text style={S.accentText}>{activeProfile?.name}</Text>{profiles.list.length > 1 ? ` (${profiles.list.length} profili su questo telefono)` : ''}. Tocca il logo in alto per cambiare persona.</Text>
       </Card>
   
       <Card title="Aspetto" right={<Icon name="color-palette-outline" color={C.accent} />}>
-        <Text style={S.label}>Colore principale · ambiente {env === 'crossfit' ? 'CrossFit' : 'Palestra'}</Text>
+        <Text style={S.label}>Colore principale · ambiente {env === 'crossfit' ? 'CrossFit' : env === 'corsa' ? 'Corsa' : 'Palestra'}</Text>
         <View style={{flexDirection:'row',flexWrap:'wrap',gap:10,marginTop:4}}>
           {ACCENTS.map(a=>{ const on = curAccent === a.key;
             return <TouchableOpacity key={a.key} onPress={()=>setTheme({themeAccent:a.key})} style={{alignItems:'center',width:56}}>
@@ -63,6 +63,9 @@ export function renderTools(ctx:any, ...args:any[]):any {
           <Field style={{flex:1}} label="Oppure un colore a scelta (es. #ff00aa)" value={customHex} onChange={setCustomHex} placeholder={isValidHex(curAccent) && !ACCENTS.some(a=>a.key===curAccent) ? curAccent : '#ff00aa'} />
           <Btn small text="Usa" onPress={()=>{ if (!isValidHex(customHex)) return Alert.alert('Colore non valido', 'Scrivi un colore esadecimale, ad esempio #ff00aa.'); setTheme({themeAccent:customHex.trim().startsWith('#') ? customHex.trim() : '#'+customHex.trim()}); setCustomHex(''); Keyboard.dismiss(); }} />
         </View>
+        <Text style={[S.label,{marginTop:12}]}>Testo e pulsanti</Text>
+        <ChipRow options={TEXT_SIZES.map(t=>({value:t.key, label:t.label}))} value={settings.textSize || 'normale'} onChange={(v:string)=>setTheme({textSize:v})} />
+        <SettingToggle label="Foto grande dell’esercizio in allenamento (altrimenti miniatura: toccala per ingrandire)" value={!!settings.livePhotoBig} onPress={()=>setSettings({...settings, livePhotoBig:!settings.livePhotoBig})} />
         <Text style={[S.label,{marginTop:12}]}>Sfondo</Text>
         <View style={{flexDirection:'row',gap:8}}>
           {BACKGROUNDS.map(b=>{ const on = settings.themeBg === b.key;
@@ -85,25 +88,19 @@ export function renderTools(ctx:any, ...args:any[]):any {
         </View>
         <View style={S.row}>
           <Btn flex variant="secondary" icon="images-outline" text="Backup + foto" onPress={exportFullBackup} />
-          <Btn flex variant="secondary" icon="share-outline" text="Esporta storico" onPress={exportHistory} />
+          <Btn flex variant="secondary" icon="sparkles-outline" text="Storico per AI" onPress={()=>exportHistoryForAI(12)} />
         </View>
         <View style={S.row}>
+          <Btn flex variant="secondary" icon="share-outline" text="Storico completo" onPress={exportHistory} />
           <Btn flex variant="secondary" icon="time-outline" text="Snapshot" onPress={openSnapshots} />
           <Btn flex variant="danger" icon="refresh" text="Reset" onPress={()=>Alert.alert('Reset completo?', 'Cancella i dati dell’app. Prima salvo uno snapshot interno; il backup esterno non viene toccato.', [{text:'Annulla', style:'cancel'}, {text:'Reset', style:'destructive', onPress:resetAll}])} />
         </View>
       </Card>
   
       <Card title="La mia palestra" right={<Icon name="business-outline" color={C.accent} />}>
-        <Text style={S.muted}>Spegni gli attrezzi che non ci sono: le alternative che li usano vengono nascoste e la richiesta a ChatGPT usa solo quelli disponibili.</Text>
-        {GYM_GROUPS.map(g=><View key={g}>
-          <Text style={S.sectionSub}>{g}</Text>
-          <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>
-            {GYM_ITEMS.filter(i=>i.group === g).map(i=>{ const on = gym[i.key] !== false;
-              return <TouchableOpacity key={i.key} onPress={()=>setSettings({...settings, gymEquipment:{...gym, [i.key]:!on}})} style={[S.chip,{marginRight:0}, on && S.chipActive]}>
-                <Icon name={on ? 'checkmark' : 'close'} size={13} color={on ? C.accentInk : C.muted} /><Text style={[S.chipText, on && S.chipTextActive]}>{i.label}</Text>
-              </TouchableOpacity>; })}
-          </View>
-        </View>)}
+        <Text style={S.muted}>Checklist degli attrezzi presenti: catalogo integrato con {CATALOG.length} macchine (Technogym, Panatta, Life Fitness, Hammer Strength, Matrix e altri) + attrezzi base. ChatGPT genera la scheda solo con quelli spuntati.</Text>
+        <Text style={[S.body,{marginTop:6}]}><Text style={S.accentText}>{selectedCount(gym)}</Text> macchine di marca · <Text style={S.accentText}>{GYM_ITEMS.filter(i=>isOn(i, gym)).length}</Text> attrezzi base</Text>
+        <View style={S.row}><Btn flex icon="checkbox-outline" text="Apri checklist attrezzi" onPress={()=>setSheet({type:'gym'})} /></View>
       </Card>
   
       <Card title="Immagini senza internet" right={<Icon name="cloud-download-outline" color={C.accent} />}>
@@ -119,6 +116,16 @@ export function renderTools(ctx:any, ...args:any[]):any {
         <SettingToggle label="Vibrazione a fine recupero" value={settings.timerHaptics} onPress={()=>setSettings({...settings, timerHaptics:!settings.timerHaptics})} />
         <SettingToggle label="Schermo sempre acceso durante l’allenamento" value={settings.keepAwake} onPress={()=>setSettings({...settings, keepAwake:!settings.keepAwake})} />
         <SettingToggle label="Indicazioni vocali (fine recupero, prossima serie, cambio esercizio)" value={settings.voice !== false} onPress={()=>{ const v = settings.voice === false; setSettings({...settings, voice:v}); if (v) { setVoiceEnabled(true); say('Indicazioni vocali attive'); } }} />
+        {settings.voice !== false && <>
+          <Text style={S.label}>Velocità della voce</Text>
+          <ChipRow options={[{value:0.85, label:'Lenta'}, {value:1, label:'Normale'}, {value:1.2, label:'Veloce'}]} value={settings.voiceRate || 1} onChange={(v:number)=>{ setSettings({...settings, voiceRate:v}); setVoiceRate(v); say('Prova velocità voce'); }} />
+          <SettingToggle label="Conto alla rovescia 3-2-1 a fine recupero" value={settings.restCountdown !== false} onPress={()=>setSettings({...settings, restCountdown:settings.restCountdown === false})} />
+          <SettingToggle label="Avviso a metà recupero (recuperi da 60 s in su)" value={!!settings.restHalfway} onPress={()=>setSettings({...settings, restHalfway:!settings.restHalfway})} />
+        </>}
+        <SettingToggle label="Comandi vocali: ascolto continuo durante l’allenamento (senza toccare il microfono)" value={!!settings.voiceHandsFree} onPress={()=>setSettings({...settings, voiceHandsFree:!settings.voiceHandsFree})} />
+        <TouchableOpacity onPress={()=>setSheet({type:'voice'})}><Text style={S.linkText}>Elenco dei comandi vocali</Text></TouchableOpacity>
+        <SettingToggle label="Corsa: voce a ogni km (tempo e passo)" value={settings.runVoice !== false} onPress={()=>setSettings({...settings, runVoice:settings.runVoice === false})} />
+        <Text style={S.tiny}>Il microfono si accende dalla schermata Allenamento. Il riconoscimento usa il servizio vocale di Google del telefono: senza rete può non funzionare.</Text>
         <SettingToggle label="Superset guidati (passaggio automatico tra gli esercizi della coppia)" value={settings.supersetGuide !== false} onPress={()=>setSettings({...settings, supersetGuide:settings.supersetGuide === false})} />
    <SettingToggle label="Mostra colonna RPE nelle serie" value={settings.showRpe} onPress={()=>setSettings({...settings, showRpe:!settings.showRpe})} />
         <SettingToggle label="Conferma prima di salvare la sessione" value={settings.confirmFinish} onPress={()=>setSettings({...settings, confirmFinish:!settings.confirmFinish})} />
@@ -145,7 +152,11 @@ export function renderTools(ctx:any, ...args:any[]):any {
         <Field label="Preferenze" value={request.athlete.preferences} onChange={(v:string)=>setReq('athlete.preferences', v)} multi />
         <Field label="Attrezzi disponibili in palestra" value={request.gym.availableEquipment} onChange={(v:string)=>setReq('gym.availableEquipment', v)} multi />
         <Field label="Brand / note palestra" value={request.gym.equipmentBrands} onChange={(v:string)=>setReq('gym.equipmentBrands', v)} multi />
-        <View style={S.row}><Btn flex icon="paper-plane-outline" text="Esporta richiesta Coach" onPress={exportRequest} /></View>
+        <Text style={[S.tiny,{marginTop:6}]}>Attrezzi dalla checklist: {selectedCount(gym)} macchine di marca + {GYM_ITEMS.filter(i=>isOn(i, gym)).length} attrezzi base.</Text>
+        <View style={S.row}>
+          <Btn flex variant="secondary" icon="checkbox-outline" text="Attrezzi" onPress={()=>setSheet({type:'gym', create:true})} />
+          <Btn flex icon="paper-plane-outline" text="Esporta richiesta Coach" onPress={exportRequest} />
+        </View>
       </Card>
   
       <Card title="Calcolatori">

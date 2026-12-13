@@ -20,7 +20,7 @@ import {
 import * as Store from '../storage';
 import { cancelRestEnd, scheduleRestEnd } from '../notify';
 import { say, setVoiceEnabled, spokenSet } from '../voice';
-import { GYM_GROUPS, GYM_ITEMS, gymSummary, isAvailable } from '../gym';
+import { GYM_GROUPS, GYM_ITEMS, gymSummary, isAvailable, isOn, CATALOG, CATALOG_BRAND_NAMES, CATALOG_CATEGORIES, searchCatalog, selectedCount } from '../gym';
 import { prefetchAll, setImageCacheEnabled } from '../imagecache';
 import { catalogImageFor } from '../equipment';
 import { demoFrames } from '../demos';
@@ -37,7 +37,7 @@ const SET_TYPE_LABEL:any = {work:'Lavoro', warmup:'Risc.', drop:'Drop', failure:
 const clone = (x:any) => JSON.parse(JSON.stringify(x));
 
 export function renderSheets(ctx:any, ...args:any[]):any {
-  const {activeWorkout, addFromLibrary, addLive, addProfile, blocks, day, deleteProfile, editingWorkoutId, exerciseChart, exerciseHistory, exportRegenRequest, finishWorkout, goTab, goToExercise, gym, live, profileDraft, profiles, records, renameProfile, renderLibraryList, replaceLive, restoreSnapshot, setProfileDraft, setSheet, setShowUnavailable, setWorkoutNote, settings, sheet, showUnavailable, snapshots, stats, switchProfile, tab, workoutNote} = ctx;
+  const {activeWorkout, addFromLibrary, addLive, addProfile, blocks, day, deleteProfile, editingWorkoutId, exerciseChart, exerciseHistory, exportRegenRequest, finishWorkout, goTab, goToExercise, gym, live, profileDraft, profiles, records, renameProfile, renderLibraryList, replaceLive, restoreSnapshot, setProfileDraft, setSettings, exportRequest, voiceHelp, setSheet, setShowUnavailable, setWorkoutNote, settings, sheet, showUnavailable, snapshots, stats, switchProfile, tab, workoutNote} = ctx;
   return ((function renderSheets() {
     if (!sheet) return null;
     if (sheet.type === 'picker') {
@@ -133,6 +133,74 @@ export function renderSheets(ctx:any, ...args:any[]):any {
         </View>)}
         <Field label="Nuovo profilo" value={profileDraft} onChange={setProfileDraft} placeholder="es. Giulia" />
         <View style={S.row}><Btn flex icon="person-add-outline" text="Crea e passa al nuovo profilo" onPress={addProfile} /></View>
+      </Sheet>;
+    }
+    if (sheet.type === 'gym') {
+      // Checklist degli attrezzi presenti: base (presenti di default) + macchine di marca del catalogo (da spuntare)
+      const q = txt(sheet.q); const brand = txt(sheet.brand); const open = sheet.open || {};
+      const setG = (patch:any) => setSettings((x:any)=>({...x, gymEquipment:{...(x.gymEquipment || {}), ...patch}}));
+      const items = searchCatalog(q, brand);
+      const filtering = !!q || !!brand;
+      const nBrand = selectedCount(gym); const nBase = GYM_ITEMS.filter(i=>isOn(i, gym)).length;
+      const footer = sheet.create ? <View>
+        <Text style={[S.tiny,{marginBottom:8}]}>{nBrand ? `${nBrand} macchine di marca + ${nBase} attrezzi base` : `Nessuna macchina di marca spuntata: ChatGPT userà macchine generiche e i ${nBase} attrezzi base.`}</Text>
+        <Btn icon="paper-plane-outline" text="Crea richiesta scheda per ChatGPT" onPress={()=>{ setSheet(null); exportRequest(); }} />
+      </View> : null;
+      return <Sheet visible title={sheet.create ? 'Nuova scheda con AI · attrezzi' : 'Attrezzi della mia palestra'} onClose={()=>setSheet(null)} footer={footer}>
+        <Text style={S.muted}>Spunta cosa c’è nella tua palestra. La richiesta a ChatGPT contiene solo questi attrezzi (anche per le alternative) e in allenamento le alternative con attrezzi assenti vengono nascoste.</Text>
+        {sheet.create && <Text style={[S.tiny,{marginTop:6}]}>Profilo, obiettivo e giorni si compilano in Altro → Profilo per ChatGPT Coach.</Text>}
+        <Text style={[S.body,{marginTop:8}]}><Text style={S.accentText}>{nBrand}</Text> macchine di marca · <Text style={S.accentText}>{nBase}</Text> attrezzi base</Text>
+        <TextInput style={[S.input,{marginTop:8}]} value={q} placeholder="Cerca: leg press, Panatta, lat, vogatore…" placeholderTextColor={C.faint} onChangeText={(v:string)=>setSheet({...sheet, q:v})} />
+        <ChipRow options={[{value:'', label:'Tutti i brand'}, ...CATALOG_BRAND_NAMES.map(b=>({value:b, label:`${b}${CATALOG.some(i=>i.brand===b && gym[i.key]===true) ? ' ✓' : ''}`}))]} value={brand} onChange={(v:string)=>setSheet({...sheet, brand:v})} />
+        {!filtering && <>
+          <Text style={[S.sectionSub,{marginTop:12}]}>Macchine di marca</Text>
+          <Text style={S.tiny}>Tocca una categoria per aprirla, oppure scegli un brand o cerca.</Text>
+        </>}
+        {CATALOG_CATEGORIES.map(cat=>{ const list = items.filter(i=>i.category === cat); if (!list.length) return null;
+          const sel = list.filter(i=>gym[i.key] === true).length; const expanded = filtering || open[cat];
+          return <View key={cat} style={[S.listItem,{marginTop:8}]}>
+            <TouchableOpacity onPress={()=>setSheet({...sheet, open:{...open, [cat]:!open[cat]}})} style={S.between} disabled={filtering}>
+              <Text style={[S.itemTitle,{flex:1}]}>{cat}</Text>
+              <Text style={[S.muted,{marginRight:6}, sel>0 && {color:C.accent}]}>{sel}/{list.length}</Text>
+              {!filtering && <Icon name={expanded ? 'chevron-up' : 'chevron-down'} color={C.muted} />}
+            </TouchableOpacity>
+            {expanded && <>
+              <View style={[S.row,{marginTop:4}]}>
+                <TouchableOpacity onPress={()=>setG(Object.fromEntries(list.map(i=>[i.key, true])))}><Text style={S.linkText}>Spunta tutte</Text></TouchableOpacity>
+                <TouchableOpacity onPress={()=>setG(Object.fromEntries(list.map(i=>[i.key, false])))}><Text style={S.linkText}>Nessuna</Text></TouchableOpacity>
+              </View>
+              {list.map(i=>{ const on = gym[i.key] === true;
+                return <TouchableOpacity key={i.key} onPress={()=>setG({[i.key]:!on})} style={{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:8,borderTopWidth:1,borderTopColor:C.border}}>
+                  <Icon name={on ? 'checkbox' : 'square-outline'} size={22} color={on ? C.accent : C.muted} />
+                  <View style={{flex:1}}>
+                    <Text style={[S.body, on && {fontWeight:'800'}]}>{i.model}</Text>
+                    <Text style={S.tiny}>{i.brand} · {i.line}</Text>
+                  </View>
+                </TouchableOpacity>; })}
+            </>}
+          </View>; })}
+        {!items.length && <Text style={[S.muted,{marginTop:10}]}>Nessuna macchina trovata. Se manca, scrivila in Altro → Profilo per ChatGPT Coach → Attrezzi disponibili.</Text>}
+        {!filtering && <>
+          <Text style={[S.sectionSub,{marginTop:18}]}>Attrezzi base</Text>
+          {GYM_GROUPS.map(g=><View key={g}>
+            <Text style={S.tiny}>{g}</Text>
+            <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:4,marginBottom:6}}>
+              {GYM_ITEMS.filter(i=>i.group === g).map(i=>{ const on = isOn(i, gym);
+                return <TouchableOpacity key={i.key} onPress={()=>setG({[i.key]:!on})} style={[S.chip,{marginRight:0}, on && S.chipActive]}>
+                  <Icon name={on ? 'checkmark' : 'close'} size={13} color={on ? C.accentInk : C.muted} /><Text style={[S.chipText, on && S.chipTextActive]}>{i.label}</Text>
+                </TouchableOpacity>; })}
+            </View>
+          </View>)}
+        </>}
+      </Sheet>;
+    }
+    if (sheet.type === 'voice') {
+      return <Sheet visible title="Comandi vocali" onClose={()=>setSheet(null)}>
+        <Text style={S.muted}>Tocca il microfono nella schermata Allenamento e pronuncia il comando, oppure attiva l’ascolto continuo in Altro → Impostazioni allenamento.</Text>
+        {voiceHelp.map((g:any)=><View key={g.title} style={{marginTop:10}}>
+          <Text style={S.sectionSub}>{g.title}</Text>
+          {g.items.map((it:any)=><Text key={it[0]} style={S.body}>• <Text style={S.accentText}>“{it[0]}”</Text> {it[1]}</Text>)}
+        </View>)}
       </Sheet>;
     }
     if (sheet.type === 'snapshots') {
