@@ -10,7 +10,7 @@ import { catalogImageFor } from './equipment';
 import { demoFrames, videoSearchUrl } from './demos';
 import { frameFor, patternFor, PATTERNS } from './figure';
 import { useCachedUri } from './imagecache';
-import Svg, { Circle, Line, Rect } from 'react-native-svg';
+import Svg, { Circle, Line, Rect, Polyline } from 'react-native-svg';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -569,5 +569,27 @@ export function WodPanel({block, run, onStart, onPause, onReset, onRound, onExtr
         </View>
         <Icon name="play-circle-outline" color={C.muted} />
       </TouchableOpacity>; })}
+  </View>;
+}
+
+// ---------- Percorso della corsa (senza mappa: tracciato disegnato in scala) ----------
+/** route: [lat, lon, ...] oppure punti {lat, lon}. */
+export function RouteMap({route, height=180}:any) {
+  const pts = toArray(route).map((p:any)=>Array.isArray(p) ? {lat:p[0], lon:p[1], seg:p[4] || 0} : {lat:p.lat, lon:p.lon, seg:p.seg || 0}).filter((p:any)=>Number.isFinite(p.lat) && Number.isFinite(p.lon));
+  if (pts.length < 2) return <View style={{height:Math.min(height, 90),borderRadius:16,backgroundColor:C.surface3,alignItems:'center',justifyContent:'center',marginTop:8}}><Text style={S.muted}>In attesa del segnale GPS…</Text></View>;
+  const k = Math.cos(pts[0].lat * Math.PI / 180);
+  const xs = pts.map((p:any)=>p.lon * k), ys = pts.map((p:any)=>p.lat);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const W = 300, H = 180, pad = 12; const span = Math.max(maxX - minX, (maxY - minY) * W / H, 1e-6);
+  const sc = (W - pad*2) / span; const ox = (W - (maxX - minX) * sc) / 2, oy = (H - (maxY - minY) * sc) / 2;
+  const xy = (i:number) => [ox + (xs[i] - minX) * sc, H - (oy + (ys[i] - minY) * sc)];
+  const segs:number[][] = []; pts.forEach((p:any,i:number)=>{ (segs[p.seg] = segs[p.seg] || []).push(i); });
+  const a = xy(0), b = xy(pts.length - 1);
+  return <View style={{height,borderRadius:16,backgroundColor:C.surface3,overflow:'hidden',marginTop:8}}>
+    <Svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`}>
+      {segs.filter(Boolean).map((l,i)=><Polyline key={i} points={l.map(j=>xy(j).map(v=>v.toFixed(1)).join(',')).join(' ')} fill="none" stroke={C.accent} strokeWidth={3.5} strokeLinejoin="round" strokeLinecap="round" />)}
+      <Circle cx={a[0]} cy={a[1]} r={5} fill={C.text} />
+      <Circle cx={b[0]} cy={b[1]} r={6} fill={C.accent} stroke={C.bg} strokeWidth={2} />
+    </Svg>
   </View>;
 }

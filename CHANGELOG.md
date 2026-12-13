@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.20.0 — 2026-12-13
+- **Nuova Home con menu principale:** tre schede grandi, Palestra, CrossFit e Corsa. Ognuna mostra il prossimo allenamento o i km della settimana, l'ultima sessione e un pulsante rotondo per partire subito. Toccando la scheda si apre la dashboard dell'ambiente ("‹ Menu" per tornare indietro; anche toccando di nuovo Home). In cima c'è "Riprendi" se un allenamento o una corsa sono in corso. Sotto c'è la settimana con un pallino colorato per ogni ambiente.
+- **Corsa all'aperto (nuovo ambiente "Corsa"):**
+  - GPS con servizio in primo piano: registra anche a schermo spento, con la notifica fissa "Corsa in corso", senza il permesso "posizione sempre". Se il servizio non parte, l'app ripiega su "solo con l'app aperta" e tiene lo schermo acceso.
+  - In corsa: tempo grande, km, passo attuale (ultimi 30″) e medio, pausa/riprendi (la pausa non conta nel tempo né nella distanza), tracciato disegnato, km parziali. La voce a ogni km dice tempo totale e passo dell'ultimo km (si spegne in Altro).
+  - Filtro del GPS: scarta punti imprecisi (> 35 m), salti impossibili e tremolio da fermo.
+  - Storico corse: km per settimana, km del mese e totali, record su 1 km, 5 km, 10 km e mezza (miglior tratto dentro qualsiasi corsa), corsa più lunga, dislivello.
+  - Dettaglio corsa con tracciato, parziali e migliori tratti. **Export GPX** da caricare su Strava (strava.com → Carica attività) o Garmin Connect.
+  - "Aggiungi corsa senza GPS" per tapis roulant o corse registrate con un'altra app.
+- **Corretto: non si poteva passare da Palestra a CrossFit.** Il pulsante era disattivato finché c'era un allenamento aperto, anche dimenticato da ieri (per questo segnava 1280 min). Ora:
+  - se l'allenamento non ha serie fatte, l'app propone di chiuderlo e cambiare;
+  - se ha serie fatte, propone Salva / Abbandona;
+  - all'avvio un allenamento fermo da più di 4 ore senza serie si chiude da solo, con serie fatte chiede cosa fare.
+- **Durata corretta:** se passano più di 90 minuti senza attività, la sessione finisce all'ultima serie (+5 min) invece di contare tutta la notte.
+- Il colore della Corsa è separato (blu di base, Altro → Aspetto mentre sei in Corsa).
+- Dati v16: corsa in corso salvata nello stato (`activeRun`); le corse sono sessioni `environment:'corsa'` con `run` (distanza, tempo, passo, parziali, migliori tratti, percorso ridotto). Migrazione con test.
+
 ## v0.19.0 — 2026-12-12
 - **Catalogo attrezzi integrato:** 170 macchine curate per categoria (petto, dorso, spalle, braccia, gambe, glutei, core, cavi, rack e panche, cardio) di Technogym (Selection 900/700, Pure Strength, Kinesis, Skill Line, Excite), Panatta (Fit Evo, Freeweight HP), Life Fitness, Hammer Strength, Matrix, Cybex, Precor, gym80, Nautilus, Star Trac, Concept2 e Assault. Elenco rappresentativo, non ogni modello esistente.
 - **Checklist "Attrezzi della mia palestra":** ricerca, filtro per brand, categorie apribili, "Spunta tutte / Nessuna". Attrezzi base (manubri, cavi, panche, cardio) presenti di default; nuovi attrezzi funzionali (rack, sbarra, box, TRX, slitta, GHD…) da spuntare.

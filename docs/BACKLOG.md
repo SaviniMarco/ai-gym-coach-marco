@@ -109,8 +109,21 @@ Legenda: ✅ fatto · 🟡 parziale · ⬜ da fare · 📱 da verificare sul tel
 | Dimensione testo e pulsanti | ✅ 📱 | `TEXT_SIZES` in `src/theme.ts` |
 | Foto ufficiali per le macchine non Technogym | ⬜ | Oggi solo Technogym (`src/equipment.ts`) |
 
+## v0.20 — Menu principale e corsa (13/12)
+
+| Voce | Stato | Note |
+|---|---|---|
+| Home a menu (Palestra / CrossFit / Corsa) | ✅ 📱 | `homeView`, `envCards` in App.tsx |
+| Cambio ambiente con allenamento aperto | ✅ | `requestEnv`, chiusura automatica dei dimenticati (`isStaleWorkout`, testato) |
+| Durata sessione senza ore fantasma | ✅ | `sessionMinutes` (testato) |
+| Corsa GPS con schermo spento | ✅ 📱 | `src/run.ts` (servizio in primo piano), logica in `logic.ts` (testata) |
+| Record corsa, km parziali, GPX | ✅ | `runSummary`, `bestEffort`, `kmSplits`, `toGPX` |
+| Sincronizzazione diretta con Strava (API) | ⬜ | Serve un'app Strava registrata (OAuth). Oggi: export GPX |
+| Mappa reale sotto il tracciato | ⬜ | Serve una chiave Google Maps; oggi tracciato disegnato senza mappa |
+
 ## Bug noti / da verificare sul telefono
 
 - 📱 Permesso notifiche al primo avvio del timer (Android 13+). Se negato, il timer funziona lo stesso ma senza notifica a schermo bloccato.
+- 📱 Corsa: GPS a schermo spento (risparmio batteria Samsung può fermarlo: togliere l'app dall'ottimizzazione batteria), annunci vocali con la musica.
 - 📱 Comandi vocali: riconoscimento con rete e senza; ascolto continuo con la musica in cuffia.
 - 📱 Tastiera sui campi in basso nella schermata Allenamento (edge-to-edge di Android 15+).

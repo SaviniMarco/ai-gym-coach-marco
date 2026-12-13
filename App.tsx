@@ -14,12 +14,13 @@ import {
   formatDate, isWorkSet, localDateKey, logVolume, mergeHistory, migrateState, mondayKey, mondayOf, normalizeBundle, normalizeExercise,
   num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, serializeSet, setDistanceValue, setDurationValue,
   setRepsValue, setRoundsValue, setWeightValue, suggestedWeightFor, toArray, todayKey, trackingLabel, txt, warmupList, weekdayShort,
-  workoutVolume, flattenBlocksAll, missingWeight, nextExerciseIndex, skippedBefore, newSetClock, setClockView, setClockElapsed, pauseSetClock, resumeSetClock, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, programEnv, historyForEnv, parseVoiceCommand, VOICE_HELP, historyForAI
+  workoutVolume, flattenBlocksAll, missingWeight, nextExerciseIndex, skippedBefore, newSetClock, setClockView, setClockElapsed, pauseSetClock, resumeSetClock, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, programEnv, historyForEnv, workoutEnv, parseVoiceCommand, VOICE_HELP, historyForAI, type Env, sessionMinutes, isStaleWorkout, doneSetsCount, runSummary, runStats, simplifyRoute, runWorkout, cleanTrack, cumulative, formatDuration, formatPace, toGPX, kmSplits
 } from './src/logic';
 import * as Store from './src/storage';
 import * as Screens from './src/screens';
 import { cancelRestEnd, scheduleRestEnd } from './src/notify';
 import { say, setVoiceEnabled, setVoiceRate, spokenSet, stopSpeaking, repeatLast, isSpeaking } from './src/voice';
+import { startGps, stopGps, drainPoints, gpsRunning } from './src/run';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { GYM_GROUPS, GYM_ITEMS, gymSummary, isAvailable } from './src/gym';
 import { prefetchAll, setImageCacheEnabled } from './src/imagecache';
@@ -56,6 +57,7 @@ function Main() {
   const [bodyMetrics, setBodyMetrics] = useState<any[]>([]);
   const [progressPhotos, setProgressPhotos] = useState<any[]>([]);
   const [activeWorkout, setActiveWorkout] = useState<any|null>(null);
+  const [activeRun, setActiveRun] = useState<any|null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [setClock, setSetClock] = useState<any>(null);
   const [, setClockTick] = useState(0);
@@ -95,8 +97,8 @@ function Main() {
 
   // tema scelto dall'utente: va applicato prima di disegnare
   // ambiente attivo: Palestra o CrossFit (colore principale diverso per riconoscerlo a colpo d'occhio)
-  const env = settings.environment === 'crossfit' ? 'crossfit' : 'palestra';
-  applyTheme(env === 'crossfit' ? (settings.themeAccentCrossfit || 'arancio') : settings.themeAccent, settings.themeBg, settings.textSize || 'normale');
+  const env:Env = settings.environment === 'crossfit' ? 'crossfit' : settings.environment === 'corsa' ? 'corsa' : 'palestra';
+  applyTheme(env === 'crossfit' ? (settings.themeAccentCrossfit || 'arancio') : env === 'corsa' ? (settings.themeAccentCorsa || 'blu') : settings.themeAccent, settings.themeBg, settings.textSize || 'normale');
   const [customHex, setCustomHex] = useState('');
   const scrollRef = useRef<any>(null);
   const settingsRef = useRef(settings); settingsRef.current = settings;
@@ -187,6 +189,7 @@ function Main() {
     setSettings({...DEFAULT_SETTINGS, ...(s.settings||{})});
     setBodyMetrics(toArray(s.bodyMetrics)); setProgressPhotos(toArray(s.progressPhotos));
     setActiveWorkout(s.activeWorkout || null);
+    setActiveRun(s.activeRun || null);
     setCurrentIndex(Number.isFinite(s.currentIndex) ? s.currentIndex : 0);
     setWorkoutNote(s.workoutNote || ''); setEditingWorkoutId(s.editingWorkoutId || null);
     setBackupDirectoryUri(s.backupDirectoryUri || ''); setLastExternalBackupAt(s.lastExternalBackupAt || '');
@@ -197,7 +200,7 @@ function Main() {
     return {
       dataVersion:DATA_VERSION, appVersion:VERSION, savedAt:new Date().toISOString(),
       bundle, programIndex, dayIndex, history, records, calendar, request, settings, bodyMetrics, progressPhotos,
-      activeWorkout, currentIndex, workoutNote, editingWorkoutId, restEndAt, backupDirectoryUri, lastExternalBackupAt
+      activeWorkout, activeRun, currentIndex, workoutNote, editingWorkoutId, restEndAt, backupDirectoryUri, lastExternalBackupAt
     };
   }
   const stateRef = useRef<any>(null); stateRef.current = currentState;
@@ -210,7 +213,7 @@ function Main() {
       setSaveStatus(s=>({...s, at:new Date().toISOString(), error}));
     }, 500);
     return () => clearTimeout(t);
-  }, [hydrated, bundle, programIndex, dayIndex, history, calendar, request, settings, bodyMetrics, progressPhotos, activeWorkout, currentIndex, workoutNote, editingWorkoutId, restEndAt, backupDirectoryUri, lastExternalBackupAt]);
+  }, [hydrated, bundle, programIndex, dayIndex, history, calendar, request, settings, bodyMetrics, progressPhotos, activeWorkout, activeRun, currentIndex, workoutNote, editingWorkoutId, restEndAt, backupDirectoryUri, lastExternalBackupAt]);
 
   // backup esterno automatico (rallentato)
   useEffect(() => {
@@ -457,7 +460,7 @@ function Main() {
     pickedOn.current = todayKey(); setProgramIndex(next.programIndex); setDayIndex(next.dayIndex);
   }
   pickNextRef.current = pickNext;
-  function goTab(t:Tab) { pickNext(); setTab(t); setSheet(null); requestAnimationFrame(()=>scrollRef.current?.scrollTo({y:0, animated:false})); }
+  function goTab(t:Tab) { if (t === 'home' && tab === 'home') setHomeView('menu'); pickNext(); setTab(t); setSheet(null); requestAnimationFrame(()=>scrollRef.current?.scrollTo({y:0, animated:false})); }
 
   // =====================================================================
   // Backup / import / export
@@ -606,6 +609,78 @@ function Main() {
     });
   }
 
+  // =====================================================================
+  // Corsa all'aperto (GPS)
+  // =====================================================================
+  const [, setRunTick] = useState(0);
+  const runMoving = (r:any = activeRun, now = Date.now()) => r ? Math.max(0, ((r.pausedAt || now) - r.startedAt - (r.pausedMs || 0)) / 1000) : 0;
+  async function startRun() {
+    if (activeRun) return goTab('live');
+    const r = {id:`run-${Date.now()}`, startedAt:Date.now(), pausedAt:null, pausedMs:0, seg:0, points:[], kmSaid:0};
+    setActiveRun(r); goTab('live');
+    say('Corsa iniziata');
+    const msg = await startGps(C.accent);
+    if (msg) { setActiveRun((x:any)=>x ? {...x, foregroundOnly:true} : x); Alert.alert('GPS', msg); }
+  }
+  function pauseRun() { if (!activeRun || activeRun.pausedAt) return; setActiveRun({...activeRun, pausedAt:Date.now()}); say('Pausa'); }
+  function resumeRun() { if (!activeRun?.pausedAt) return; setActiveRun({...activeRun, pausedMs:(activeRun.pausedMs||0) + Date.now() - activeRun.pausedAt, pausedAt:null, seg:(activeRun.seg||0)+1}); say('Si riparte'); }
+  // ogni secondo: punti GPS nuovi + annuncio vocale a ogni km
+  useEffect(() => {
+    if (!activeRun) return;
+    const id = setInterval(() => {
+      const fresh = drainPoints();
+      setActiveRun((r:any) => {
+        if (!r) return r;
+        if (r.pausedAt || !fresh.length) return r;
+        const pts = [...r.points, ...fresh.filter((p:any)=>p.t >= r.startedAt).map((p:any)=>({...p, mt:Math.max(0, (p.t - r.startedAt - (r.pausedMs||0))/1000), seg:r.seg||0}))];
+        const c = cumulative(cleanTrack(pts)); const km = Math.floor((c[c.length-1] || 0) / 1000);
+        if (km > (r.kmSaid || 0) && settingsRef.current.runVoice !== false) {
+          const sp = kmSplits(cleanTrack(pts)); const last = sp[sp.length-1] || 0; const tot = runMoving(r);
+          say(`${km} chilometr${km === 1 ? 'o' : 'i'}. Tempo ${formatDuration(tot).replace(/:/g, ' ')}. Ultimo chilometro ${formatPace(last).replace(':', ' e ')}.`);
+        }
+        return {...r, points:pts, kmSaid:Math.max(r.kmSaid || 0, km)};
+      });
+      setRunTick(t=>t+1);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [!!activeRun]);
+  // app riaperta durante una corsa: se il GPS si è fermato lo riaccendo
+  useEffect(() => { if (hydrated && activeRun && !activeRun.pausedAt) gpsRunning().then(on=>{ if (!on) startGps(C.accent); }); }, [hydrated]);
+  useEffect(() => {
+    if (activeRun && (activeRun.foregroundOnly || settings.keepAwake)) activateKeepAwakeAsync('run').catch(()=>null);
+    else deactivateKeepAwake('run').catch(()=>null);
+  }, [!!activeRun, activeRun?.foregroundOnly, settings.keepAwake]);
+  function finishRun() {
+    if (!activeRun) return;
+    const sum = runSummary(activeRun.points, runMoving());
+    Alert.alert('Fine corsa?', `${sum.distanceKm.toFixed(2).replace('.', ',')} km in ${formatDuration(sum.durationSec)}`, [
+      {text:'Continua', style:'cancel'},
+      {text:'Scarta', style:'destructive', onPress:()=>Alert.alert('Scartare la corsa?', 'Il percorso non viene salvato.', [{text:'No', style:'cancel'}, {text:'Scarta', style:'destructive', onPress:()=>{ stopGps(); setActiveRun(null); }}])},
+      {text:'Salva', onPress:()=>{
+        const [w, e] = runWorkout({...sum, id:activeRun.id, startedAt:activeRun.startedAt, route:simplifyRoute(activeRun.points)});
+        setHistory(h=>mergeHistory([w, e], h));
+        stopGps(); setActiveRun(null);
+        say(`Corsa salvata. ${sum.distanceKm.toFixed(1).replace('.', ' virgola ')} chilometri.`);
+        goTab('home'); setSheet({type:'run', id:w.id});
+      }}
+    ]);
+  }
+  function addManualRun(km:string, time:string, dateKey:string) {
+    const d = parseWeight(km); const sec = parseDurationInput(time.includes(':') || time.includes('.') ? time : String(num(time,0)*60));
+    if (!d || !sec) return Alert.alert('Dati mancanti', 'Scrivi i km (es. 5,2) e il tempo (minuti, oppure 28:30).');
+    const start = dateFromKey(dateKey || todayKey()); start.setHours(12, 0, 0, 0);
+    const [w, e] = runWorkout({id:`run-manual-${Date.now()}`, manual:true, title:'Corsa (manuale)', startedAt:start.getTime(), distanceKm:d, durationSec:sec, paceSecPerKm:Math.round(sec/d), splits:[], best:{}, route:[]});
+    setHistory(h=>mergeHistory([w, e], h)); Keyboard.dismiss();
+    Alert.alert('Corsa aggiunta', `${d} km in ${formatDuration(sec)} (passo ${formatPace(sec/d)}/km).`);
+  }
+  async function exportGPX(w:any) {
+    if (!toArray(w?.run?.route).length) return Alert.alert('Nessun percorso', 'Questa corsa non ha il tracciato GPS.');
+    try {
+      const path = await Store.writeShareFile(`corsa_${localDateKey(w.date)}.gpx`, toGPX(w));
+      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(path, {mimeType:'application/gpx+xml', dialogTitle:'Esporta GPX'});
+    } catch (e:any) { Alert.alert('Errore export', String(e?.message || e)); }
+  }
+
   // ---------------- WOD ----------------
   const wodRunOf = (ex:any) => ex?.wodRun || {startAt:null, elapsedBefore:0, rounds:0, extra:0, finished:false};
   function wodStart() {
@@ -655,15 +730,15 @@ function Main() {
     setProgramIndex(i); setDayIndex(programProgress(p, history).nextDayIndex);
   }
   /** Cambia ambiente (Palestra / CrossFit): schede, prossimo allenamento, storico, record e report separati. */
-  function selectEnv(e:string) {
-    if (e === env) return;
+  function selectEnv(e:string, force = false) {
+    if (e === env && !force) return;
     const programs = toArray(bundle?.programs);
     const wanted = settings.activeProgramByEnv?.[e];
     let i = programs.findIndex((p:any)=>p.id === wanted && programEnv(p) === e);
     if (i < 0) i = programs.findIndex((p:any)=>programEnv(p) === e);
     setSettings((x:any)=>({...x, environment:e}));
     if (i >= 0) { setProgramIndex(i); setDayIndex(programProgress(programs[i], history).nextDayIndex); }
-    setHistoryFilter(''); say(e === 'crossfit' ? 'Ambiente CrossFit' : 'Ambiente palestra');
+    setHistoryFilter(''); say(e === 'crossfit' ? 'Ambiente CrossFit' : e === 'corsa' ? 'Corsa' : 'Ambiente palestra');
   }
 
   // ---------------- Immagini offline ----------------
@@ -758,7 +833,7 @@ function Main() {
       doneSets: all.filter((x:any)=>x.done).length, totalSets: all.length,
       volume: Math.round(bl.reduce((a:number,b:any)=>a+logVolume(b.log),0)),
       doneEx: bl.filter((b:any)=>toArray(b.log).some((x:any)=>x.done)).length, totalEx: bl.length,
-      minutes: activeWorkout.durationMinutesOverride ? Number(activeWorkout.durationMinutesOverride) : Math.max(0, Math.round((Date.now()-new Date(activeWorkout.startedAt).getTime())/60000))
+      minutes: sessionMinutes(activeWorkout)
     };
   }
 
@@ -781,7 +856,7 @@ function Main() {
     if (!d || !toArray(d.blocks).length) return Alert.alert('Giorno vuoto', 'Questo giorno non ha esercizi. Aggiungili da Schede.');
     confirmReplaceActive(()=>{
       setProgramIndex(pIdx); setDayIndex(dIdx);
-      beginSession({id:`workout-${Date.now()}`, programId:p.id, programTitle:p.title, dayName:d.name, startedAt:new Date().toISOString(), blocks:clone(d.blocks).map(prepareBlock)});
+      beginSession({id:`workout-${Date.now()}`, programId:p.id, programTitle:p.title, dayName:d.name, environment:programEnv(p), startedAt:new Date().toISOString(), blocks:clone(d.blocks).map(prepareBlock)});
     });
   }
 
@@ -827,6 +902,7 @@ function Main() {
     if (!ex) return;
     if (!ex.log) ex.log = defaultLogFor(ex, records);
     fn(ex, copy);
+    copy.lastActivityAt = Date.now();
     setActiveWorkout(copy);
   }
   const updateSet = (i:number, key:string, value:string) => mutateLive(ex=>{ ex.log[i] = {...ex.log[i], [key]:value}; });
@@ -881,6 +957,7 @@ function Main() {
     if (!ex.log[i]) return;
     const willBeDone = extra ? true : !ex.log[i]?.done;
     ex.log[i] = willBeDone ? {...fillFromHints({...ex.log[i], ...(extra || {})}), done:true} : {...ex.log[i], done:false};
+    copy.lastActivityAt = Date.now();
     setActiveWorkout(copy);
     if (!willBeDone) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(()=>null);
@@ -978,7 +1055,7 @@ function Main() {
       const rec = computeRecord({...e, log}, prevRecords[exerciseKey(e)]);
       return {...e, log, completedAt:date, record:rec};
     });
-    const minutes = activeWorkout.durationMinutesOverride ? Number(activeWorkout.durationMinutesOverride) : Math.max(1, Math.round((Date.now()-new Date(activeWorkout.startedAt).getTime())/60000));
+    const minutes = Math.max(1, sessionMinutes(activeWorkout));
     const workout = {
       id, kind:'workout', date, startedAt:activeWorkout.startedAt, programId:activeWorkout.programId || toArray(bundle?.programs).find((p:any)=>p.title === activeWorkout.programTitle)?.id || '', programTitle:activeWorkout.programTitle, dayName:activeWorkout.dayName, environment: activeWorkout.environment || env,
       exercises, summary:`${exercises.length}/${activeWorkout.blocks.length} esercizi`, note:workoutNote.trim(), durationMinutes:minutes,
@@ -1004,10 +1081,69 @@ function Main() {
       `${workout.summary} · ${minutes} min · volume ${workout.volume} kg${prs ? `\n🏆 ${prs} nuovi record:\n` + workout.prs.slice(0,5).map((p:any)=>`• ${p.exercise}: ${p.type} ${p.value}`).join('\n') : ''}`);
   }
 
+  function closeWorkoutNow() { clearRest(); setActiveWorkout(null); setSetClock(null); setEditingWorkoutId(null); setSheet(null); }
+  /** Cambio ambiente con un allenamento aperto: prima si decide cosa farne (prima il pulsante era solo disattivato). */
+  function requestEnv(e:string) {
+    if (e === env) return;
+    if (!activeWorkout) return selectEnv(e);
+    const label = e === 'crossfit' ? 'CrossFit' : e === 'corsa' ? 'Corsa' : 'Palestra';
+    const n = doneSetsCount(activeWorkout);
+    if (!n) return Alert.alert('Allenamento aperto', `“${activeWorkout.dayName}” è ancora aperto ma senza serie fatte. Lo chiudo e passo a ${label}?`, [
+      {text:'Annulla', style:'cancel'}, {text:`Chiudi e vai a ${label}`, onPress:()=>{ closeWorkoutNow(); selectEnv(e, true); }}]);
+    Alert.alert('Allenamento in corso', `“${activeWorkout.dayName}” ha ${n} serie fatte. Salvalo prima di cambiare ambiente, oppure abbandonalo.`, [
+      {text:'Annulla', style:'cancel'},
+      {text:'Salva', onPress:()=>{ goTab('live'); setSheet({type:'finish'}); }},
+      {text:'Abbandona e cambia', style:'destructive', onPress:()=>{ closeWorkoutNow(); selectEnv(e, true); }}]);
+  }
+  // ---- Home: menu principale (Palestra / CrossFit / Corsa) e riepilogo per ciascuno ----
+  const [homeView, setHomeView] = useState<'menu'|'env'>('menu');
+  const envCards = useMemo(() => {
+    const wk = mondayOf(new Date()).getTime();
+    const thisWeek = (l:any[]) => l.filter((h:any)=>h.kind === 'workout' && new Date(h.date).getTime() >= wk).length;
+    const out:any = {};
+    (['palestra','crossfit'] as Env[]).forEach(e => {
+      const hist = historyForEnv(history, bundle, e);
+      const idx = toArray(bundle?.programs).map((p:any,i:number)=>({p,i})).filter(({p})=>programEnv(p) === e).map(({i})=>i);
+      const n = idx.length ? nextWorkoutFor({programs: idx.map(i=>bundle.programs[i])}, hist, settings.activeProgramByEnv?.[e] || '') : null;
+      const last = hist.find((h:any)=>h.kind === 'workout');
+      out[e] = {week: thisWeek(hist), last, programs: idx.length, next: n ? {...n, programIndex: idx[n.programIndex] ?? idx[0], dayName: bundle.programs[idx[n.programIndex] ?? idx[0]]?.days?.[n.dayIndex]?.name} : null};
+    });
+    const rs = runStats(historyForEnv(history, bundle, 'corsa'));
+    out.corsa = {week: thisWeek(rs.runs), weekKm: rs.weekKm, last: rs.runs[0], count: rs.count};
+    // settimana in corso: giorni con allenamento, per ambiente
+    const days:any = {}; history.filter((h:any)=>h.kind === 'workout' && new Date(h.date).getTime() >= wk).forEach((h:any)=>{ const k = localDateKey(h.date); (days[k] = days[k] || new Set()).add(workoutEnv(h, toArray(bundle?.programs))); });
+    out.weekDays = days;
+    return out;
+  }, [history, bundle, settings.activeProgramByEnv]);
+  function openEnv(e:string) {
+    if (e !== env) { if (activeWorkout && (activeWorkout.environment || 'palestra') !== e) return requestEnv(e); selectEnv(e); }
+    setHomeView('env'); requestAnimationFrame(()=>scrollRef.current?.scrollTo({y:0, animated:false}));
+  }
+  function quickStart(e:string) {
+    if (e === 'corsa') { if (env !== 'corsa') selectEnv('corsa'); return startRun(); }
+    const c = envCards[e];
+    if (activeWorkout) return goTab('live');
+    if (!c?.next) { selectEnv(e); setHomeView('env'); return; }
+    if (env !== e) selectEnv(e, true);
+    startWorkout(c.next.programIndex, c.next.dayIndex);
+  }
+
+  // all'avvio: un allenamento dimenticato aperto da ore non deve bloccare l'app
+  const staleChecked = useRef(false);
+  useEffect(() => {
+    if (!hydrated || staleChecked.current) return; staleChecked.current = true;
+    if (!activeWorkout || !isStaleWorkout(activeWorkout)) return;
+    const n = doneSetsCount(activeWorkout);
+    if (!n) { closeWorkoutNow(); Alert.alert('Allenamento chiuso', `“${activeWorkout.dayName}” era rimasto aperto senza serie fatte: l’ho chiuso.`); return; }
+    Alert.alert('Allenamento rimasto aperto', `“${activeWorkout.dayName}” è aperto da ore con ${n} serie fatte. La durata viene calcolata fino all’ultima serie.`, [
+      {text:'Riprendi', style:'cancel'},
+      {text:'Salva ora', onPress:()=>{ setTab('live'); setSheet({type:'finish'}); }},
+      {text:'Abbandona', style:'destructive', onPress:closeWorkoutNow}]);
+  }, [hydrated]);
   function discardWorkout() {
     Alert.alert(editingWorkoutId ? 'Annullare la modifica?' : 'Abbandonare l’allenamento?', editingWorkoutId ? 'L’allenamento salvato resta com’era.' : 'Le serie non salvate andranno perse.', [
       {text:'Continua', style:'cancel'},
-      {text:editingWorkoutId ? 'Annulla modifica' : 'Abbandona', style:'destructive', onPress:()=>{ clearRest(); setActiveWorkout(null); setSetClock(null); setEditingWorkoutId(null); setSheet(null); goTab('home'); }}
+      {text:editingWorkoutId ? 'Annulla modifica' : 'Abbandona', style:'destructive', onPress:()=>{ closeWorkoutNow(); goTab('home'); }}
     ]);
   }
 
@@ -1147,7 +1283,7 @@ function Main() {
   // RENDER
   // =====================================================================
   const stats = liveStats();
-  const headerSub = activeWorkout ? `● In corso: ${activeWorkout.dayName} · ${stats.minutes} min` : `${env === 'crossfit' ? 'CrossFit' : 'Palestra'} · ${program && programEnv(program) === env ? program.title : 'nessuna scheda'}`;
+  const headerSub = activeRun ? `● Corsa in corso · ${formatDuration(runMoving())}${activeRun.pausedAt ? ' · pausa' : ''}` : activeWorkout ? `● In corso: ${activeWorkout.dayName} · ${stats.minutes} min` : env === 'corsa' ? 'Corsa all’aperto' : `${env === 'crossfit' ? 'CrossFit' : 'Palestra'} · ${program && programEnv(program) === env ? program.title : 'nessuna scheda'}`;
   const showRestBar = !!activeWorkout && (!!restEndAt || restDone) && !keyboardOpen;
   // barra fissa in allenamento: Prec. / microfono / Succ. sempre a portata di pollice
   const showLiveNav = tab === 'live' && !!activeWorkout?.blocks?.length && !keyboardOpen;
@@ -1155,7 +1291,7 @@ function Main() {
   const navSucc = navNext >= 0 ? navNext : (activeWorkout && currentIndex < activeWorkout.blocks.length - 1 ? currentIndex + 1 : -1);
   const navCurDone = !!live && toArray(live.log).length > 0 && toArray(live.log).every((x:any)=>x.done);
 
-  const ctx:any = {exportHistoryForAI, listening, heard, toggleListening, voiceHelp:VOICE_HELP, setClock, startSetClock, pauseClock, resumeClock, addClock, cancelClock, stopSetClock, env, envHistory, envProgramIdx, selectEnv, wodStart, wodPause, wodReset, wodRound, wodExtra, wodFinish, showMove, wodRunOf, selectProgram, historyFilter, setHistoryFilter, activeProfile, activeWorkout, addAlt, addCircuit, addDay, addExercise, addFromLibrary, addLive, addProfile, addProgressPhoto, addRest, addWarmups, adjustAll, adjustLiveSets, adjustSet, announceNextSet, applyBackup, applyState, autoPicked, backupDirectoryUri, backupPayload, barWeight, beginSession, blocks, bodyMetrics, bundle, bundleImageUrls, calSelected, calWeek, calendar, clearRest, confirmReplaceActive, connectFolder, copyFromAbove, copyLastSession, copyPrevSession, currentIndex, currentState, customHex, cycleSetType, day, dayBlocks, dayIndex, deleteAlt, deleteCircuit, deleteDay, deleteExercise, deleteProfile, deleteProgram, deleteWorkout, discardWorkout, downloadImages, duplicateDay, duplicateExercise, duplicateProgram, editMode, editWorkout, editingWorkoutId, exerciseChart, exerciseHistory, expanded, exportFullBackup, exportHistory, exportRegenRequest, exportRequest, externalBackup, filter, finishWorkout, goTab, goToExercise, gym, headerSub, history, hydrated, importFile, insets, keyboardOpen, lastExternalBackupAt, library, libraryFiltered, live, liveRef, liveStats, manualDraft, mergeImport, metricDraft, moveExercise, moveLive, mutateBundle, mutateLive, newProgram, next, onRestFinished, openSnapshots, pickPhoto, planDay, prefetch, prepareBlock, previousLogFor, profileDraft, profiles, program, programIndex, progressPhotos, records, removeLive, removePlan, renameProfile, repeatWorkout, replaceLive, reportWeek, request, resetAll, rest, restDone, restEndAt, restNotified, restoreFromFolder, restoreSnapshot, saveMetric, saveStatus, scrollRef, scrollTop, search, sessionCopy, setActiveWorkout, setBackupDirectoryUri, setBarWeight, setBodyMetrics, setBundle, setCalSelected, setCalWeek, setCalendar, setCurrentIndex, setCustomHex, setDayIndex, setEditMode, setEditingWorkoutId, setExercisePhoto, setExpanded, setFilter, setHistory, setHydrated, setKeyboardOpen, setLastExternalBackupAt, setManualDraft, setMetricDraft, setPlanDone, setPrefetch, setProfileDraft, setProfiles, setProgramIndex, setProgressPhotos, setReportWeek, setReq, setRequest, setRest, setRestDone, setRestEndAt, setSaveStatus, setSearch, setSettings, setSheet, setShowUnavailable, setSnapshots, setTab, setWorkWeight, setWorkoutNote, settings, settingsRef, share, sheet, showRestBar, showUnavailable, snapshots, startFreeWorkout, startManualWorkout, startPlanned, startTimer, startWorkout, stateRef, stats, streak, switchProfile, syncRest, tab, toggleSet, updateAlt, updateCircuit, updateDayName, updateExercise, updateProgram, updateSet, warned10, weeklyCount, workWeight, workoutNote, workouts};
+  const ctx:any = {homeView, setHomeView, envCards, openEnv, quickStart, activeRun, runMoving, startRun, pauseRun, resumeRun, finishRun, addManualRun, exportGPX, requestEnv, exportHistoryForAI, listening, heard, toggleListening, voiceHelp:VOICE_HELP, setClock, startSetClock, pauseClock, resumeClock, addClock, cancelClock, stopSetClock, env, envHistory, envProgramIdx, selectEnv, wodStart, wodPause, wodReset, wodRound, wodExtra, wodFinish, showMove, wodRunOf, selectProgram, historyFilter, setHistoryFilter, activeProfile, activeWorkout, addAlt, addCircuit, addDay, addExercise, addFromLibrary, addLive, addProfile, addProgressPhoto, addRest, addWarmups, adjustAll, adjustLiveSets, adjustSet, announceNextSet, applyBackup, applyState, autoPicked, backupDirectoryUri, backupPayload, barWeight, beginSession, blocks, bodyMetrics, bundle, bundleImageUrls, calSelected, calWeek, calendar, clearRest, confirmReplaceActive, connectFolder, copyFromAbove, copyLastSession, copyPrevSession, currentIndex, currentState, customHex, cycleSetType, day, dayBlocks, dayIndex, deleteAlt, deleteCircuit, deleteDay, deleteExercise, deleteProfile, deleteProgram, deleteWorkout, discardWorkout, downloadImages, duplicateDay, duplicateExercise, duplicateProgram, editMode, editWorkout, editingWorkoutId, exerciseChart, exerciseHistory, expanded, exportFullBackup, exportHistory, exportRegenRequest, exportRequest, externalBackup, filter, finishWorkout, goTab, goToExercise, gym, headerSub, history, hydrated, importFile, insets, keyboardOpen, lastExternalBackupAt, library, libraryFiltered, live, liveRef, liveStats, manualDraft, mergeImport, metricDraft, moveExercise, moveLive, mutateBundle, mutateLive, newProgram, next, onRestFinished, openSnapshots, pickPhoto, planDay, prefetch, prepareBlock, previousLogFor, profileDraft, profiles, program, programIndex, progressPhotos, records, removeLive, removePlan, renameProfile, repeatWorkout, replaceLive, reportWeek, request, resetAll, rest, restDone, restEndAt, restNotified, restoreFromFolder, restoreSnapshot, saveMetric, saveStatus, scrollRef, scrollTop, search, sessionCopy, setActiveWorkout, setBackupDirectoryUri, setBarWeight, setBodyMetrics, setBundle, setCalSelected, setCalWeek, setCalendar, setCurrentIndex, setCustomHex, setDayIndex, setEditMode, setEditingWorkoutId, setExercisePhoto, setExpanded, setFilter, setHistory, setHydrated, setKeyboardOpen, setLastExternalBackupAt, setManualDraft, setMetricDraft, setPlanDone, setPrefetch, setProfileDraft, setProfiles, setProgramIndex, setProgressPhotos, setReportWeek, setReq, setRequest, setRest, setRestDone, setRestEndAt, setSaveStatus, setSearch, setSettings, setSheet, setShowUnavailable, setSnapshots, setTab, setWorkWeight, setWorkoutNote, settings, settingsRef, share, sheet, showRestBar, showUnavailable, snapshots, startFreeWorkout, startManualWorkout, startPlanned, startTimer, startWorkout, stateRef, stats, streak, switchProfile, syncRest, tab, toggleSet, updateAlt, updateCircuit, updateDayName, updateExercise, updateProgram, updateSet, warned10, weeklyCount, workWeight, workoutNote, workouts};
   ctx.renderHome = (...a:any[]) => Screens.renderHome(ctx, ...a);
   ctx.renderSchede = (...a:any[]) => Screens.renderSchede(ctx, ...a);
   ctx.renderLibraryList = (...a:any[]) => Screens.renderLibraryList(ctx, ...a);
@@ -1164,6 +1300,8 @@ function Main() {
   ctx.renderProgress = (...a:any[]) => Screens.renderProgress(ctx, ...a);
   ctx.renderTools = (...a:any[]) => Screens.renderTools(ctx, ...a);
   ctx.renderSheets = (...a:any[]) => Screens.renderSheets(ctx, ...a);
+  ctx.renderRun = () => Screens.renderRun(ctx);
+  ctx.renderRunSheet = () => Screens.renderRunSheet(ctx);
   return (
     <View style={[S.root,{paddingTop:insets.top}]}>
       <StatusBar style="light" />
@@ -1181,7 +1319,7 @@ function Main() {
           {!hydrated && <Empty icon="hourglass-outline" text="Caricamento dati…" />}
           {hydrated && tab === 'home' && ctx.renderHome()}
           {hydrated && tab === 'schede' && ctx.renderSchede()}
-          {hydrated && tab === 'live' && ctx.renderLive()}
+          {hydrated && tab === 'live' && (env === 'corsa' || (activeRun && !activeWorkout) ? ctx.renderRun() : ctx.renderLive())}
           {hydrated && tab === 'progress' && ctx.renderProgress()}
           {hydrated && tab === 'tools' && ctx.renderTools()}
         </ScrollView>
@@ -1195,9 +1333,9 @@ function Main() {
           ? <Btn flex icon="flag" text="Termina" onPress={()=>setSheet({type:'finish'})} />
           : <Btn flex variant={navCurDone ? 'primary' : 'secondary'} icon={navSucc < currentIndex ? 'return-up-back' : 'chevron-forward'} text={navSucc < currentIndex ? `Saltato: ${activeWorkout.blocks[navSucc].exerciseName}` : 'Succ.'} onPress={()=>goToExercise(navSucc)} />}
       </View>}
-      {!keyboardOpen && <TabBar tab={tab} onChange={goTab} liveActive={!!activeWorkout} bottomInset={insets.bottom} />}
+      {!keyboardOpen && <TabBar tab={tab} onChange={goTab} liveActive={!!activeWorkout || !!activeRun} bottomInset={insets.bottom} />}
 
-      {ctx.renderSheets()}
+      {sheet?.type === 'run' ? ctx.renderRunSheet() : ctx.renderSheets()}
     </View>
   );
 

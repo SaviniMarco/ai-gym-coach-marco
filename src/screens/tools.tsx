@@ -40,16 +40,16 @@ export function renderTools(ctx:any, ...args:any[]):any {
   const {exportHistoryForAI, activeProfile, backupDirectoryUri, barWeight, connectFolder, customHex, downloadImages, exportFullBackup, exportHistory, exportRequest, externalBackup, gym, importFile, lastExternalBackupAt, openSnapshots, prefetch, profiles, request, resetAll, restoreFromFolder, saveStatus, setBarWeight, setCustomHex, setReq, setSettings, setSheet, setWorkWeight, settings, share, workWeight, env} = ctx;
   return ((function renderTools() {
     // il colore principale è separato per ambiente: si modifica quello dell'ambiente attivo
-    const accentKey = env === 'crossfit' ? 'themeAccentCrossfit' : 'themeAccent';
+    const accentKey = env === 'crossfit' ? 'themeAccentCrossfit' : env === 'corsa' ? 'themeAccentCorsa' : 'themeAccent';
     const setTheme = (patch:any) => setSettings((x:any)=>{ const p = {...patch}; if ('themeAccent' in p && accentKey !== 'themeAccent') { p[accentKey] = p.themeAccent; delete p.themeAccent; } return {...x, ...p}; });
-    const curAccent = env === 'crossfit' ? (settings.themeAccentCrossfit || 'arancio') : settings.themeAccent;
+    const curAccent = env === 'crossfit' ? (settings.themeAccentCrossfit || 'arancio') : env === 'corsa' ? (settings.themeAccentCorsa || 'blu') : settings.themeAccent;
     return <View>
       <Card title="Profilo" right={<Btn small variant="secondary" icon="people-outline" text="Cambia" onPress={()=>setSheet({type:'profiles'})} />}>
         <Text style={S.body}>Stai usando il profilo <Text style={S.accentText}>{activeProfile?.name}</Text>{profiles.list.length > 1 ? ` (${profiles.list.length} profili su questo telefono)` : ''}. Tocca il logo in alto per cambiare persona.</Text>
       </Card>
   
       <Card title="Aspetto" right={<Icon name="color-palette-outline" color={C.accent} />}>
-        <Text style={S.label}>Colore principale · ambiente {env === 'crossfit' ? 'CrossFit' : 'Palestra'}</Text>
+        <Text style={S.label}>Colore principale · ambiente {env === 'crossfit' ? 'CrossFit' : env === 'corsa' ? 'Corsa' : 'Palestra'}</Text>
         <View style={{flexDirection:'row',flexWrap:'wrap',gap:10,marginTop:4}}>
           {ACCENTS.map(a=>{ const on = curAccent === a.key;
             return <TouchableOpacity key={a.key} onPress={()=>setTheme({themeAccent:a.key})} style={{alignItems:'center',width:56}}>
@@ -124,6 +124,7 @@ export function renderTools(ctx:any, ...args:any[]):any {
         </>}
         <SettingToggle label="Comandi vocali: ascolto continuo durante l’allenamento (senza toccare il microfono)" value={!!settings.voiceHandsFree} onPress={()=>setSettings({...settings, voiceHandsFree:!settings.voiceHandsFree})} />
         <TouchableOpacity onPress={()=>setSheet({type:'voice'})}><Text style={S.linkText}>Elenco dei comandi vocali</Text></TouchableOpacity>
+        <SettingToggle label="Corsa: voce a ogni km (tempo e passo)" value={settings.runVoice !== false} onPress={()=>setSettings({...settings, runVoice:settings.runVoice === false})} />
         <Text style={S.tiny}>Il microfono si accende dalla schermata Allenamento. Il riconoscimento usa il servizio vocale di Google del telefono: senza rete può non funzionare.</Text>
         <SettingToggle label="Superset guidati (passaggio automatico tra gli esercizi della coppia)" value={settings.supersetGuide !== false} onPress={()=>setSettings({...settings, supersetGuide:settings.supersetGuide === false})} />
    <SettingToggle label="Mostra colonna RPE nelle serie" value={settings.showRpe} onPress={()=>setSettings({...settings, showRpe:!settings.showRpe})} />

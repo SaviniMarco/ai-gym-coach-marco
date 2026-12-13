@@ -2,7 +2,7 @@
   "expo": {
     "name": "Gym Coach Marco",
     "slug": "ai-gym-coach-marco",
-    "version": "0.19.0",
+    "version": "0.20.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0b0c0f",
@@ -29,7 +29,11 @@
         "WAKE_LOCK",
         "SCHEDULE_EXACT_ALARM",
         "USE_EXACT_ALARM",
-        "RECORD_AUDIO"
+        "RECORD_AUDIO",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION"
       ]
     },
     "plugins": [
@@ -55,6 +59,14 @@
             "com.google.android.googlequicksearchbox",
             "com.google.android.as"
           ]
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Serve la posizione per registrare percorso, distanza e passo della corsa.",
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": true
         }
       ]
     ]

@@ -14,7 +14,7 @@ import {
   addDays, bestSetSummary, computeRecord, dateFromKey, defaultLogFor, estimate1RM, exerciseEntry, exerciseKey, flattenBlocks, fmt,
   formatDate, isWorkSet, localDateKey, logVolume, mergeHistory, migrateState, mondayKey, mondayOf, normalizeBundle, normalizeExercise,
   num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, serializeSet, setDistanceValue, setDurationValue,
-  setRepsValue, setRoundsValue, setWeightValue, suggestedWeightFor, toArray, todayKey, trackingLabel, txt, warmupList, weekdayShort,
+  setRepsValue, setRoundsValue, setWeightValue, suggestedWeightFor, toArray, todayKey, trackingLabel, txt, warmupList, weekdayShort, formatDuration,
   workoutVolume, flattenBlocksAll, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, programEnv, estimateDayMinutes
 } from '../logic';
 import * as Store from '../storage';
@@ -37,7 +37,7 @@ const SET_TYPE_LABEL:any = {work:'Lavoro', warmup:'Risc.', drop:'Drop', failure:
 const clone = (x:any) => JSON.parse(JSON.stringify(x));
 
 export function renderHome(ctx:any, ...args:any[]):any {
-  const {activeWorkout, blocks, bundle, calSelected, calWeek, calendar, day, dayIndex, editingWorkoutId, goTab, envHistory: history, importFile, live, next, planDay, program, programIndex, records, removePlan, renderReport, repeatWorkout, setCalSelected, setCalWeek, setDayIndex, setPlanDone, setReportWeek, setSettings, settings, startFreeWorkout, startPlanned, startWorkout, stats, streak, weeklyCount, workouts, selectProgram, env, envProgramIdx, selectEnv} = ctx;
+  const {activeWorkout, blocks, bundle, calSelected, calWeek, calendar, day, dayIndex, editingWorkoutId, goTab, envHistory: history, importFile, live, next, planDay, program, programIndex, records, removePlan, renderReport, repeatWorkout, setCalSelected, setCalWeek, setDayIndex, setPlanDone, setReportWeek, setSettings, settings, startFreeWorkout, startPlanned, startWorkout, stats, streak, weeklyCount, workouts, selectProgram, env, envProgramIdx, selectEnv, requestEnv, homeView, setHomeView, envCards, openEnv, quickStart, activeRun, runMoving, profiles} = ctx;
   return ((function renderHome() {
     const weekStart = addDays(mondayOf(new Date()), calWeek*7);
     const days = Array.from({length:7}, (_,i)=>addDays(weekStart, i));
@@ -46,15 +46,75 @@ export function renderHome(ctx:any, ...args:any[]):any {
     const selDone = toArray(doneByDay[calSelected]);
     const last = workouts[0];
     const envLabel = env === 'crossfit' ? 'CrossFit' : 'Palestra';
-    return <View>
-      {/* Interruttore ambiente: Palestra e CrossFit hanno schede, storico, record e report separati */}
-      <View style={{flexDirection:'row',backgroundColor:C.surface,borderRadius:16,padding:4,marginBottom:12,borderWidth:1,borderColor:C.border}}>
-        {([['palestra','barbell-outline','Palestra'],['crossfit','flame-outline','CrossFit']] as const).map(([k,ic,lb])=>{ const on = env === k;
-          return <TouchableOpacity key={k} disabled={!!activeWorkout && !on} onPress={()=>selectEnv(k)} accessibilityRole="tab" accessibilityState={{selected:on}} style={{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,paddingVertical:11,borderRadius:12,backgroundColor:on ? C.accent : 'transparent',opacity:!!activeWorkout && !on ? 0.35 : 1}}>
-            <Icon name={ic} size={18} color={on ? C.accentInk : C.muted} />
-            <Text style={{fontWeight:'900',fontSize:14,color:on ? C.accentInk : C.muted}}>{lb}</Text>
+    const accentOf = (k:string, def:string) => { const v = k || def; return ACCENTS.find(a=>a.key === v)?.accent || (isValidHex(v) ? v : ACCENTS.find(a=>a.key === def)!.accent); };
+    const inkOn = (hex:string) => { const n = parseInt(hex.replace('#','').slice(0,6), 16); const l = (0.299*(n>>16&255) + 0.587*(n>>8&255) + 0.114*(n&255)) / 255; return l > 0.6 ? '#111' : '#fff'; };
+    const envName:any = {palestra:'Palestra', crossfit:'CrossFit', corsa:'Corsa'};
+    // ---------------- MENU PRINCIPALE ----------------
+    if (homeView !== 'env') {
+      const cards = [
+        {k:'palestra', icon:'barbell-outline', color:accentOf(settings.themeAccent, 'lime'),
+          line1: envCards.palestra?.next ? `Prossimo: ${envCards.palestra.next.dayName}` : envCards.palestra?.programs ? 'Scegli il giorno da Schede' : 'Nessuna scheda: creala con l’AI',
+          line2: `${envCards.palestra?.week || 0} questa settimana${envCards.palestra?.last ? ` · ultimo ${formatDate(envCards.palestra.last.date)}` : ''}`, cta: envCards.palestra?.next ? 'Inizia' : 'Apri'},
+        {k:'crossfit', icon:'flame-outline', color:accentOf(settings.themeAccentCrossfit, 'arancio'),
+          line1: envCards.crossfit?.next ? `Prossimo WOD: ${envCards.crossfit.next.dayName}` : 'AMRAP, EMOM, For Time, Tabata',
+          line2: `${envCards.crossfit?.week || 0} questa settimana${envCards.crossfit?.last ? ` · ultimo ${formatDate(envCards.crossfit.last.date)}` : ''}`, cta: envCards.crossfit?.next ? 'Inizia' : 'Apri'},
+        {k:'corsa', icon:'footsteps-outline', color:accentOf(settings.themeAccentCorsa, 'blu'),
+          line1: envCards.corsa?.weekKm ? `${String(envCards.corsa.weekKm).replace('.', ',')} km questa settimana` : 'GPS, passo, km parziali, GPX per Strava',
+          line2: envCards.corsa?.last ? `Ultima: ${String(envCards.corsa.last.run.distanceKm).replace('.', ',')} km · ${formatDate(envCards.corsa.last.date)}` : 'Nessuna corsa ancora', cta:'Corri'}
+      ];
+      const week = Array.from({length:7}, (_,i)=>addDays(mondayOf(new Date()), i));
+      const total = (envCards.palestra?.week || 0) + (envCards.crossfit?.week || 0) + (envCards.corsa?.week || 0);
+      const hour = new Date().getHours();
+      return <View>
+        <Text style={[S.h1,{marginTop:4}]}>{hour < 12 ? 'Buongiorno' : hour < 18 ? 'Ciao' : 'Buonasera'}{profiles?.list?.find((p:any)=>p.id === profiles.active)?.name ? `, ${profiles.list.find((p:any)=>p.id === profiles.active).name}` : ''}</Text>
+        <Text style={[S.muted,{marginBottom:12,fontSize:15}]}>Cosa alleniamo oggi?</Text>
+        {(activeWorkout || activeRun) && <TouchableOpacity onPress={()=>{ if (activeRun && !activeWorkout && env !== 'corsa') selectEnv('corsa'); goTab('live'); }} style={[S.heroCard,{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:14}]}>
+          <Icon name={activeRun ? 'footsteps' : 'play'} size={26} color={C.accentInk} />
+          <View style={{flex:1}}>
+            <Text style={S.heroKicker}>{activeRun ? 'Corsa in corso' : 'Allenamento in corso'}</Text>
+            <Text style={[S.heroSub,{fontSize:16,opacity:1,fontWeight:'900'}]} numberOfLines={1}>{activeRun ? formatDuration(runMoving()) : `${activeWorkout.dayName} · ${stats.doneSets}/${stats.totalSets} serie`}</Text>
+          </View>
+          <Text style={{fontWeight:'900',color:C.accentInk,fontSize:15}}>Riprendi ›</Text>
+        </TouchableOpacity>}
+        {cards.map(c=>{ const ink = inkOn(c.color);
+          return <TouchableOpacity key={c.k} activeOpacity={0.85} onPress={()=>openEnv(c.k)} style={{backgroundColor:C.surface,borderRadius:22,borderWidth:1,borderColor:C.border,marginBottom:12,overflow:'hidden',flexDirection:'row'}}>
+            <View style={{width:8,backgroundColor:c.color}} />
+            <View style={{flex:1,padding:16,gap:3}}>
+              <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+                <Icon name={c.icon as any} size={22} color={c.color} />
+                <Text style={[S.h2,{fontSize:22}]}>{envName[c.k]}</Text>
+              </View>
+              <Text style={[S.body,{fontWeight:'800',color:C.text}]} numberOfLines={1}>{c.line1}</Text>
+              <Text style={S.muted} numberOfLines={1}>{c.line2}</Text>
+            </View>
+            <TouchableOpacity onPress={()=>quickStart(c.k)} accessibilityLabel={`${c.cta} ${envName[c.k]}`} style={{alignSelf:'center',marginRight:14,width:64,height:64,borderRadius:32,backgroundColor:c.color,alignItems:'center',justifyContent:'center'}}>
+              <Icon name={c.cta === 'Apri' ? 'chevron-forward' : 'play'} size={26} color={ink} />
+              <Text style={{fontSize:10,fontWeight:'900',color:ink,marginTop:-2}}>{c.cta}</Text>
+            </TouchableOpacity>
           </TouchableOpacity>; })}
-      </View>
+        <Card title="Questa settimana" right={<Text style={S.accentText}>{total} {total === 1 ? 'sessione' : 'sessioni'}</Text>}>
+          <View style={S.week}>
+            {week.map((d:any)=>{ const k = localDateKey(d); const envs = Array.from(envCards.weekDays?.[k] || []) as string[]; const today = k === localDateKey(new Date());
+              return <View key={k} style={[S.dayCell, today && S.dayCellToday]}>
+                <Text style={S.dayName}>{weekdayShort(d)}</Text>
+                <Text style={S.dayNum}>{d.getDate()}</Text>
+                <View style={S.dayDots}>{envs.map(e=><View key={e} style={{width:7,height:7,borderRadius:4,backgroundColor:cards.find(c=>c.k===e)?.color || C.accent}} />)}</View>
+              </View>; })}
+          </View>
+          <View style={[S.row,{gap:14}]}>{cards.map(c=><View key={c.k} style={{flexDirection:'row',alignItems:'center',gap:5}}><View style={{width:8,height:8,borderRadius:4,backgroundColor:c.color}} /><Text style={S.tiny}>{envName[c.k]} {envCards[c.k]?.week || 0}</Text></View>)}</View>
+          <Text style={[S.tiny,{marginTop:8}]}>Obiettivo palestra {(envCards.palestra?.week || 0) + (envCards.crossfit?.week || 0)}/{settings.weeklyGoal} · {streak} settimane di fila</Text>
+        </Card>
+      </View>;
+    }
+    // ---------------- DASHBOARD DELL'AMBIENTE ----------------
+    const envToggle = <TouchableOpacity onPress={()=>setHomeView('menu')} style={{flexDirection:'row',alignItems:'center',gap:6,marginBottom:12,minHeight:40}} accessibilityLabel="Torna al menu">
+      <Icon name="chevron-back" size={22} color={C.accent} />
+      <Text style={[S.h2,{fontSize:22}]}>{envName[env]}</Text>
+      <Text style={[S.muted,{marginLeft:'auto'}]}>Menu</Text>
+    </TouchableOpacity>;
+    if (env === 'corsa') return <View>{envToggle}{ctx.renderRun()}</View>;
+    return <View>
+      {envToggle}
       {activeWorkout ? (
         <View style={S.heroCard}>
           <Text style={S.heroKicker}>{editingWorkoutId ? 'Modifica in corso' : 'Allenamento in corso'}</Text>

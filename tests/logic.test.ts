@@ -554,3 +554,70 @@ test('storico per AI: riassunto compatto con andamento per esercizio', () => {
   assert.equal(historyForAI(h, {now:'2027-06-01', weeks:4}).summary.sessions, 0, 'fuori periodo');
   assert.equal(shortSet({durationSec:'1:30', done:true}, 'duration'), '01:30');
 });
+
+import { sessionMinutes, isStaleWorkout, doneSetsCount, haversine, cleanTrack, kmSplits, bestEffort, runSummary, currentPace, formatPace, formatDuration, simplifyRoute, runWorkout, runStats, toGPX, historyForEnv as hfe, workoutEnv as wenv } from '../src/logic.ts';
+test('durata sessione: un allenamento dimenticato aperto non dura 20 ore', () => {
+  const start = Date.parse('2026-12-12T18:00:00Z');
+  assert.equal(sessionMinutes({startedAt:new Date(start).toISOString()}, start + 50*60000), 50);
+  assert.equal(sessionMinutes({startedAt:new Date(start).toISOString(), lastActivityAt:start + 40*60000}, start + 21*3600000), 45, 'finisce 5 min dopo l’ultima attività');
+  assert.equal(sessionMinutes({startedAt:new Date(start).toISOString(), durationMinutesOverride:30}, start + 99*3600000), 30);
+  assert.equal(isStaleWorkout({startedAt:new Date(start).toISOString()}, start + 21*3600000), true);
+  assert.equal(isStaleWorkout({startedAt:new Date(start).toISOString()}, start + 30*60000), false);
+  assert.equal(isStaleWorkout({startedAt:new Date(start).toISOString(), manualEntry:true}, start + 21*3600000), false);
+  assert.equal(doneSetsCount({blocks:[{log:[{done:true},{done:false}]},{log:[{done:true}]}]}), 2);
+});
+
+// percorso finto: verso nord a 3 m/s (5:33/km), un punto ogni 2 s
+function fakeRun(km:number, speed = 3, pauseAtKm = 0) {
+  const pts:any[] = []; const t0 = Date.parse('2026-12-13T08:00:00Z'); const step = speed * 2; let seg = 0; let lat = 45; let mt = 0; let t = t0;
+  for (let d = 0; d <= km*1000; d += step) {
+    if (pauseAtKm && Math.abs(d - pauseAtKm*1000) < step/2) { seg++; t += 120000; }
+    pts.push({t, lat, lon:9, alt:120 + d/100, acc:5, mt, seg});
+    lat += step / 111195; t += 2000; mt += 2;
+  }
+  return pts;
+}
+test('corsa: distanza, km parziali, migliori prestazioni e passo', () => {
+  assert.ok(Math.abs(haversine({lat:45, lon:9}, {lat:45.001, lon:9}) - 111.2) < 0.5);
+  const pts = fakeRun(5.2);
+  const s = runSummary(pts, pts[pts.length-1].mt);
+  assert.ok(Math.abs(s.distanceKm - 5.2) < 0.02, String(s.distanceKm));
+  assert.equal(s.splits.length, 5);
+  assert.ok(s.splits.every((x:number)=>Math.abs(x - 333) <= 1), s.splits.join(','));
+  assert.ok(Math.abs(s.best[1000] - 333) <= 1);
+  assert.ok(Math.abs(s.best[5000] - 1667) <= 2);
+  assert.equal(s.best[10000], undefined);
+  assert.ok(Math.abs(s.paceSecPerKm - 333) <= 2);
+  assert.ok(s.elevGainM >= 48 && s.elevGainM <= 52, String(s.elevGainM));
+  assert.ok(Math.abs(currentPace(pts) - 333) < 5);
+  assert.equal(formatPace(333), '5:33');
+  assert.equal(formatDuration(3930), '1:05:30');
+  assert.equal(formatDuration(1510), '25:10');
+});
+test('corsa: GPS impreciso e pause non falsano la distanza', () => {
+  const pts = fakeRun(2, 3, 1);
+  const noisy = [...pts.slice(0, 100), {...pts[100], lat:45.05, acc:5}, {...pts[101], acc:80}, ...pts.slice(102)];
+  const s = runSummary(noisy, 667);
+  assert.ok(Math.abs(s.distanceKm - 2) < 0.02, String(s.distanceKm));
+  assert.equal(cleanTrack(noisy).length < noisy.length, true);
+});
+test('corsa: salvataggio nello storico, statistiche e GPX', () => {
+  const pts = fakeRun(5.2);
+  const sum = runSummary(pts, pts[pts.length-1].mt);
+  const route = simplifyRoute(pts, 100);
+  assert.ok(route.length <= 101);
+  const [w, e] = runWorkout({...sum, startedAt:pts[0].t, route});
+  assert.equal(w.environment, 'corsa');
+  assert.equal(wenv({run:{}}), 'corsa');
+  assert.equal(e.trackingMode, 'distance_time');
+  assert.equal(hfe([w, e], null, 'corsa').length, 2);
+  assert.equal(hfe([w, e], null, 'palestra').length, 0);
+  const st = runStats([w, e], '2026-12-13T12:00:00');
+  assert.equal(st.count, 1); assert.equal(st.weekKm, 5.2); assert.ok(st.best[5000].sec > 0); assert.equal(st.weeks.length, 8);
+  const gpx = toGPX(w);
+  assert.match(gpx, /<gpx version="1.1"/); assert.match(gpx, /<trkpt lat="45" lon="9">/); assert.equal((gpx.match(/<trkpt/g) || []).length, route.length);
+});
+test('migrazione v16: corsa in corso conservata, valori non validi scartati', () => {
+  assert.equal(migrateState({activeRun:{startedAt:123, points:[{lat:1}]}}).activeRun.points.length, 1);
+  assert.equal(migrateState({activeRun:{foo:1}}).activeRun, null);
+});

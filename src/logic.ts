@@ -708,7 +708,7 @@ export function plateList(totalWeight:any, barWeight:any) {
 
 // ---------- Migrazione dati (v6 → v10 → v11) ----------
 // Porta qualsiasi stato salvato alla struttura corrente. Regola: non cancella mai dati sconosciuti.
-export const DATA_VERSION = 15;
+export const DATA_VERSION = 16;
 
 /** Macchine Technogym/Panatta che fino alla v0.18 erano "presenti di default" (da v0.19 il catalogo è da spuntare). */
 export const LEGACY_DEFAULT_ON = ['tg-chest-press','tg-chest-incline','tg-pectoral','tg-vertical-traction','tg-low-row','tg-upper-back','tg-shoulder-press','tg-delts','tg-arm-curl','tg-arm-extension','tg-leg-press','tg-leg-extension','tg-leg-curl','tg-multi-hip','tg-total-abdominal','pn-chest-press','pn-super-declined','pn-lat','pn-row','pn-tbar','pn-leg-press','pn-hyper','pn-abductor'];
@@ -770,8 +770,13 @@ export function migrateState(saved:any) {
     settings = {...settings, gymEquipment: gym};
   }
 
+  // v16: corsa all'aperto in corso (activeRun) valida o niente
+  const ar = s.activeRun;
+  const activeRun = ar && typeof ar === 'object' && Number.isFinite(Number(ar.startedAt)) ? {...ar, points: toArray(ar.points)} : null;
+
   return {
     ...s,
+    activeRun,
     ...(settings ? {settings} : {}),
     dataVersion: DATA_VERSION,
     activeWorkout,
@@ -838,7 +843,7 @@ export function estimateDayMinutes(blocks:any[]) {
 }
 
 // ---------- Ambienti: Palestra / CrossFit ----------
-export type Env = 'palestra' | 'crossfit';
+export type Env = 'palestra' | 'crossfit' | 'corsa';
 export const ENVS:Env[] = ['palestra', 'crossfit'];
 /** Ambiente di una scheda: esplicito (environment) o dedotto da stile/titolo/WOD. */
 export function programEnv(p:any):Env {
@@ -851,7 +856,8 @@ export function programEnv(p:any):Env {
 }
 export function workoutEnv(w:any, programs:any[] = []):Env {
   const e = txt(w?.environment);
-  if (e === 'palestra' || e === 'crossfit') return e as Env;
+  if (e === 'palestra' || e === 'crossfit' || e === 'corsa') return e as Env;
+  if (w?.run) return 'corsa';
   const p = toArray(programs).find((x:any)=>w?.programId ? x.id === w.programId : x.title === w?.programTitle);
   if (p) return programEnv(p);
   return toArray(w?.exercises).some((x:any)=>x?.wod) ? 'crossfit' : 'palestra';
@@ -1036,4 +1042,170 @@ export function historyForAI(history:any[], opts:any = {}) {
     recentSessions,
     legend: 'Serie: "60x8" = 60 kg per 8 ripetizioni; solo serie di lavoro completate (niente riscaldamento). e1RM = massimale stimato (Epley). Date in formato AAAA-MM-GG.'
   };
+}
+
+// =====================================================================
+// Durata reale della sessione: un allenamento dimenticato aperto non deve durare 20 ore. Puro, testato.
+// =====================================================================
+export const IDLE_LIMIT_MIN = 90;
+/** Minuti della sessione: se dall'ultima attività sono passati più di 90 minuti, la sessione finisce lì (+5 min). */
+export function sessionMinutes(w:any, now:number = Date.now()) {
+  if (!w) return 0;
+  if (w.durationMinutesOverride) return Number(w.durationMinutesOverride);
+  const start = new Date(w.startedAt).getTime(); if (!Number.isFinite(start)) return 0;
+  const last = Number(w.lastActivityAt) || start;
+  const end = now - last > IDLE_LIMIT_MIN * 60000 ? last + 5 * 60000 : now;
+  return Math.max(0, Math.round((end - start) / 60000));
+}
+/** Allenamento rimasto aperto: nessuna attività da più di 4 ore. */
+export function isStaleWorkout(w:any, now:number = Date.now()) {
+  if (!w || w.manualEntry || w.editingId) return false;
+  const last = Number(w.lastActivityAt) || new Date(w.startedAt).getTime();
+  return Number.isFinite(last) && now - last > 4 * 3600000;
+}
+export const doneSetsCount = (w:any) => toArray(w?.blocks).reduce((a:number,b:any)=>a + toArray(b?.log).filter((x:any)=>x?.done).length, 0);
+
+// =====================================================================
+// Corsa all'aperto (GPS): distanza, passo, km parziali, migliori prestazioni, GPX. Puro, testato.
+// Un punto è {t: ms epoch, lat, lon, alt?, acc?, mt: secondi di movimento (pause escluse), seg: tratto (cambia dopo ogni pausa)}.
+// =====================================================================
+export function haversine(a:any, b:any) {
+  const R = 6371000, r = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
+  const h = Math.sin(dLat/2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon/2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** Scarta i punti GPS imprecisi (> 35 m), i salti impossibili (> 11 m/s, cioè sotto 1:30/km) e il tremolio da fermo (< 2 m). */
+export function cleanTrack(points:any[]) {
+  const out:any[] = [];
+  for (const p of toArray(points)) {
+    if (!Number.isFinite(p?.lat) || !Number.isFinite(p?.lon)) continue;
+    if (Number(p.acc) > 35) continue;
+    const prev = out[out.length-1];
+    if (prev && prev.seg === p.seg) {
+      const d = haversine(prev, p); const dt = Math.max(0.001, (p.mt ?? p.t/1000) - (prev.mt ?? prev.t/1000));
+      if (d < 2) continue;
+      if (d / dt > 11) continue;
+    }
+    out.push(p);
+  }
+  return out;
+}
+
+/** Distanza cumulata (m) punto per punto; tra due tratti (pausa) la distanza non si somma. */
+export function cumulative(points:any[]) {
+  let d = 0; const out:number[] = [];
+  points.forEach((p:any, i:number) => { if (i && points[i-1].seg === p.seg) d += haversine(points[i-1], p); out.push(d); });
+  return out;
+}
+
+/** Tempo (s di movimento) per coprire `meters` nel tratto più veloce (finestra scorrevole). 0 se la corsa è più corta. */
+export function bestEffort(points:any[], meters:number) {
+  const c = cumulative(points); let best = 0; let j = 0;
+  for (let i = 0; i < points.length; i++) {
+    while (j < i && c[i] - c[j+1] >= meters) j++;
+    if (c[i] - c[j] >= meters) {
+      // interpolazione: tempo esatto per "meters" partendo da j
+      const over = c[i] - c[j] - meters; const segLen = c[i] - c[i-1] || 1;
+      const t = (points[i].mt - points[j].mt) - over / segLen * (points[i].mt - points[i-1].mt);
+      if (!best || t < best) best = t;
+    }
+  }
+  return Math.round(best);
+}
+
+/** Tempi dei singoli km (secondi), interpolati sul punto esatto del km. */
+export function kmSplits(points:any[]) {
+  const c = cumulative(points); const out:number[] = []; let mark = 1000; let lastT = points[0]?.mt || 0;
+  for (let i = 1; i < points.length; i++) {
+    while (c[i] >= mark) {
+      const f = (mark - c[i-1]) / ((c[i] - c[i-1]) || 1);
+      const t = points[i-1].mt + f * (points[i].mt - points[i-1].mt);
+      out.push(Math.round(t - lastT)); lastT = t; mark += 1000;
+    }
+  }
+  return out;
+}
+
+export function elevationGain(points:any[]) {
+  let g = 0; let ref:number|null = null;
+  for (const p of points) { if (!Number.isFinite(p.alt)) continue; if (ref === null) { ref = p.alt; continue; } const d = p.alt - ref; if (d > 3) { g += d; ref = p.alt; } else if (d < -3) ref = p.alt; }
+  return Math.round(g);
+}
+
+/** Passo in s/km → "5:30". */
+export function formatPace(sec:number) { if (!sec || !Number.isFinite(sec) || sec > 3600) return '--:--'; const s = Math.round(sec); return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; }
+/** Durata lunga → "1:05:30" / "25:10". */
+export function formatDuration(sec:number) { const s = Math.max(0, Math.round(sec)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60; return h ? `${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}` : `${m}:${String(x).padStart(2,'0')}`; }
+
+/** Passo degli ultimi ~30 s di movimento (s/km). */
+export function currentPace(points:any[], windowSec = 30) {
+  const pts = cleanTrack(points); if (pts.length < 2) return 0;
+  const last = pts[pts.length-1]; let d = 0; let i = pts.length - 1;
+  while (i > 0 && last.mt - pts[i-1].mt <= windowSec && pts[i-1].seg === last.seg) { d += haversine(pts[i-1], pts[i]); i--; }
+  const dt = last.mt - pts[i].mt;
+  return d > 20 && dt > 0 ? dt / (d / 1000) : 0;
+}
+
+export const RUN_EFFORTS = [{m:1000, label:'1 km'}, {m:5000, label:'5 km'}, {m:10000, label:'10 km'}, {m:21097, label:'Mezza'}];
+
+/** Riassunto di una corsa (movingSec = tempo di movimento dal cronometro, pause escluse). */
+export function runSummary(points:any[], movingSec:number) {
+  const pts = cleanTrack(points);
+  const c = cumulative(pts); const distM = c[c.length-1] || 0;
+  const best:any = {}; RUN_EFFORTS.forEach(e=>{ const t = distM >= e.m ? bestEffort(pts, e.m) : 0; if (t) best[e.m] = t; });
+  return {distanceKm: Math.round(distM / 10) / 100, durationSec: Math.round(movingSec), paceSecPerKm: distM > 50 ? Math.round(movingSec / (distM / 1000)) : 0,
+    splits: kmSplits(pts), elevGainM: elevationGain(pts), best};
+}
+
+/** Percorso ridotto per il salvataggio: al massimo maxN punti [lat, lon, secondi dall'inizio, quota]. */
+export function simplifyRoute(points:any[], maxN = 600) {
+  const pts = cleanTrack(points); if (!pts.length) return [];
+  const step = Math.max(1, Math.ceil(pts.length / maxN)); const t0 = pts[0].t;
+  const pick = pts.filter((_:any, i:number)=>i % step === 0 || i === pts.length - 1);
+  return pick.map((p:any)=>[Math.round(p.lat*1e6)/1e6, Math.round(p.lon*1e6)/1e6, Math.round((p.t - t0)/1000), Number.isFinite(p.alt) ? Math.round(p.alt) : null, p.seg || 0]);
+}
+
+/** Voce di storico per una corsa: compatibile con record, grafici e storico (tracking distance_time). */
+export function runWorkout(run:any) {
+  const id = run.id || `run-${new Date(run.startedAt).getTime()}`;
+  const ex = {id:'run-outdoor', exerciseName: run.manual ? 'Corsa (manuale)' : 'Corsa all’aperto', equipmentName:'Corsa', type:'cardio', targetMuscles:['Cardio','Gambe'], tracking:{mode:'distance_time'},
+    log:[{set:1, setType:'work', done:true, distanceKm: run.distanceKm, durationSec: run.durationSec, trackingMode:'distance_time'}]};
+  const w:any = {id, kind:'workout', date: new Date(run.startedAt).toISOString(), startedAt: new Date(run.startedAt).toISOString(), programTitle:'Corsa', dayName: run.title || 'Corsa all’aperto',
+    environment:'corsa', exercises:[ex], durationMinutes: Math.max(1, Math.round(run.durationSec / 60)), volume:0, note: txt(run.note),
+    run: {distanceKm: run.distanceKm, durationSec: run.durationSec, paceSecPerKm: run.paceSecPerKm, splits: toArray(run.splits), elevGainM: run.elevGainM || 0, best: run.best || {}, route: toArray(run.route), manual: !!run.manual}};
+  return [w, exerciseEntry(w, ex)];
+}
+
+/** Statistiche delle corse salvate: settimana, mese, totale e migliori prestazioni di sempre. */
+export function runStats(history:any[], now:any = new Date()) {
+  const runs = sortByDateDesc(toArray(history).filter((h:any)=>h?.kind === 'workout' && h.run));
+  const wk = mondayOf(now).getTime(); const n = new Date(now); const mo = new Date(n.getFullYear(), n.getMonth(), 1).getTime();
+  const km = (l:any[]) => Math.round(l.reduce((a:number,r:any)=>a + (Number(r.run.distanceKm) || 0), 0) * 10) / 10;
+  const best:any = {};
+  runs.forEach((r:any)=>{ Object.entries(r.run.best || {}).forEach(([m, t]:any)=>{ if (t && (!best[m] || t < best[m].sec)) best[m] = {sec:t, date:r.date, id:r.id}; }); });
+  const longest = runs.reduce((a:any,r:any)=>!a || r.run.distanceKm > a.run.distanceKm ? r : a, null);
+  const weeks:any[] = [];
+  for (let i = 7; i >= 0; i--) { const s = addDays(mondayOf(now), -7*i); const e = addDays(s, 7); weeks.push({label:`${s.getDate()}/${s.getMonth()+1}`, value: km(runs.filter((r:any)=>{ const t = new Date(r.date).getTime(); return t >= s.getTime() && t < e.getTime(); }))}); }
+  return {runs, count: runs.length, weekKm: km(runs.filter((r:any)=>new Date(r.date).getTime() >= wk)), monthKm: km(runs.filter((r:any)=>new Date(r.date).getTime() >= mo)), totalKm: km(runs),
+    best, longest: longest ? {km: longest.run.distanceKm, date: longest.date} : null, weeks};
+}
+
+/** GPX 1.1 da caricare su Strava, Garmin Connect o altre app (strava.com → Carica attività). */
+export function toGPX(w:any) {
+  const route = toArray(w?.run?.route); const t0 = new Date(w?.startedAt || w?.date).getTime();
+  const esc = (x:string) => x.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const segs:any[][] = []; route.forEach((p:any)=>{ const k = p[4] || 0; (segs[k] = segs[k] || []).push(p); });
+  const pts = (l:any[]) => l.map((p:any)=>`      <trkpt lat="${p[0]}" lon="${p[1]}">${p[3] != null ? `<ele>${p[3]}</ele>` : ''}<time>${new Date(t0 + p[2]*1000).toISOString()}</time></trkpt>`).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Gym Coach Marco" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata><time>${new Date(t0).toISOString()}</time></metadata>
+  <trk>
+    <name>${esc(txt(w?.dayName, 'Corsa'))}</name>
+    <type>running</type>
+${segs.filter(Boolean).map(l=>`    <trkseg>\n${pts(l)}\n    </trkseg>`).join('\n')}
+  </trk>
+</gpx>
+`;
 }
