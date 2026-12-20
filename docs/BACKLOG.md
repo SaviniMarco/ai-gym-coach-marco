@@ -22,6 +22,8 @@ Legenda: ✅ fatto · 🟡 parziale · ⬜ da fare · 📱 da verificare sul tel
 |---|---|---|
 | Navigazione libera tra gli esercizi | ✅ | Chip in alto + Prec./Succ.; il timer non si azzera più cambiando esercizio |
 | Timer recupero in background con notifica | ✅ 📱 | `src/notify.ts`: notifica locale schedulata; barra timer sempre visibile |
+| Circuiti guidati (round, stazioni, recuperi) con spiegazione di ogni stazione | ✅ 📱 | v0.21: `src/circuit.ts` + `CircuitPanel`; stazioni su macchina segnalate e sostituibili |
+| Riconoscimento struttura schede importate (circuiti, superset annidati, a tempo) | ✅ | v0.21: `normalizeBundle()` + riepilogo all'import |
 | Schermo acceso durante l'allenamento | ✅ | `expo-keep-awake`, disattivabile |
 | Copia rapida della serie precedente | ✅ | Icona ↓ su ogni serie + "Come l'ultima volta" |
 | Carichi dell'ultimo allenamento | ✅ | "prima 45×10" su ogni serie + box Ultima volta/Suggerito |

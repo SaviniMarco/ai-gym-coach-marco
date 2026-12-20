@@ -621,3 +621,94 @@ test('migrazione v16: corsa in corso conservata, valori non validi scartati', ()
   assert.equal(migrateState({activeRun:{startedAt:123, points:[{lat:1}]}}).activeRun.points.length, 1);
   assert.equal(migrateState({activeRun:{foo:1}}).activeRun, null);
 });
+
+// ---------- Circuiti guidati (v0.21) ----------
+import { circuitPlan, circuitSteps, circuitStart, circuitAdvance, circuitSync, circuitView, circuitPause, circuitResume, circuitBack, circuitStationIssue, planWarnings, stationGuide, isGuidedCircuit, planStructure, stationSeconds } from '../src/circuit.ts';
+import { normalizeBundle as nb21, defaultLogFor as dl21 } from '../src/logic.ts';
+
+const circuitA = {type:'circuit', exerciseName:'Circuito A — forza metabolica', sets:1, reps:'4 round', restSeconds:90, tracking:{mode:'rounds_time'},
+  circuit:[{exerciseName:'Kettlebell swing', reps:'15'}, {exerciseName:'Goblet squat', reps:'12'}, {exerciseName:'Plank con tocco spalla', reps:'20'}, {exerciseName:'Mountain climber', reps:'30 sec'}]};
+
+test('circuito: round da "4 round", stazioni a tempo e a ripetizioni', () => {
+  const p = circuitPlan(circuitA);
+  assert.equal(p.rounds, 4);
+  assert.equal(p.restRounds, 90);
+  assert.equal(p.stations[3].kind, 'time');
+  assert.equal(p.stations[3].seconds, 30);
+  assert.equal(p.stations[0].kind, 'reps');
+  assert.equal(circuitPlan({...circuitA, circuit:[{exerciseName:'Farmer walk', reps:'40 m'}]}).stations[0].kind, 'distance');
+  assert.equal(stationSeconds('10 per gamba'), 0);
+  assert.equal(stationSeconds('1:30'), 90);
+  // 4 round × 4 stazioni + 3 recuperi tra round
+  assert.equal(circuitSteps(p).length, 19);
+  assert.equal(circuitSteps({...p, restStations:15}).length, 19 + 12);
+});
+
+test('circuito: "4 round" non diventa un tempo di 4 secondi', () => {
+  const log = dl21(circuitA, {});
+  assert.equal(log[0].hintDuration, '');
+  assert.equal(log[0].hintRounds, '4');
+});
+
+test('circuito: avanzamento, recupero automatico, pausa e fine', () => {
+  const p = circuitPlan(circuitA); const st = circuitSteps(p);
+  let r:any = circuitStart(0, 5);
+  assert.equal(circuitView(st, r, 1000).phase, 'pre');
+  r = circuitSync(st, r, 5000);
+  let v:any = circuitView(st, r, 5000);
+  assert.equal(v.phase, 'work'); assert.equal(v.step.station, 0);
+  r = circuitAdvance(st, r, 20000); r = circuitAdvance(st, r, 40000); r = circuitAdvance(st, r, 60000); // stazione 4: 30 sec
+  v = circuitView(st, r, 70000); assert.equal(v.step.station, 3); assert.equal(Math.round(v.remaining), 20);
+  r = circuitSync(st, r, 95000); // 30 s finiti → recupero 90 s, partito a 90000
+  v = circuitView(st, r, 95000); assert.equal(v.phase, 'rest'); assert.equal(Math.round(v.remaining), 85); assert.equal(v.roundsDone, 1);
+  r = circuitPause(r, 95000); r = circuitSync(st, r, 500000); assert.equal(circuitView(st, r, 500000).phase, 'rest');
+  r = circuitResume(r, 500000); r = circuitSync(st, r, 500000 + 86000);
+  v = circuitView(st, r, 500000 + 86000); assert.equal(v.phase, 'work'); assert.equal(v.step.round, 1);
+  r = circuitBack(st, r, 600000); assert.equal(circuitView(st, r, 600000).phase, 'rest');
+  for (let k = 0; k < 40 && !r.finished; k++) r = circuitAdvance(st, r, 700000 + k*1000);
+  v = circuitView(st, r, 800000); assert.equal(v.phase, 'done'); assert.equal(v.roundsDone, 4);
+});
+
+test('circuito: le macchine e i cavi vengono segnalati con un sostituto', () => {
+  assert.equal(circuitStationIssue('Rematore al cavo'), 'Rematore con manubrio');
+  assert.equal(circuitStationIssue('Chest press'), 'Push-up');
+  assert.equal(circuitStationIssue('Kettlebell swing'), '');
+  assert.equal(circuitStationIssue('Goblet squat'), '');
+  assert.equal(circuitStationIssue('Rematore con manubrio'), '');
+  const w = planWarnings({programs:[{days:[{name:'5', blocks:[{...circuitA, circuit:[...circuitA.circuit, {exerciseName:'Rematore al cavo', reps:'12'}]}]}]}]});
+  assert.equal(w.length, 1);
+});
+
+test('circuito: ogni stazione comune ha la spiegazione', () => {
+  ['Camminata del contadino (farmer walk)', 'Affondi camminati', 'Plank con tocco spalla', 'Mountain climber', 'Kettlebell swing', 'Goblet squat', 'Push-up (mani rialzate se serve)', 'Burpee']
+    .forEach(n => assert.ok(stationGuide(n).length > 40, n));
+  assert.match(stationGuide('Plank con tocco spalla'), /spalla opposta/);
+});
+
+test('import: circuiti, superset e stazioni con nomi di campo diversi', () => {
+  const b = nb21({programs:[{title:'X', days:[{name:'G1', blocks:[
+    {type:'superset', sets:3, restSeconds:60, exercises:[{exerciseName:'Panca', reps:'10'}, {exerciseName:'Rematore', reps:'10'}]},
+    {type:'circuit', name:'Finisher', rounds:3, stazioni:[{nome:'x', name:'Burpee', ripetizioni:10, execution:'Giù e su'}, {name:'Plank', durationSec:40}], recuperoTraEsercizi:15},
+    {type:'circuit', exerciseName:'Circuito', sets:4, circuit:['Swing', 'Squat']}
+  ]}]}]});
+  const bl = b.programs[0].days[0].blocks;
+  assert.equal(bl.length, 4);
+  assert.equal(bl[0].supersetGroup, bl[1].supersetGroup); assert.ok(bl[0].supersetGroup);
+  assert.equal(bl[0].sets, 3);
+  assert.equal(bl[2].circuit.length, 2); assert.equal(bl[2].targetRounds, 3); assert.equal(bl[2].restBetweenStationsSec, 15);
+  assert.equal(bl[2].circuit[0].execution, 'Giù e su'); assert.equal(bl[2].circuit[1].reps, '40 sec');
+  assert.equal(bl[3].sets, 1); assert.equal(bl[3].targetRounds, 4);
+  assert.ok(isGuidedCircuit(bl[2]));
+  assert.match(planStructure(b), /2 circuiti guidati, 1 superset/);
+});
+
+test('import: un WOD AMRAP con movimenti resta un WOD, non un circuito guidato', () => {
+  const b = nb21({programs:[{days:[{blocks:[{type:'amrap', wod:{minutes:12}, circuit:[{exerciseName:'Burpee', reps:'10'}]}]}]}]});
+  assert.equal(isGuidedCircuit(b.programs[0].days[0].blocks[0]), false);
+});
+
+test('rematore con manubrio: animazione e foto del rematore a un braccio', () => {
+  assert.equal(patternFor({exerciseName:'Rematore con manubrio'}), 'db_row');
+  assert.equal(patternFor({exerciseName:'Rematore con manubrio (un braccio)'}), 'db_row');
+  assert.equal(demoIdFor({exerciseName:'Rematore con manubrio'}), 'One-Arm_Dumbbell_Row');
+});

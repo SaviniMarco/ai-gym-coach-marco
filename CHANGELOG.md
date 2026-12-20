@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.21.0 — 2026-12-20
+- **Circuiti guidati con timer dedicato.** Un blocco circuito (es. "Circuito A — forza metabolica", 4 round) non mostra più la riga serie PRIMA/ROUND/TEMPO: c'è un pannello che ti porta stazione per stazione.
+  - Barra dei round, stazione attuale in grande con l'obiettivo (ripetizioni, metri o conto alla rovescia per le stazioni a tempo), "Poi: …" con la stazione successiva.
+  - "Fatto" passa alla stazione successiva; le stazioni a tempo (es. mountain climber 30″) avanzano da sole con 3-2-1. A fine giro parte da solo il recupero tra i round, con "Salta recupero".
+  - Pausa, passo indietro (tocco sbagliato), "Termina qui" che registra i round fatti. Tempo totale sempre visibile.
+  - Pausa tra le stazioni regolabile (no, 10″, 15″, 20″, 30″) e recupero tra round ±15″.
+  - Voce: annuncia round, stazione e obiettivo, recupero e "dieci secondi". Notifica a fine passo anche a schermo spento. Il comando vocale "fatto" avanza il circuito.
+  - A fine circuito registra round completati e tempo, per storico e record.
+- **"Come si fa" per ogni stazione.** Tocca una stazione del circuito: spiegazione della tecnica, animazione, foto reali del movimento e video. Se la scheda non porta la tecnica, l'app usa la sua guida interna (farmer walk, affondi camminati, plank con tocco spalla, mountain climber, swing, goblet squat, push-up, burpee e altri ~40 movimenti).
+- **Niente macchine nei circuiti.** Le stazioni su macchina o cavo (es. rematore al cavo / tirata al petto) vengono segnalate: in allenamento con "Sostituisci con Rematore con manubrio" (vale anche per la scheda salvata), all'import con un avviso. Il brief per ChatGPT ora vieta macchine e cavi nei circuiti e chiede la tecnica di ogni stazione. Corretta la scheda IperGym (giorno 5).
+- **Schede importate: struttura riconosciuta.** Circuiti scritti in modi diversi ("4 round" nelle reps, `rounds`, `giri`, `sets` usati come giri, stazioni in `stations`/`stazioni`/`exercises`), superset annidati (`type: superset` con `exercises`) e pause tra stazioni (`restBetweenStationsSec`, `recuperoTraEsercizi`) vengono riconosciuti. All'import un riepilogo dice cosa è stato riconosciuto (circuiti guidati, superset, WOD, esercizi a tempo). I riscaldamenti "a giri" dei WOD usano lo stesso pannello guidato.
+- Corretto: "4 round" veniva letto come 4 secondi (timer a 00:04).
+- **Scheda IperGym v2** (`schede/IperGym_rotazione_5_giorni.json`): kg di esempio per tutti gli esercizi e le alternative (prima ne mancavano 95); giorno 5 rifatto con circuiti senza macchine, tecnica e peso per ogni stazione, alternative che sono circuiti completi; Vertical Traction + Chest Press di volume in superset; intervalli al vogatore con il timer a intervalli (10 × 30″/30″). Id degli esercizi invariati, così storico e record restano collegati.
+
 ## v0.20.0 — 2026-12-13
 - **Nuova Home con menu principale:** tre schede grandi, Palestra, CrossFit e Corsa. Ognuna mostra il prossimo allenamento o i km della settimana, l'ultima sessione e un pulsante rotondo per partire subito. Toccando la scheda si apre la dashboard dell'ambiente ("‹ Menu" per tornare indietro; anche toccando di nuovo Home). In cima c'è "Riprendi" se un allenamento o una corsa sono in corso. Sotto c'è la settimana con un pallino colorato per ogni ambiente.
 - **Corsa all'aperto (nuovo ambiente "Corsa"):**

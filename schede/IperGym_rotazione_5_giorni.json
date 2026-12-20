@@ -1,6 +1,6 @@
 {
  "schema": "ai_gym_coach_bundle_v4",
- "createdAt": "2026-12-05T23:30:00+01:00",
+ "createdAt": "2026-12-20T10:00:00+01:00",
  "athlete": {
   "name": "Marco",
   "age": 42,
@@ -12,10 +12,10 @@
  "programs": [
   {
    "id": "ipergym-rotazione-5",
-   "title": "IperGym — Rotazione 5 giorni",
+   "title": "IperGym — Rotazione 5 giorni (v2)",
    "durationWeeks": 8,
    "style": "upper/lower + metabolico",
-   "goal": "Ricomposizione corporea per 3-4 allenamenti a settimana. Fai sempre il giorno successivo della rotazione: l’app lo propone da sola. Le settimane 1-2 servono a trovare i carichi (RIR 2-3); dalla 3 si spinge (RIR 1-2). Alla settimana 8, o quando 3 sessioni di fila peggiorano, fai una settimana di scarico: stessi esercizi, metà delle serie.",
+   "goal": "Ricomposizione corporea per 3-4 allenamenti a settimana. Fai sempre il giorno successivo della rotazione: l’app lo propone da sola. Le settimane 1-2 servono a trovare i carichi (RIR 2-3); dalla 3 si spinge (RIR 1-2). Alla settimana 8, o quando 3 sessioni di fila peggiorano, fai una settimana di scarico: stessi esercizi, metà delle serie. Pesi indicati: stima di partenza per la prima seduta; dopo l’app propone l’ultimo peso usato. Manubri e kettlebell: peso di UN attrezzo.",
    "days": [
     {
      "name": "1 · Upper A — Spinta",
@@ -78,7 +78,7 @@
        "exerciseName": "Chest Press",
        "sets": 4,
        "reps": "6-8",
-       "targetWeight": "",
+       "targetWeight": "40",
        "restSeconds": 120,
        "tracking": {
         "mode": "weight_reps"
@@ -105,7 +105,8 @@
          "tracking": {
           "mode": "weight_reps"
          },
-         "brand": "Panatta"
+         "brand": "Panatta",
+         "targetWeight": "40"
         },
         {
          "exerciseName": "Panca piana manubri",
@@ -113,7 +114,8 @@
          "reason": "Se tutte le macchine sono occupate",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "20"
         },
         {
          "exerciseName": "Chest Incline",
@@ -122,7 +124,8 @@
          "tracking": {
           "mode": "weight_reps"
          },
-         "brand": "Technogym"
+         "brand": "Technogym",
+         "targetWeight": "35"
         },
         {
          "exerciseName": "Push-up",
@@ -145,7 +148,7 @@
        "exerciseName": "Low Row",
        "sets": 3,
        "reps": "8-10",
-       "targetWeight": "",
+       "targetWeight": "45",
        "restSeconds": 90,
        "tracking": {
         "mode": "weight_reps"
@@ -172,7 +175,8 @@
          "tracking": {
           "mode": "weight_reps"
          },
-         "brand": "Panatta"
+         "brand": "Panatta",
+         "targetWeight": "40"
         },
         {
          "exerciseName": "Pulley basso",
@@ -180,7 +184,8 @@
          "reason": "Se la macchina è occupata",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "40"
         },
         {
          "exerciseName": "Rematore manubrio su panca",
@@ -188,7 +193,8 @@
          "reason": "Un braccio alla volta",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "24"
         }
        ],
        "brand": "Technogym",
@@ -203,7 +209,7 @@
        "exerciseName": "Shoulder Press",
        "sets": 3,
        "reps": "8-10",
-       "targetWeight": "",
+       "targetWeight": "30",
        "restSeconds": 90,
        "tracking": {
         "mode": "weight_reps"
@@ -229,7 +235,8 @@
          "reason": "Se la macchina è occupata",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "16"
         },
         {
          "exerciseName": "Landmine press",
@@ -237,7 +244,8 @@
          "reason": "Più gentile sulle spalle",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "20"
         },
         {
          "exerciseName": "Arnold press",
@@ -245,7 +253,8 @@
          "reason": "Più deltoide anteriore e laterale",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "14"
         }
        ],
        "brand": "Technogym",
@@ -260,7 +269,7 @@
        "exerciseName": "Pectoral",
        "sets": 3,
        "reps": "10-12",
-       "targetWeight": "",
+       "targetWeight": "35",
        "restSeconds": 75,
        "tracking": {
         "mode": "weight_reps"
@@ -285,7 +294,8 @@
          "reason": "Tensione costante",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "10"
         },
         {
          "exerciseName": "Croci manubri su panca",
@@ -293,7 +303,8 @@
          "reason": "Range ampio, peso moderato",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "12"
         },
         {
          "exerciseName": "Super Declined Chest Press",
@@ -302,7 +313,8 @@
          "tracking": {
           "mode": "weight_reps"
          },
-         "brand": "Panatta"
+         "brand": "Panatta",
+         "targetWeight": "40"
         }
        ],
        "brand": "Technogym",
@@ -317,7 +329,7 @@
        "exerciseName": "Delts Machine — alzate laterali",
        "sets": 3,
        "reps": "12-15",
-       "targetWeight": "",
+       "targetWeight": "20",
        "restSeconds": 60,
        "tracking": {
         "mode": "weight_reps"
@@ -342,7 +354,8 @@
          "reason": "Classico",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "8"
         },
         {
          "exerciseName": "Alzate laterali al cavo",
@@ -350,7 +363,8 @@
          "reason": "Tensione costante",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "5"
         },
         {
          "exerciseName": "Alzate laterali su panca inclinata",
@@ -358,7 +372,8 @@
          "reason": "Prono, più isolamento",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "8"
         }
        ],
        "brand": "Technogym",
@@ -373,7 +388,7 @@
        "exerciseName": "Arm Extension",
        "sets": 3,
        "reps": "10-12",
-       "targetWeight": "",
+       "targetWeight": "25",
        "restSeconds": 60,
        "tracking": {
         "mode": "weight_reps"
@@ -396,7 +411,8 @@
          "reason": "Classico",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "20"
         },
         {
          "exerciseName": "French press manubrio",
@@ -404,7 +420,8 @@
          "reason": "Più capo lungo del tricipite",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "12"
         },
         {
          "exerciseName": "Dip su panca",
@@ -427,7 +444,7 @@
        "exerciseName": "Total Abdominal",
        "sets": 3,
        "reps": "12-15",
-       "targetWeight": "",
+       "targetWeight": "30",
        "restSeconds": 60,
        "tracking": {
         "mode": "weight_reps"
@@ -452,7 +469,8 @@
          "reason": "Carico regolabile",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "25"
         },
         {
          "exerciseName": "Dead bug",
@@ -569,7 +587,8 @@
          "tracking": {
           "mode": "weight_reps"
          },
-         "brand": "Panatta"
+         "brand": "Panatta",
+         "targetWeight": "100"
         },
         {
          "exerciseName": "Hack squat / squat al multipower",
@@ -577,7 +596,8 @@
          "reason": "Simile, più core",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "40"
         },
         {
          "exerciseName": "Goblet squat pesante",
@@ -585,7 +605,8 @@
          "reason": "Senza macchine",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "28"
         }
        ],
        "brand": "Technogym",
@@ -600,7 +621,7 @@
        "exerciseName": "Goblet squat",
        "sets": 3,
        "reps": "10-12",
-       "targetWeight": "",
+       "targetWeight": "20",
        "restSeconds": 90,
        "tracking": {
         "mode": "weight_reps"
@@ -627,7 +648,8 @@
          "reason": "Più carico",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "40"
         },
         {
          "exerciseName": "Front squat bilanciere",
@@ -635,7 +657,8 @@
          "reason": "Se hai buona mobilità",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "40"
         },
         {
          "exerciseName": "Affondi camminati",
@@ -643,7 +666,8 @@
          "reason": "Unilaterale",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "10"
         }
        ],
        "equipmentName": "Manubrio o kettlebell",
@@ -678,7 +702,8 @@
          "reason": "Corregge squilibri",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "20"
         },
         {
          "exerciseName": "Sissy squat assistito",
@@ -694,7 +719,8 @@
          "reason": "Funzionale",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "10"
         }
        ],
        "brand": "Technogym",
@@ -709,7 +735,7 @@
        "exerciseName": "Leg Curl seduto",
        "sets": 3,
        "reps": "10-12",
-       "targetWeight": "",
+       "targetWeight": "12",
        "restSeconds": 75,
        "tracking": {
         "mode": "weight_reps"
@@ -734,7 +760,8 @@
          "reason": "Stessa funzione",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "12"
         },
         {
          "exerciseName": "Stacco rumeno manubri",
@@ -742,7 +769,8 @@
          "reason": "Femorali in allungamento",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "20"
         },
         {
          "exerciseName": "Leg curl con fitball",
@@ -765,7 +793,7 @@
        "exerciseName": "Multi Hip — abduzione",
        "sets": 3,
        "reps": "12-15",
-       "targetWeight": "",
+       "targetWeight": "30",
        "restSeconds": 60,
        "tracking": {
         "mode": "weight_reps"
@@ -790,7 +818,8 @@
          "tracking": {
           "mode": "weight_reps"
          },
-         "brand": "Panatta"
+         "brand": "Panatta",
+         "targetWeight": "30"
         },
         {
          "exerciseName": "Abduzione al cavo",
@@ -798,7 +827,8 @@
          "reason": "Stessa funzione",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "5"
         },
         {
          "exerciseName": "Camminata laterale con elastico",
@@ -821,7 +851,7 @@
        "exerciseName": "Calf su Leg Press",
        "sets": 3,
        "reps": "12-15",
-       "targetWeight": "",
+       "targetWeight": "90",
        "restSeconds": 60,
        "tracking": {
         "mode": "weight_reps"
@@ -844,7 +874,8 @@
          "reason": "Più carico",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "40"
         },
         {
          "exerciseName": "Calf seduto",
@@ -852,7 +883,8 @@
          "reason": "Soleo",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "20"
         },
         {
          "exerciseName": "Calf a una gamba su step",
@@ -860,7 +892,8 @@
          "reason": "Senza macchine",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "12"
         }
        ],
        "brand": "Technogym",
@@ -986,7 +1019,7 @@
        "exerciseName": "Vertical Traction",
        "sets": 4,
        "reps": "8-10",
-       "targetWeight": "",
+       "targetWeight": "50",
        "restSeconds": 90,
        "tracking": {
         "mode": "weight_reps"
@@ -1013,7 +1046,8 @@
          "tracking": {
           "mode": "weight_reps"
          },
-         "brand": "Panatta"
+         "brand": "Panatta",
+         "targetWeight": "50"
         },
         {
          "exerciseName": "Lat machine presa inversa",
@@ -1021,7 +1055,8 @@
          "reason": "Più bicipiti",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "45"
         },
         {
          "exerciseName": "Trazioni assistite",
@@ -1044,7 +1079,7 @@
        "exerciseName": "Rematore manubrio su panca",
        "sets": 3,
        "reps": "8-10",
-       "targetWeight": "",
+       "targetWeight": "24",
        "restSeconds": 90,
        "tracking": {
         "mode": "weight_reps"
@@ -1071,7 +1106,8 @@
          "tracking": {
           "mode": "weight_reps"
          },
-         "brand": "Panatta"
+         "brand": "Panatta",
+         "targetWeight": "40"
         },
         {
          "exerciseName": "T-Bar Row",
@@ -1080,7 +1116,8 @@
          "tracking": {
           "mode": "weight_reps"
          },
-         "brand": "Panatta"
+         "brand": "Panatta",
+         "targetWeight": "30"
         },
         {
          "exerciseName": "Low Row",
@@ -1092,7 +1129,8 @@
          "brand": "Technogym",
          "line": "Selection",
          "model": "Low Row",
-         "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dw6ac78576/product/MNHC/selection_700_low_row_related_2.jpg"
+         "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dw6ac78576/product/MNHC/selection_700_low_row_related_2.jpg",
+         "targetWeight": "45"
         }
        ],
        "equipmentName": "Manubrio + panca piana",
@@ -1104,7 +1142,7 @@
        "exerciseName": "Panca inclinata manubri",
        "sets": 3,
        "reps": "8-10",
-       "targetWeight": "",
+       "targetWeight": "20",
        "restSeconds": 90,
        "tracking": {
         "mode": "weight_reps"
@@ -1131,7 +1169,8 @@
          "tracking": {
           "mode": "weight_reps"
          },
-         "brand": "Technogym"
+         "brand": "Technogym",
+         "targetWeight": "35"
         },
         {
          "exerciseName": "Panca inclinata al multipower",
@@ -1139,7 +1178,8 @@
          "reason": "Più stabile",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "40"
         },
         {
          "exerciseName": "Croci ai cavi dal basso",
@@ -1147,7 +1187,8 @@
          "reason": "Petto alto, isolamento",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "10"
         }
        ],
        "equipmentName": "Manubri + panca a 30°",
@@ -1159,7 +1200,7 @@
        "exerciseName": "Upper Back",
        "sets": 3,
        "reps": "12",
-       "targetWeight": "",
+       "targetWeight": "35",
        "restSeconds": 75,
        "tracking": {
         "mode": "weight_reps"
@@ -1186,7 +1227,8 @@
          "reason": "Deltoidi posteriori",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "8"
         },
         {
          "exerciseName": "Rematore alto al cavo",
@@ -1194,7 +1236,8 @@
          "reason": "Gomiti larghi",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "15"
         },
         {
          "exerciseName": "Reverse pec deck",
@@ -1202,7 +1245,8 @@
          "reason": "Stessa funzione",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "25"
         }
        ],
        "brand": "Technogym",
@@ -1217,7 +1261,7 @@
        "exerciseName": "Face pull al cavo",
        "sets": 3,
        "reps": "15",
-       "targetWeight": "",
+       "targetWeight": "15",
        "restSeconds": 60,
        "tracking": {
         "mode": "weight_reps"
@@ -1255,7 +1299,8 @@
          "brand": "Technogym",
          "line": "Selection",
          "model": "Upper Back",
-         "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dwaab4bb56/product/MN1P/selection_900_upper_back_related.jpg"
+         "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dwaab4bb56/product/MN1P/selection_900_upper_back_related.jpg",
+         "targetWeight": "25"
         },
         {
          "exerciseName": "Y-raise su panca inclinata",
@@ -1263,7 +1308,8 @@
          "reason": "Trapezio basso",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "4"
         }
        ],
        "equipmentName": "Cavo alto con corda",
@@ -1275,7 +1321,7 @@
        "exerciseName": "Arm Curl",
        "sets": 3,
        "reps": "10-12",
-       "targetWeight": "",
+       "targetWeight": "20",
        "restSeconds": 60,
        "tracking": {
         "mode": "weight_reps"
@@ -1300,7 +1346,8 @@
          "reason": "Classico",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "12"
         },
         {
          "exerciseName": "Curl al cavo basso",
@@ -1308,7 +1355,8 @@
          "reason": "Tensione costante",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "15"
         },
         {
          "exerciseName": "Curl a martello",
@@ -1316,7 +1364,8 @@
          "reason": "Più avambracci",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "12"
         }
        ],
        "brand": "Technogym",
@@ -1331,7 +1380,7 @@
        "exerciseName": "Pallof press",
        "sets": 3,
        "reps": "10 per lato",
-       "targetWeight": "",
+       "targetWeight": "10",
        "restSeconds": 45,
        "tracking": {
         "mode": "weight_reps"
@@ -1371,7 +1420,8 @@
          "reason": "Rotazione controllata",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "10"
         }
        ],
        "equipmentName": "Cavo all’altezza del petto",
@@ -1440,7 +1490,7 @@
        "exerciseName": "Stacco rumeno manubri",
        "sets": 4,
        "reps": "8-10",
-       "targetWeight": "",
+       "targetWeight": "20",
        "restSeconds": 120,
        "tracking": {
         "mode": "weight_reps"
@@ -1468,7 +1518,8 @@
          "reason": "Più carico",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "50"
         },
         {
          "exerciseName": "Hyperextension 45° con disco",
@@ -1477,7 +1528,8 @@
          "tracking": {
           "mode": "weight_reps"
          },
-         "brand": "Panatta"
+         "brand": "Panatta",
+         "targetWeight": "10"
         },
         {
          "exerciseName": "Good morning al multipower",
@@ -1485,7 +1537,8 @@
          "reason": "Variante guidata",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "30"
         }
        ],
        "equipmentName": "Manubri",
@@ -1524,7 +1577,8 @@
          "tracking": {
           "mode": "weight_reps"
          },
-         "brand": "Panatta"
+         "brand": "Panatta",
+         "targetWeight": "90"
         },
         {
          "exerciseName": "Squat sumo con manubrio",
@@ -1532,7 +1586,8 @@
          "reason": "Glutei e adduttori",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "24"
         },
         {
          "exerciseName": "Step-up alto",
@@ -1540,7 +1595,8 @@
          "reason": "Unilaterale",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "10"
         }
        ],
        "brand": "Technogym",
@@ -1555,7 +1611,7 @@
        "exerciseName": "Hip thrust",
        "sets": 3,
        "reps": "10-12",
-       "targetWeight": "",
+       "targetWeight": "60",
        "restSeconds": 90,
        "tracking": {
         "mode": "weight_reps"
@@ -1580,7 +1636,8 @@
          "reason": "Più semplice",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "20"
         },
         {
          "exerciseName": "Hip thrust al multipower",
@@ -1588,7 +1645,8 @@
          "reason": "Più stabile",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "50"
         },
         {
          "exerciseName": "Pull-through al cavo",
@@ -1596,7 +1654,8 @@
          "reason": "Senza panca",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "20"
         }
        ],
        "equipmentName": "Bilanciere o manubrio pesante + panca",
@@ -1608,7 +1667,7 @@
        "exerciseName": "Affondi indietro",
        "sets": 3,
        "reps": "8-10 per gamba",
-       "targetWeight": "",
+       "targetWeight": "10",
        "restSeconds": 90,
        "tracking": {
         "mode": "weight_reps"
@@ -1635,7 +1694,8 @@
          "reason": "Più intenso",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "10"
         },
         {
          "exerciseName": "Step-up su panca",
@@ -1643,7 +1703,8 @@
          "reason": "Meno impatto",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "10"
         },
         {
          "exerciseName": "Affondi al multipower",
@@ -1651,7 +1712,8 @@
          "reason": "Più stabile",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "30"
         }
        ],
        "equipmentName": "Manubri",
@@ -1663,7 +1725,7 @@
        "exerciseName": "Leg Curl seduto",
        "sets": 4,
        "reps": "10-12",
-       "targetWeight": "",
+       "targetWeight": "12",
        "restSeconds": 75,
        "tracking": {
         "mode": "weight_reps"
@@ -1686,7 +1748,8 @@
          "reason": "Stessa funzione",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "12"
         },
         {
          "exerciseName": "Nordic curl assistito",
@@ -1743,7 +1806,8 @@
          "reason": "Seduto",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "30"
         },
         {
          "exerciseName": "Bird dog",
@@ -1798,7 +1862,8 @@
          "brand": "Technogym",
          "line": "Selection",
          "model": "Total Abdominal",
-         "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dwfb50d134/product/MNZP/selection_900_total_abdominal_related.jpg"
+         "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dwfb50d134/product/MNZP/selection_900_total_abdominal_related.jpg",
+         "targetWeight": "30"
         },
         {
          "exerciseName": "Plank",
@@ -1894,59 +1959,199 @@
        "secondaryMuscles": [
         "Cardio"
        ],
-       "setup": "Prepara vicini kettlebell (12-16 kg), manubrio per il goblet e cavo medio.",
-       "execution": "4 round senza pause tra gli esercizi, 90 secondi di recupero tra un round e l’altro. Registra i round fatti e il tempo totale.",
+       "setup": "Prepara tutto vicino PRIMA di partire: kettlebell 16 kg, manubrio 20 kg, manubrio 22 kg e una panca. Niente macchine né cavi: si passa da una stazione all’altra senza fermarsi.",
+       "execution": "4 giri delle 4 stazioni di fila, 90 secondi di recupero tra un giro e l’altro. L’app ti guida stazione per stazione e registra giri e tempo.",
        "breathing": "Espira nella fase di sforzo; non trattenere mai il fiato.",
        "commonMistakes": "Perdere la tecnica per andare veloce · swing fatto con le braccia invece che con l’anca",
-       "progression": "Prima riduci il tempo totale, poi aumenta il peso del kettlebell.",
+       "progression": "Quando chiudi 4 giri in meno di 14 minuti con buona tecnica: kettlebell da 20 kg, poi goblet 24 kg.",
        "notes": "",
        "supersetGroup": "",
        "alternatives": [
         {
-         "exerciseName": "Circuito A alle macchine",
-         "equipmentName": "Chest Press + Vertical Traction + Leg Press",
-         "reason": "Se l’area funzionale è piena",
-         "tracking": {
-          "mode": "rounds_time"
-         }
-        },
-        {
+         "id": "circuit-a-bw",
+         "type": "circuit",
          "exerciseName": "Circuito A a corpo libero",
          "equipmentName": "Corpo libero",
-         "reason": "Squat, push-up, rematore inverso, burpee lenti",
+         "reason": "Se l’area pesi è piena",
+         "sets": 1,
+         "reps": "4 round",
+         "targetRounds": 4,
+         "restSeconds": 90,
          "tracking": {
           "mode": "rounds_time"
-         }
+         },
+         "circuit": [
+          {
+           "exerciseName": "Ponte glutei veloce",
+           "reps": "15",
+           "weight": "corpo libero",
+           "execution": "",
+           "alternatives": []
+          },
+          {
+           "exerciseName": "Squat a corpo libero",
+           "reps": "15",
+           "weight": "corpo libero",
+           "execution": "",
+           "alternatives": []
+          },
+          {
+           "exerciseName": "Push-up su panca",
+           "reps": "10",
+           "weight": "corpo libero",
+           "execution": "",
+           "alternatives": []
+          },
+          {
+           "exerciseName": "Rematore inverso al TRX o alla sbarra bassa",
+           "reps": "10",
+           "weight": "corpo libero",
+           "execution": "",
+           "alternatives": []
+          }
+         ]
         },
         {
-         "exerciseName": "EMOM 16 minuti",
-         "equipmentName": "Kettlebell",
-         "reason": "Ogni minuto: 12 swing / 10 goblet / 10 push-up / 12 rematori, a rotazione",
+         "id": "circuit-a-db",
+         "type": "circuit",
+         "exerciseName": "Circuito A solo manubri",
+         "equipmentName": "Manubri",
+         "reason": "Se i kettlebell sono occupati",
+         "sets": 1,
+         "reps": "4 round",
+         "targetRounds": 4,
+         "restSeconds": 90,
          "tracking": {
           "mode": "rounds_time"
-         }
+         },
+         "circuit": [
+          {
+           "exerciseName": "Stacco rumeno con manubri",
+           "reps": "12",
+           "weight": "2 manubri da 20 kg",
+           "execution": "",
+           "alternatives": []
+          },
+          {
+           "exerciseName": "Goblet squat",
+           "reps": "12",
+           "weight": "manubrio 20 kg",
+           "execution": "",
+           "alternatives": []
+          },
+          {
+           "exerciseName": "Push-up",
+           "reps": "10",
+           "weight": "corpo libero",
+           "execution": "",
+           "alternatives": []
+          },
+          {
+           "exerciseName": "Rematore con manubrio (un braccio)",
+           "reps": "12 per braccio",
+           "weight": "manubrio 22 kg",
+           "execution": "",
+           "alternatives": []
+          }
+         ]
+        },
+        {
+         "id": "circuit-a-emom",
+         "type": "emom",
+         "exerciseName": "EMOM 16′ forza metabolica",
+         "equipmentName": "Kettlebell, manubri",
+         "reason": "Se vuoi un ritmo imposto dal timer",
+         "sets": 1,
+         "reps": "16 min",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "emom",
+          "minutes": 16
+         },
+         "circuit": [
+          {
+           "exerciseName": "Kettlebell swing",
+           "reps": "12",
+           "weight": "kettlebell 16 kg",
+           "execution": "",
+           "alternatives": []
+          },
+          {
+           "exerciseName": "Goblet squat",
+           "reps": "10",
+           "weight": "manubrio 20 kg",
+           "execution": "",
+           "alternatives": []
+          },
+          {
+           "exerciseName": "Push-up",
+           "reps": "10",
+           "weight": "corpo libero",
+           "execution": "",
+           "alternatives": []
+          },
+          {
+           "exerciseName": "Rematore con manubrio (un braccio)",
+           "reps": "10 per braccio",
+           "weight": "manubrio 22 kg",
+           "execution": "",
+           "alternatives": []
+          }
+         ]
         }
        ],
-       "equipmentName": "Kettlebell, manubri, cavo",
+       "equipmentName": "Kettlebell, manubri, panca",
        "brand": "",
        "circuit": [
         {
          "exerciseName": "Kettlebell swing",
-         "reps": "15"
+         "reps": "15",
+         "weight": "kettlebell 16 kg",
+         "execution": "Piedi larghi quanto le spalle. Piega le anche (non è uno squat), porta il kettlebell tra le gambe e spingi le anche avanti con forza: sale fino al petto per slancio, le braccia non tirano.",
+         "alternatives": [
+          "Stacco rumeno con manubri",
+          "Swing con manubrio",
+          "Ponte glutei veloce"
+         ]
         },
         {
          "exerciseName": "Goblet squat",
-         "reps": "12"
+         "reps": "12",
+         "weight": "manubrio 20 kg",
+         "execution": "Manubrio al petto, gomiti in basso. Scendi con anche indietro e giù, ginocchia in linea con le punte, talloni a terra; risali spingendo sui talloni.",
+         "alternatives": [
+          "Squat a corpo libero",
+          "Affondi indietro",
+          "Box squat su panca"
+         ]
         },
         {
          "exerciseName": "Push-up (mani rialzate se serve)",
-         "reps": "10"
+         "reps": "10",
+         "weight": "corpo libero",
+         "execution": "Mani poco più larghe delle spalle, corpo in linea da testa a talloni. Petto vicino a terra, gomiti a 45°, poi spingi. Mani su una panca se le ultime ripetizioni rallentano troppo.",
+         "alternatives": [
+          "Push-up su panca",
+          "Floor press con manubri",
+          "Push-up in ginocchio"
+         ]
         },
         {
-         "exerciseName": "Rematore al cavo",
-         "reps": "12"
+         "exerciseName": "Rematore con manubrio (un braccio)",
+         "reps": "12 per braccio",
+         "weight": "manubrio 22 kg",
+         "execution": "Mano e ginocchio sulla panca, schiena piatta. Tira il manubrio verso l’anca portando il gomito indietro, poi scendi controllato. Finito un braccio passa all’altro.",
+         "alternatives": [
+          "Rematore con kettlebell",
+          "Renegade row leggero",
+          "Rematore con elastico"
+         ]
         }
-       ]
+       ],
+       "targetRounds": 4,
+       "restBetweenStationsSec": 0
       },
       {
        "id": "circuit-b",
@@ -1964,8 +2169,8 @@
         "Total body"
        ],
        "secondaryMuscles": [],
-       "setup": "Manubri pesanti per la camminata del contadino (farmer walk).",
-       "execution": "3 round, 60 secondi di recupero tra i round.",
+       "setup": "Due manubri da 24 kg per il farmer walk e 20-40 metri di corridoio libero. Tutto a corpo libero o con manubri.",
+       "execution": "3 giri delle 4 stazioni di fila, 60 secondi di recupero tra i giri. Il mountain climber è a tempo: l’app lo cronometra da sola.",
        "breathing": "Respira regolare nella camminata, espira nei mountain climber.",
        "commonMistakes": "Schiena arrotondata nel farmer walk · bacino alto nei mountain climber",
        "progression": "Manubri più pesanti nel farmer walk, poi più tempo nei mountain climber.",
@@ -1973,28 +2178,126 @@
        "supersetGroup": "",
        "alternatives": [
         {
-         "exerciseName": "Circuito B alle macchine",
-         "equipmentName": "Total Abdominal + Multi Hip + Delts",
-         "reason": "Meno impatto",
-         "tracking": {
-          "mode": "rounds_time"
-         }
-        },
-        {
+         "id": "circuit-b-light",
+         "type": "circuit",
          "exerciseName": "Circuito B leggero",
          "equipmentName": "Corpo libero",
-         "reason": "Plank, dead bug, step-up",
+         "reason": "Giornata con poca energia o dolori alle ginocchia",
+         "sets": 1,
+         "reps": "3 round",
+         "targetRounds": 3,
+         "restSeconds": 60,
          "tracking": {
           "mode": "rounds_time"
-         }
+         },
+         "circuit": [
+          {
+           "exerciseName": "Plank sugli avambracci",
+           "reps": "40 sec",
+           "weight": "corpo libero",
+           "execution": "",
+           "alternatives": []
+          },
+          {
+           "exerciseName": "Dead bug",
+           "reps": "10 per lato",
+           "weight": "corpo libero",
+           "execution": "",
+           "alternatives": []
+          },
+          {
+           "exerciseName": "Step-up su panca",
+           "reps": "10 per gamba",
+           "weight": "corpo libero",
+           "execution": "",
+           "alternatives": []
+          },
+          {
+           "exerciseName": "Ponte glutei",
+           "reps": "15",
+           "weight": "corpo libero",
+           "execution": "",
+           "alternatives": []
+          }
+         ]
         },
         {
+         "id": "circuit-b-tabata",
+         "type": "tabata",
          "exerciseName": "Tabata core",
          "equipmentName": "Corpo libero",
-         "reason": "8 × 20\" lavoro / 10\" pausa",
+         "reason": "Se hai solo 4 minuti",
+         "sets": 1,
+         "reps": "4 min",
          "tracking": {
           "mode": "rounds_time"
-         }
+         },
+         "wod": {
+          "format": "tabata",
+          "rounds": 8,
+          "workSec": 20,
+          "restSec": 10
+         },
+         "circuit": [
+          {
+           "exerciseName": "Mountain climber",
+           "reps": "20 sec",
+           "weight": "corpo libero",
+           "execution": "",
+           "alternatives": []
+          },
+          {
+           "exerciseName": "Plank con tocco spalla",
+           "reps": "20 sec",
+           "weight": "corpo libero",
+           "execution": "",
+           "alternatives": []
+          }
+         ]
+        },
+        {
+         "id": "circuit-b-carry",
+         "type": "circuit",
+         "exerciseName": "Circuito B con kettlebell",
+         "equipmentName": "Kettlebell",
+         "reason": "Se i manubri pesanti sono occupati",
+         "sets": 1,
+         "reps": "3 round",
+         "targetRounds": 3,
+         "restSeconds": 60,
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "circuit": [
+          {
+           "exerciseName": "Camminata con kettlebell",
+           "reps": "40 m",
+           "weight": "2 kettlebell da 20 kg",
+           "execution": "",
+           "alternatives": []
+          },
+          {
+           "exerciseName": "Affondi indietro",
+           "reps": "10 per gamba",
+           "weight": "corpo libero",
+           "execution": "",
+           "alternatives": []
+          },
+          {
+           "exerciseName": "Plank con tocco spalla",
+           "reps": "20",
+           "weight": "corpo libero",
+           "execution": "",
+           "alternatives": []
+          },
+          {
+           "exerciseName": "Mountain climber",
+           "reps": "30 sec",
+           "weight": "corpo libero",
+           "execution": "",
+           "alternatives": []
+          }
+         ]
         }
        ],
        "equipmentName": "Manubri, corpo libero",
@@ -2002,21 +2305,51 @@
        "circuit": [
         {
          "exerciseName": "Camminata del contadino (farmer walk)",
-         "reps": "40 m"
+         "reps": "40 m",
+         "weight": "2 manubri da 24 kg",
+         "execution": "Manubri pesanti ai lati, spalle basse e indietro, busto dritto, addome contratto. Passi corti e regolari senza far oscillare i pesi.",
+         "alternatives": [
+          "Camminata con kettlebell",
+          "Tenuta statica dei manubri 40 sec",
+          "Camminata con un solo manubrio (suitcase carry)"
+         ]
         },
         {
          "exerciseName": "Affondi camminati",
-         "reps": "10 per gamba"
+         "reps": "10 per gamba",
+         "weight": "corpo libero (poi manubri 8 kg)",
+         "execution": "Passo lungo, scendi finché il ginocchio dietro sfiora il pavimento; ginocchio davanti sopra la caviglia. Spingi sul tallone e porta avanti l’altra gamba. Busto dritto.",
+         "alternatives": [
+          "Affondi indietro sul posto",
+          "Step-up su panca",
+          "Split squat"
+         ]
         },
         {
          "exerciseName": "Plank con tocco spalla",
-         "reps": "20"
+         "reps": "20 (10 per mano)",
+         "weight": "corpo libero",
+         "execution": "Plank a braccia tese, mani sotto le spalle, piedi un po’ larghi. Tocca la spalla opposta alternando, senza far ruotare o salire il bacino.",
+         "alternatives": [
+          "Plank sugli avambracci 40 sec",
+          "Dead bug",
+          "Bird dog"
+         ]
         },
         {
          "exerciseName": "Mountain climber",
-         "reps": "30 sec"
+         "reps": "30 sec",
+         "weight": "corpo libero",
+         "execution": "Plank a braccia tese, spalle sopra i polsi. Porta le ginocchia al petto alternando, ritmo sostenuto, bacino basso.",
+         "alternatives": [
+          "Mountain climber lenti con mani su panca",
+          "Jumping jack",
+          "High knees sul posto"
+         ]
         }
-       ]
+       ],
+       "targetRounds": 3,
+       "restBetweenStationsSec": 0
       },
       {
        "id": "vt-light",
@@ -2024,8 +2357,8 @@
        "exerciseName": "Vertical Traction — volume",
        "sets": 3,
        "reps": "12-15",
-       "targetWeight": "",
-       "restSeconds": 60,
+       "targetWeight": "35",
+       "restSeconds": 75,
        "tracking": {
         "mode": "weight_reps"
        },
@@ -2040,8 +2373,8 @@
        "breathing": "Espira tirando.",
        "commonMistakes": "Dondolare il busto",
        "progression": "Segue Upper B: qui si lavora sul volume.",
-       "notes": "",
-       "supersetGroup": "",
+       "notes": " In superset con Chest Press — volume: l’app alterna da sola, recupero a fine giro.",
+       "supersetGroup": "C",
        "alternatives": [
         {
          "exerciseName": "Lat machine",
@@ -2050,7 +2383,8 @@
          "tracking": {
           "mode": "weight_reps"
          },
-         "brand": "Panatta"
+         "brand": "Panatta",
+         "targetWeight": "50"
         },
         {
          "exerciseName": "Low Row",
@@ -2062,7 +2396,8 @@
          "brand": "Technogym",
          "line": "Selection",
          "model": "Low Row",
-         "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dw6ac78576/product/MNHC/selection_700_low_row_related_2.jpg"
+         "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dw6ac78576/product/MNHC/selection_700_low_row_related_2.jpg",
+         "targetWeight": "45"
         },
         {
          "exerciseName": "Trazioni assistite",
@@ -2085,8 +2420,8 @@
        "exerciseName": "Chest Press — volume",
        "sets": 3,
        "reps": "12-15",
-       "targetWeight": "",
-       "restSeconds": 60,
+       "targetWeight": "30",
+       "restSeconds": 75,
        "tracking": {
         "mode": "weight_reps"
        },
@@ -2101,8 +2436,8 @@
        "breathing": "Espira spingendo.",
        "commonMistakes": "Rimbalzare il pacco pesi",
        "progression": "Segue Upper A.",
-       "notes": "",
-       "supersetGroup": "",
+       "notes": " In superset con Vertical Traction — volume: l’app alterna da sola, recupero a fine giro.",
+       "supersetGroup": "C",
        "alternatives": [
         {
          "exerciseName": "Push-up",
@@ -2118,7 +2453,8 @@
          "reason": "Pesi liberi",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "20"
         },
         {
          "exerciseName": "Chest Press a dischi",
@@ -2127,7 +2463,8 @@
          "tracking": {
           "mode": "weight_reps"
          },
-         "brand": "Panatta"
+         "brand": "Panatta",
+         "targetWeight": "40"
         }
        ],
        "brand": "Technogym",
@@ -2137,15 +2474,15 @@
        "imageUrl": "https://webapi-prod.technogym.com/dw/image/v2/BFLQ_PRD/on/demandware.static/-/Sites-tg-catalog-master/default/dw7e696278/product/MNFP/selection_900_chest_press_related.jpg"
       },
       {
-       "id": "rower-intervals",
-       "type": "cardio",
+       "id": "rower-intervals-timer",
+       "type": "intervals",
        "exerciseName": "Intervalli al vogatore",
        "sets": 1,
-       "reps": "10 min",
+       "reps": "10 × 30″/30″",
        "targetWeight": "",
        "restSeconds": 0,
        "tracking": {
-        "mode": "distance_time"
+        "mode": "rounds_time"
        },
        "targetMuscles": [
         "Cardio"
@@ -2155,7 +2492,7 @@
         "Gambe"
        ],
        "setup": "Resistenza 5-6, piedi ben fissati.",
-       "execution": "10 × (30\" forte + 30\" lento). Registra metri o km totali e tempo.",
+       "execution": "10 intervalli: 30 secondi forte, 30 secondi lento. Il timer degli intervalli ti dà il via e il riposo a voce.",
        "breathing": "Espira nella spinta delle gambe.",
        "commonMistakes": "Tirare con le braccia prima delle gambe · schiena curva",
        "progression": "Ogni settimana prova a fare più metri negli stessi 10 minuti.",
@@ -2163,33 +2500,91 @@
        "supersetGroup": "",
        "alternatives": [
         {
-         "exerciseName": "Intervalli in cyclette",
-         "equipmentName": "Cyclette",
-         "reason": "Meno tecnico",
+         "id": "bike-intervals",
+         "type": "intervals",
+         "exerciseName": "Intervalli alla bike",
+         "equipmentName": "Bike",
+         "reason": "Se il vogatore è occupato",
+         "sets": 1,
+         "reps": "10 × 30″/30″",
          "tracking": {
-          "mode": "distance_time"
-         }
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "intervals",
+          "rounds": 10,
+          "workSec": 30,
+          "restSec": 30
+         },
+         "circuit": [
+          {
+           "exerciseName": "Bike forte",
+           "reps": "30 sec",
+           "weight": "",
+           "execution": "",
+           "alternatives": []
+          }
+         ]
         },
         {
-         "exerciseName": "Tapis in salita a intervalli",
+         "id": "ski-intervals",
+         "type": "intervals",
+         "exerciseName": "Intervalli allo SkiErg",
+         "equipmentName": "SkiErg",
+         "reason": "Variante per la parte alta",
+         "sets": 1,
+         "reps": "10 × 30″/30″",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "intervals",
+          "rounds": 10,
+          "workSec": 30,
+          "restSec": 30
+         },
+         "circuit": [
+          {
+           "exerciseName": "SkiErg forte",
+           "reps": "30 sec",
+           "weight": "",
+           "execution": "",
+           "alternatives": []
+          }
+         ]
+        },
+        {
+         "id": "walk-incline",
+         "type": "cardio",
+         "exerciseName": "Camminata in salita",
          "equipmentName": "Tapis roulant",
-         "reason": "1’ pendenza 12% / 1’ piano",
+         "reason": "Se vuoi zero impatto",
+         "sets": 1,
+         "reps": "10 min",
+         "targetDurationSec": 600,
          "tracking": {
-          "mode": "distance_time"
-         }
-        },
-        {
-         "exerciseName": "Ellittica a intervalli",
-         "equipmentName": "Ellittica",
-         "reason": "Basso impatto",
-         "tracking": {
-          "mode": "distance_time"
+          "mode": "duration"
          }
         }
        ],
        "equipmentName": "Vogatore",
        "brand": "",
-       "targetDurationSec": 600
+       "targetDurationSec": 600,
+       "wod": {
+        "format": "intervals",
+        "rounds": 10,
+        "workSec": 30,
+        "restSec": 30
+       },
+       "circuit": [
+        {
+         "exerciseName": "Vogatore forte",
+         "reps": "30 sec",
+         "weight": "resistenza 5-6",
+         "execution": "Gambe, busto, braccia: spingi forte con le gambe e tira la maniglia al petto. Nei 30″ lenti continua a remare piano.",
+         "alternatives": []
+        }
+       ]
       },
       {
        "id": "total-abs-b",
@@ -2197,7 +2592,7 @@
        "exerciseName": "Total Abdominal",
        "sets": 3,
        "reps": "15",
-       "targetWeight": "",
+       "targetWeight": "30",
        "restSeconds": 45,
        "tracking": {
         "mode": "weight_reps"
@@ -2220,7 +2615,8 @@
          "reason": "Carico regolabile",
          "tracking": {
           "mode": "weight_reps"
-         }
+         },
+         "targetWeight": "25"
         },
         {
          "exerciseName": "Plank",

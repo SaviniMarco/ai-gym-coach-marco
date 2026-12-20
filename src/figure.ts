@@ -233,7 +233,7 @@ const RULES:[RegExp, string][] = [
   [/shoulder press|military|arnold|landmine/, 'shoulder_press'],
   [/face pull|rematore alto|pull-apart/, 'face_pull'], [/pallof|woodchopper/, 'pallof'],
   [/trazioni|lat machine|vertical traction|pulldown/, 'pulldown'],
-  [/rematore manubrio/, 'db_row'], [/pulley|rematore al cavo/, 'cable_row'], [/low row|rematore|t-bar|row/, 'row_machine'],
+  [/rematore (con |al |a un braccio con )?manubri|rematore a un braccio/, 'db_row'], [/pulley|rematore al cavo/, 'cable_row'], [/low row|rematore|t-bar|row/, 'row_machine'],
   [/push-?down/, 'pushdown'], [/french/, 'triceps_overhead'], [/dip/, 'dips'], [/arm extension|tricip/, 'triceps_machine'],
   [/arm curl/, 'curl_machine'], [/curl/, 'curl'],
   [/crunch al cavo/, 'cable_crunch'], [/total abdominal|crunch|circuito b alle macchine/, 'crunch_machine'],
