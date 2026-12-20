@@ -24,9 +24,10 @@ import { GYM_GROUPS, GYM_ITEMS, gymSummary, isAvailable, isOn, CATALOG, CATALOG_
 import { prefetchAll, setImageCacheEnabled } from '../imagecache';
 import { catalogImageFor } from '../equipment';
 import { demoFrames } from '../demos';
+import { circuitPlan, isGuidedCircuit } from '../circuit';
 import { ACCENTS, BACKGROUNDS, C, S, applyTheme, isValidHex } from '../theme';
 import {
-  SetClockPanel, wodElapsed, WodPanel, BarList, Btn, Card, Chip, ChipRow, Collapsible, ColumnChart, Empty, HowTo, ExerciseCard, SetTable, TechSheet, VideoButtons, ExerciseImage, Field, Icon, Kpi, MuscleChips, RestBar,
+  CircuitPanel, SetClockPanel, wodElapsed, WodPanel, BarList, Btn, Card, Chip, ChipRow, Collapsible, ColumnChart, Empty, HowTo, ExerciseCard, SetTable, TechSheet, VideoButtons, ExerciseImage, Field, Icon, Kpi, MuscleChips, RestBar,
   SettingToggle, Sheet, TabBar, Warn, needsAlternatives
 } from '../components';
 
@@ -37,7 +38,7 @@ const SET_TYPE_LABEL:any = {work:'Lavoro', warmup:'Risc.', drop:'Drop', failure:
 const clone = (x:any) => JSON.parse(JSON.stringify(x));
 
 export function renderLive(ctx:any, ...args:any[]):any {
-  const {expanded, setExpanded, setSettings, listening, heard, toggleListening, setClock, startSetClock, pauseClock, resumeClock, addClock, cancelClock, stopSetClock, next, activeWorkout, addWarmups, adjustAll, adjustLiveSets, copyLastSession, copyPrevSession, currentIndex, cycleSetType, discardWorkout, editingWorkoutId, goToExercise, gym, live, moveLive, mutateLive, previousLogFor, program, programIndex, records, removeLive, setSheet, settings, startFreeWorkout, startTimer, startWorkout, stats, toggleSet, updateSet, wodStart, wodPause, wodReset, wodRound, wodExtra, wodFinish, showMove, wodRunOf} = ctx;
+  const {expanded, setExpanded, setSettings, listening, heard, toggleListening, setClock, startSetClock, pauseClock, resumeClock, addClock, cancelClock, stopSetClock, next, activeWorkout, addWarmups, adjustAll, adjustLiveSets, copyLastSession, copyPrevSession, currentIndex, cycleSetType, discardWorkout, editingWorkoutId, goToExercise, gym, live, moveLive, mutateLive, previousLogFor, program, programIndex, records, removeLive, setSheet, settings, startFreeWorkout, startTimer, startWorkout, stats, toggleSet, updateSet, wodStart, wodPause, wodReset, wodRound, wodExtra, wodFinish, showMove, wodRunOf, circuitRunOf, circuitStartRun, circuitDone, circuitBackStep, circuitPauseRun, circuitResumeRun, circuitSyncRun, circuitFinishRun, circuitReset, circuitStationRest, circuitSwap} = ctx;
   return ((function renderLive() {
     if (!activeWorkout) return <Card title="Allenamento">
       <Empty icon="barbell-outline" text="Nessun allenamento attivo." />
@@ -64,7 +65,9 @@ export function renderLive(ctx:any, ...args:any[]):any {
     const clockHere = setClock && setClock.ex === currentIndex;
     const clockView = setClock ? setClockView(setClock) : null;
     const mode = txt(ex?.tracking?.mode, 'weight_reps');
-    const timedMode = !!ex && !ex.wod && ['duration','distance_time','rounds_time'].includes(mode);
+    const guided = !!ex && isGuidedCircuit(ex);
+    const cplan = guided ? circuitPlan(ex) : null;
+    const timedMode = !!ex && !ex.wod && !guided && ['duration','distance_time','rounds_time'].includes(mode);
     const nextTimed = timedMode ? toArray(ex.log).findIndex((x:any)=>!x.done) : -1;
     const nextTarget = nextTimed >= 0 ? (parseDurationInput(ex.log[nextTimed]?.durationSec) || parseDurationInput(ex.log[nextTimed]?.hintDuration)) : 0;
     const prevText = (i:number) => {
@@ -121,21 +124,24 @@ export function renderLive(ctx:any, ...args:any[]):any {
             <Text style={[S.warnText,{color:C.text}]}>Superset {g}: {mem.map((b:any)=>b.exerciseName).join(' ⇄ ')}. {settings.supersetGuide !== false ? 'Spunta la serie e l’app passa da sola all’altro; il recupero parte a fine giro.' : 'Alterna gli esercizi; recupero a fine giro.'}</Text>
           </View> : null; })()}
   
+        {guided ? null :
         <View style={[S.targetBox,{flexDirection:'row',flexWrap:'wrap',gap:14}]}>
           <View><Text style={S.tiny}>OBIETTIVO</Text><Text style={S.itemTitle}>{ex.sets} × {ex.reps || '—'}</Text></View>
           <View><Text style={S.tiny}>RECUPERO</Text><Text style={S.itemTitle}>{ex.restSeconds}s</Text></View>
           {mode==='weight_reps' && !!rec?.nextSuggestedWeight && <View><Text style={S.tiny}>SUGGERITO</Text><Text style={[S.itemTitle,{color:C.accent}]}>{rec.nextSuggestedWeight} kg</Text></View>}
           {mode==='weight_reps' && !!rec?.bestWeight && <View><Text style={S.tiny}>RECORD</Text><Text style={S.itemTitle}>{rec.bestWeight} kg</Text></View>}
           {mode!=='weight_reps' && !!rec && <View><Text style={S.tiny}>MIGLIORE</Text><Text style={S.itemTitle}>{mode==='duration' ? fmt(rec.bestDurationSec) : mode==='distance_time' ? `${rec.bestDistanceKm} km` : mode==='reps' ? rec.bestReps : rec.bestRounds}</Text></View>}
-        </View>
+        </View>}
         {mode==='weight_reps' && !!rec?.reason && !rec?.deload && <Text style={[S.tiny,{marginTop:4}]}>{rec.reason}</Text>}
         {mode==='weight_reps' && rec?.deload && <Warn icon="trending-down" text={`Scarico: ${rec.reason}. Peso suggerito ${rec.nextSuggestedWeight} kg.`} />}
   
-        {!!ex.wod && <WodPanel block={ex} run={wodRunOf(ex)} onStart={wodStart} onPause={wodPause} onReset={wodReset} onRound={wodRound} onExtra={wodExtra} onFinish={wodFinish} onShowMove={showMove} />}
-        {!!ex.wod && <Text style={[S.tiny,{marginTop:10}]}>Punteggio registrato (modificabile):</Text>}
+        {guided && <CircuitPanel lastText={prevWork[0] ? `${setRoundsValue(prevWork[0])} round in ${fmt(setDurationValue(prevWork[0]))}` : ''} block={ex} run={circuitRunOf(ex)} onStart={circuitStartRun} onDone={circuitDone} onBack={circuitBackStep} onPause={circuitPauseRun} onResume={circuitResumeRun}
+          onSync={circuitSyncRun} onFinish={circuitFinishRun} onReset={circuitReset} onShowMove={showMove} onSwap={circuitSwap} onStationRest={circuitStationRest} />}
+        {!!ex.wod && !guided && <WodPanel block={ex} run={wodRunOf(ex)} onStart={wodStart} onPause={wodPause} onReset={wodReset} onRound={wodRound} onExtra={wodExtra} onFinish={wodFinish} onShowMove={showMove} />}
+        {!!ex.wod && !guided && <Text style={[S.tiny,{marginTop:10}]}>Punteggio registrato (modificabile):</Text>}
         {timedMode && clockHere && <SetClockPanel clock={setClock} view={clockView} onPause={pauseClock} onResume={resumeClock} onAdd={addClock} onStop={()=>stopSetClock(true)} onCancel={cancelClock} />}
         {timedMode && !setClock && nextTimed >= 0 && <Btn icon="stopwatch-outline" style={{marginTop:12}} text={`Avvia timer · serie ${nextTimed+1}${nextTarget ? ` · ${fmt(nextTarget)}` : ' (cronometro)'}`} onPress={()=>startSetClock(nextTimed)} />}
-        <SetTable mode={mode} log={ex.log} prevText={prevText} showRpe={settings.showRpe}
+        {!guided && <><SetTable mode={mode} log={ex.log} prevText={prevText} showRpe={settings.showRpe}
           onUpdate={updateSet} onToggle={toggleSet} onCycle={cycleSetType} onCopyPrev={copyPrevSession}
           onTimer={timedMode ? startSetClock : undefined} timerSet={clockHere ? setClock.set : -1} />
         <TouchableOpacity onPress={()=>setSettings({...settings, liveTips:!settings.liveTips})} hitSlop={8}><Text style={[S.tiny,{marginTop:6,color:C.accent}]}>{settings.liveTips ? 'Nascondi aiuto' : 'Come si usa? ›'}</Text></TouchableOpacity>
@@ -146,15 +152,15 @@ export function renderLive(ctx:any, ...args:any[]):any {
           <Btn small variant="secondary" icon="remove" text="Serie" onPress={()=>adjustLiveSets(-1)} />
           {mode==='weight_reps' && <Btn small variant="secondary" text="−2,5 kg" onPress={()=>adjustAll('weightKg',-2.5)} />}
           {mode==='weight_reps' && <Btn small variant="secondary" text="+2,5 kg" onPress={()=>adjustAll('weightKg',2.5)} />}
-        </View>
+        </View></>}
   
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginTop:12}} keyboardShouldPersistTaps="handled">
           <Chip icon="swap-horizontal" label={`Alternative (${toArray(ex.alternatives).length})`} onPress={()=>setSheet({type:'picker', action:'replace'})} />
           <Chip icon="time-outline" label="Come l’ultima volta" onPress={copyLastSession} />
           {mode==='weight_reps' && <Chip icon="flame-outline" label="Riscaldamento" onPress={addWarmups} />}
-          <Chip icon="timer-outline" label={`Timer ${ex.restSeconds}s`} onPress={()=>startTimer(num(ex.restSeconds, settings.defaultRestSeconds))} />
-          <Chip icon="remove" label="15s" onPress={()=>mutateLive(e=>{ e.restSeconds = Math.max(0, num(e.restSeconds,60)-15); })} />
-          <Chip icon="add" label="15s" onPress={()=>mutateLive(e=>{ e.restSeconds = num(e.restSeconds,60)+15; })} />
+          {!guided && <Chip icon="timer-outline" label={`Timer ${ex.restSeconds}s`} onPress={()=>startTimer(num(ex.restSeconds, settings.defaultRestSeconds))} />}
+          <Chip icon="remove" label={guided ? 'Rec. round 15s' : '15s'} onPress={()=>mutateLive(e=>{ if (guided) { const started = circuitRunOf(e).started && !circuitRunOf(e).finished; e.restBetweenRoundsSec = Math.max(started && cplan.restRounds > 0 ? 15 : 0, cplan.restRounds-15); } else e.restSeconds = Math.max(0, num(e.restSeconds,60)-15); })} />
+          <Chip icon="add" label={guided ? 'Rec. round 15s' : '15s'} onPress={()=>mutateLive(e=>{ if (guided) { if (circuitRunOf(e).started && !circuitRunOf(e).finished && !cplan.restRounds) return; e.restBetweenRoundsSec = cplan.restRounds+15; } else e.restSeconds = num(e.restSeconds,60)+15; })} />
           <Chip icon="arrow-up" label="Sposta" onPress={()=>moveLive(-1)} />
           <Chip icon="arrow-down" label="Sposta" onPress={()=>moveLive(1)} />
           <Chip icon="trash-outline" label="Rimuovi" danger onPress={removeLive} />
@@ -162,16 +168,17 @@ export function renderLive(ctx:any, ...args:any[]):any {
   
         {(()=>{ const open = expanded === 'howto-'+ex.id; return <View style={[S.targetBox,{marginTop:12}]}>
           <TouchableOpacity onPress={()=>setExpanded(open ? null : 'howto-'+ex.id)} style={[S.between,{minHeight:36}]}>
-            <Text style={[S.itemTitle,{flex:1}]}>Come si fa{ex.model || ex.brand ? ` · ${[ex.brand, ex.line, ex.model].filter(Boolean).join(' ')}` : ''}</Text>
+            <Text style={[S.itemTitle,{flex:1}]}>{guided ? 'Note del circuito' : 'Come si fa'}{ex.model || ex.brand ? ` · ${[ex.brand, ex.line, ex.model].filter(Boolean).join(' ')}` : ''}</Text>
             <Icon name={open ? 'chevron-up' : 'chevron-down'} color={C.accent} />
           </TouchableOpacity>
           {open && <>
-            {!ex.wod && <HowTo block={ex} />}
+            {!ex.wod && !guided && <HowTo block={ex} />}
+            {guided && <Text style={[S.tiny,{marginTop:6}]}>La spiegazione di ogni stazione è nel circuito qui sopra: tocca la stazione.</Text>}
             <TechSheet block={ex} stripUrls={stripUrls} />
             <VideoButtons block={ex} />
           </>}
         </View>; })()}
-        {toArray(ex.circuit).length > 0 && <View style={S.targetBox}>
+        {toArray(ex.circuit).length > 0 && !guided && !ex.wod && <View style={S.targetBox}>
           <Text style={S.tiny}>CIRCUITO</Text>
           {toArray(ex.circuit).map((c:any,i:number)=><Text key={i} style={S.body}>• {c.exerciseName} — {c.reps}</Text>)}
         </View>}

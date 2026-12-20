@@ -64,15 +64,34 @@ export function inferTracking(b:any, circuitLength:number = 0) {
   return trackingOf('weight_reps');
 }
 
+const SUPERSET_TYPE = /superset|super set|super-set|biset|bi-set|triset|tri-set|giant|jumpset/;
+/** Stazioni di un circuito, con i nomi di campo usati dalle varie AI. Un blocco superset NON è un circuito. */
+function circuitSource(b:any):any[] {
+  const direct = b?.circuit || b?.round || b?.items || b?.movements || b?.stations || b?.stazioni;
+  if (Array.isArray(direct)) return direct;
+  const nested = b?.exercises || b?.esercizi;
+  if (Array.isArray(nested) && !SUPERSET_TYPE.test(txt(b?.type || b?.category).toLowerCase())) return nested;
+  return [];
+}
+function circuitRoundsText(v:any) { const m = txt(v).toLowerCase().match(/(\d+)\s*(?:round|giri|giro)/) || txt(v).toLowerCase().match(/^\s*x\s*(\d+)\s*$/); return m ? Number(m[1]) : 0; }
+function wodFormatOf(b:any, type:string) { const w = normalizeWod(b, type); return w && w.format !== 'rounds' ? w.format : ''; }
+
 function normalizeExerciseCore(b:any, pathId:string, includeAlternatives:boolean):any {
-  const circuit = toArray(b?.circuit || b?.round || b?.items || b?.movements).map((c:any) => typeof c === 'string' ? {exerciseName:c, reps:'', weight:'', notes:'', alternatives:[]} : ({
-    exerciseName: txt(c?.exerciseName || c?.name || c?.title),
-    reps: txt(c?.reps || c?.duration || c?.time || c?.value),
-    weight: txt(c?.weight || c?.load || c?.peso),
+  const circuit = toArray(circuitSource(b)).map((c:any) => typeof c === 'string' ? {exerciseName:c, reps:'', weight:'', notes:'', execution:'', alternatives:[]} : ({
+    exerciseName: txt(c?.exerciseName || c?.name || c?.title || c?.esercizio),
+    reps: txt(c?.reps ?? c?.ripetizioni ?? c?.duration ?? c?.time ?? c?.value ?? (c?.durationSec ? `${c.durationSec} sec` : '')),
+    weight: txt(c?.weight || c?.targetWeight || c?.load || c?.peso || c?.equipmentName || c?.equipment),
     notes: txt(c?.notes || c?.note),
+    execution: txt(c?.execution || c?.instructions || c?.howTo || c?.description || c?.esecuzione),
     alternatives: toArray(c?.alternatives || c?.scaling).map((a:any)=>typeof a === 'string' ? a : txt(a?.exerciseName || a?.name)).filter(Boolean)
   }));
   const type = txt(b?.type || b?.category || (circuit.length ? 'circuit' : 'strength'), 'strength');
+  // circuito: i round stanno in targetRounds (anche se la scheda li scrive in reps "4 round" o in sets)
+  const isCircuit = circuit.length > 0 && !wodFormatOf(b, type);
+  const roundsTxt = circuitRoundsText(b?.reps ?? b?.ripetizioni);
+  const explicitRounds = num(b?.targetRounds ?? b?.rounds ?? b?.giri, 0);
+  const rawSets = num(b?.sets ?? b?.series ?? b?.serie, 0);
+  const circuitRounds = isCircuit ? (explicitRounds || roundsTxt || (rawSets > 1 ? rawSets : 0)) : 0;
   const wod = normalizeWod(b, type);
   const labelSource = b?.imageLabel || b?.label || b?.exerciseName || b?.name || b?.title || 'EX';
   const tracking = inferTracking({...b,type}, circuit.length);
@@ -97,12 +116,15 @@ function normalizeExerciseCore(b:any, pathId:string, includeAlternatives:boolean
     localImageUri: txt(b?.localImageUri),
     imageLabel: txt(labelSource).replace(/[^A-Za-z0-9]/g,'').slice(0,4).toUpperCase() || 'EX',
     targetMuscles: toArray(b?.targetMuscles || b?.muscles || b?.muscoli).map((x:any)=>txt(x)).filter(Boolean),
-    sets: Math.max(1, num(b?.sets ?? b?.series ?? b?.serie, circuit.length ? 1 : 3) || 1),
-    reps: repsRaw === undefined || repsRaw === null || repsRaw === '' ? (circuit.length ? 'round' : '8-12') : txt(repsRaw),
+    sets: isCircuit ? 1 : Math.max(1, num(b?.sets ?? b?.series ?? b?.serie, circuit.length ? 1 : 3) || 1),
+    reps: repsRaw === undefined || repsRaw === null || repsRaw === '' ? (circuitRounds ? `${circuitRounds} round` : circuit.length ? 'round' : '8-12') : txt(repsRaw),
     targetWeight: txt(b?.targetWeight ?? b?.weight ?? b?.peso, type === 'bodyweight' ? 'corpo libero' : ''),
     targetDurationSec: num(b?.targetDurationSec ?? b?.durationSec, 0),
     targetDistanceKm: Number(b?.targetDistanceKm ?? b?.distanceKm ?? 0) || 0,
-    targetRounds: num(b?.targetRounds ?? b?.rounds, 0),
+    targetRounds: circuitRounds || num(b?.targetRounds ?? b?.rounds, 0),
+    restBetweenStationsSec: num(b?.restBetweenStationsSec ?? b?.stationRestSec ?? b?.restBetweenExercisesSec ?? b?.recuperoTraEsercizi ?? b?.recuperoTraStazioni, 0),
+    ...(b?.restBetweenRoundsSec != null || b?.recuperoTraRound != null ? {restBetweenRoundsSec: num(b?.restBetweenRoundsSec ?? b?.recuperoTraRound, 0)} : {}),
+    stationWorkSec: num(b?.stationWorkSec ?? b?.workSec ?? b?.lavoroSecondi, 0),
     restSeconds: Math.max(0, num(b?.restSeconds ?? b?.rest ?? b?.recuperoSecondi ?? b?.recupero, 60)),
     execution: txt(b?.execution || b?.instructions || b?.howTo || b?.description),
     setup: txt(b?.setup || b?.regolazione || b?.adjustments),
@@ -112,7 +134,7 @@ function normalizeExerciseCore(b:any, pathId:string, includeAlternatives:boolean
     model: txt(b?.model || b?.modello),
     secondaryMuscles: toArray(b?.secondaryMuscles || b?.muscoliSecondari).map((x:any)=>txt(x)).filter(Boolean),
     notes: txt(b?.notes || b?.note),
-    supersetGroup: txt(b?.supersetGroup),
+    supersetGroup: txt(b?.supersetGroup ?? b?.superset ?? b?.supersetId ?? b?.groupLabel ?? ''),
     wod,
     videoUrl,
     tracking,
@@ -175,9 +197,23 @@ export function wodClock(wod:any, elapsed:number, movements:number = 1) {
 
 export function normalizeExercise(b:any, pathId:string) { return normalizeExerciseCore(b, pathId, true); }
 
+/** Blocchi superset annidati ({type:'superset', exercises:[…]}) → esercizi separati con lo stesso supersetGroup. */
+export function expandSupersets(raw:any[]):any[] {
+  const out:any[] = []; let g = 0;
+  raw.forEach((b:any) => {
+    const nested = b?.exercises || b?.esercizi || b?.items;
+    if (Array.isArray(nested) && nested.length > 1 && SUPERSET_TYPE.test(txt(b?.type || b?.category || b?.name || b?.title).toLowerCase())) {
+      const label = txt(b?.supersetGroup || b?.label || String.fromCharCode(65 + (g++ % 26)));
+      const sets = b?.sets ?? b?.rounds ?? b?.series; const rest = b?.restSeconds ?? b?.rest;
+      nested.forEach((x:any) => out.push({...(sets != null ? {sets} : {}), ...(rest != null ? {restSeconds:rest} : {}), ...x, supersetGroup:label}));
+    } else out.push(b);
+  });
+  return out;
+}
+
 function extractBlocks(day:any, base:string) {
   const raw = day?.blocks || day?.exercises || day?.items || day?.workout || day?.exerciseList || day?.allenamento;
-  if (Array.isArray(raw) && raw.length) return raw.map((b:any, i:number)=>normalizeExercise(b, `${base}-ex-${i+1}`));
+  if (Array.isArray(raw) && raw.length) return expandSupersets(raw).map((b:any, i:number)=>normalizeExercise(b, `${base}-ex-${i+1}`));
   if (Array.isArray(day?.circuit) && day.circuit.length) return [normalizeExercise(day, `${base}-circuit`)];
   for (const v of Object.values(day || {})) {
     if (Array.isArray(v) && v.some(looksLikeExercise)) return v.map((b:any, j:number)=>normalizeExercise(b, `${base}-auto-${j+1}`));
@@ -497,7 +533,9 @@ export function defaultLogFor(block:any, records:any, previousLog:any[] = []) {
   const mode = txt(block?.tracking?.mode,'weight_reps');
   const range = repRange(block?.reps);
   const prevWork = toArray(previousLog).filter((x:any)=>x?.setType !== 'warmup');
-  const durationSecs = (mode==='duration' || mode==='distance_time' || mode==='rounds_time') ? (Number(block?.targetDurationSec) || parseDurationTarget(block?.reps) || 0) : 0;
+  // "4 round" è il numero di giri, non 4 secondi
+  const repsIsRounds = /round|giri|giro/i.test(txt(block?.reps));
+  const durationSecs = (mode==='duration' || mode==='distance_time' || mode==='rounds_time') ? (Number(block?.targetDurationSec) || (repsIsRounds ? 0 : parseDurationTarget(block?.reps)) || 0) : 0;
   return Array.from({length: Math.max(1, Number(block?.sets)||1)}, (_,i)=>{
     const p = prevWork[i] || prevWork[prevWork.length-1];
     const hintWeight = mode === 'weight_reps' ? setWeightHint(block, records, previousLog, i) : '';
@@ -509,7 +547,7 @@ export function defaultLogFor(block:any, records:any, previousLog:any[] = []) {
       hintReps,
       hintDuration: durationSecs ? fmt(durationSecs) : (setDurationValue(p) ? fmt(setDurationValue(p)) : ''),
       hintDistance: block?.targetDistanceKm ? String(block.targetDistanceKm) : (setDistanceValue(p) ? String(setDistanceValue(p)) : ''),
-      hintRounds: block?.targetRounds ? String(block.targetRounds) : (setRoundsValue(p) ? String(setRoundsValue(p)) : '')
+      hintRounds: block?.targetRounds ? String(block.targetRounds) : circuitRoundsText(block?.reps) ? String(circuitRoundsText(block?.reps)) : (setRoundsValue(p) ? String(setRoundsValue(p)) : '')
     };
   });
 }

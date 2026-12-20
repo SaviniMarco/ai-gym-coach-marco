@@ -1,6 +1,6 @@
 // Dati statici: brief per ChatGPT Coach e libreria esercizi di base.
 
-export const VERSION = 'v20.0';
+export const VERSION = 'v21.0';
 export const STORE_KEY = 'AI_GYM_COACH_MARCO_V6';
 
 export const DEFAULT_SETTINGS = {weeklyGoal:3, autoRest:true, timerHaptics:true, timerNotification:true, keepAwake:true, confirmFinish:true, defaultRestSeconds:90, showRpe:false, themeAccent:'lime', themeBg:'grafite', voice:true, supersetGuide:true, offlineImages:true, gymEquipment:{}, lastReportSeen:'', environment:'palestra', activeProgramByEnv:{}, themeAccentCrossfit:'arancio', voiceRate:1, restCountdown:true, restHalfway:false, voiceHandsFree:false, textSize:'normale', livePhotoBig:false, liveTips:false, themeAccentCorsa:'blu', runVoice:true};
@@ -60,7 +60,7 @@ export const EMPTY_REQUEST = {
     rootFields: ['schema', 'createdAt', 'athlete', 'programs'],
     programFields: ['id', 'title', 'durationWeeks', 'goal', 'style', 'days'],
     dayFields: ['name', 'blocks'],
-    exerciseBlockFields: ['type','id','exerciseName','equipmentName','brand','line','imageUrl','localImageUri','imageLabel','targetMuscles','sets','reps','targetWeight','targetDurationSec','targetDistanceKm','targetRounds','restSeconds','execution','notes','supersetGroup','videoUrl','tracking','alternatives','circuit','brand','line','model','setup','breathing','commonMistakes','progression','secondaryMuscles'],
+    exerciseBlockFields: ['type','id','exerciseName','equipmentName','brand','line','imageUrl','localImageUri','imageLabel','targetMuscles','sets','reps','targetWeight','targetDurationSec','targetDistanceKm','targetRounds','restSeconds','execution','notes','supersetGroup','videoUrl','tracking','alternatives','circuit','brand','line','model','setup','breathing','commonMistakes','progression','secondaryMuscles','restBetweenStationsSec','restBetweenRoundsSec','stationWorkSec'],
     supportedTypes: ['strength','bodyweight','amrap','emom','for_time','mobility','warmup','cooldown','circuit'],
     rules: [
       'programs deve essere un array',
@@ -86,6 +86,9 @@ export const EMPTY_REQUEST = {
       'per ogni esercizio compila setup (regolazione macchina), breathing, commonMistakes, progression; brand/line/model della macchina reale',
       'allenamenti funzionali / CrossFit: blocchi con type amrap | emom | for_time | tabata | intervals | rounds e campo wod {format, minutes, capMinutes, rounds, workSec, restSec, scheme}; i movimenti vanno in circuit[] come {exerciseName, reps, weight, notes, alternatives:[almeno 3 nomi]}',
       'le alternative di un blocco WOD sono WOD completi (con wod e circuit), per esempio una versione leggera o alle macchine',
+      'circuiti classici (type circuit, senza wod): sets = 1, targetRounds = numero di giri, restSeconds = recupero tra un giro e l’altro, restBetweenStationsSec = pausa tra le stazioni (0 se di fila), tracking.mode rounds_time; ogni stazione in circuit[] come {exerciseName, reps (es. "12", "30 sec", "40 m"), weight, execution (tecnica in 2 frasi: l’app la mostra durante il circuito), alternatives}',
+      'nei circuiti usa SOLO stazioni che si fanno senza fermarsi: corpo libero, manubri, kettlebell, palla, box, corda, elastici o cardio (vogatore, bike). MAI macchine isotoniche, cavi/pulley o postazioni da regolare (chest press, lat machine, leg press, rematore al cavo…): spezzano il ritmo e spesso sono occupate. Gli esercizi alle macchine vanno in blocchi a serie normali',
+      'superset: due o più esercizi consecutivi con lo stesso supersetGroup (es. "A"); l’app li alterna da sola e fa partire il recupero a fine giro',
       'una sessione completa = riscaldamento (rounds) + forza (serie classiche) + WOD + finisher; più schede possono convivere: dai a ogni programma un id stabile',
       'gymInventory è la checklist degli attrezzi presenti fatta nell’app: rispettala SEMPRE (esercizi principali e alternative); se brandMachines non è vuoto usa quelle macchine con brand/line/model identici, non chiedere di nuovo quali attrezzi ci sono',
       'imageUrl: solo foto ufficiali del produttore per quel modello esatto; se non sei sicuro lascialo vuoto (l’app usa il suo catalogo)'

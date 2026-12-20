@@ -10,6 +10,7 @@ src/demos.ts         Dimostrazioni fotografiche (Free Exercise DB, dominio pubbl
 src/equipment.ts     Catalogo foto ufficiali macchine Technogym
 src/gym.ts           Inventario attrezzi + catalogo macchine di marca da spuntare (puro, testato)
 src/imagecache.ts    Cache immagini nella memoria del telefono
+src/circuit.ts       Circuiti guidati: piano round×stazioni, timer a passi, stazioni su macchina, guida tecnica delle stazioni (puro, testato)
 src/run.ts           GPS della corsa (expo-location + expo-task-manager, servizio in primo piano)
 src/screens/run.tsx  Ambiente Corsa: dashboard, corsa in corso, dettaglio corsa
 src/voice.ts         Indicazioni vocali (expo-speech); i comandi vocali usano expo-speech-recognition in App.tsx, il parser è parseVoiceCommand in logic.ts

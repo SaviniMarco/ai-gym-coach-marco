@@ -77,7 +77,7 @@ const RULES:[RegExp, string][] = [
   [/vertical traction/, 'Close-Grip_Front_Lat_Pulldown'],
   [/iso-?laterale/, 'Leverage_Iso_Row'],
   [/t-bar/, 'T-Bar_Row_with_Handle'],
-  [/rematore manubrio/, 'One-Arm_Dumbbell_Row'],
+  [/rematore (con |al |a un braccio con )?manubri|rematore a un braccio/, 'One-Arm_Dumbbell_Row'],
   [/low row|pulley basso|rematore al cavo/, 'Seated_Cable_Rows'],
   // braccia
   [/push-?down/, 'Triceps_Pushdown_-_Rope_Attachment'],

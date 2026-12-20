@@ -1927,7 +1927,7 @@
          }
         }
        ],
-       "equipmentName": "Kettlebell, manubri, cavo",
+       "equipmentName": "Kettlebell, manubri",
        "brand": "",
        "circuit": [
         {
@@ -1943,7 +1943,7 @@
          "reps": "10"
         },
         {
-         "exerciseName": "Rematore al cavo",
+         "exerciseName": "Rematore con manubrio (un braccio)",
          "reps": "12"
         }
        ]

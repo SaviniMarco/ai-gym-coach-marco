@@ -10,6 +10,7 @@ import { catalogImageFor } from './equipment';
 import { demoFrames, videoSearchUrl } from './demos';
 import { frameFor, patternFor, PATTERNS } from './figure';
 import { useCachedUri } from './imagecache';
+import { circuitPlan, circuitSteps, circuitView, circuitSync, nextWorkStep, circuitStationIssue, stationGuide } from './circuit';
 import Svg, { Circle, Line, Rect, Polyline } from 'react-native-svg';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -569,6 +570,153 @@ export function WodPanel({block, run, onStart, onPause, onReset, onRound, onExtr
         </View>
         <Icon name="play-circle-outline" color={C.muted} />
       </TouchableOpacity>; })}
+  </View>;
+}
+
+// ---------- Circuito guidato: round × stazioni ----------
+const restLabel = (s:number) => s >= 60 ? `${Math.floor(s/60)}′${s%60 ? String(s%60).padStart(2,'0') + '″' : ''}` : `${s}″`;
+function targetText(st:any) {
+  if (!st) return '';
+  if (st.kind === 'time') return fmt(st.seconds);
+  const r = txt(st.reps).trim();
+  if (!r) return 'a ritmo';
+  return /^\d+$/.test(r) ? `${r} ripetizioni` : r;
+}
+function spokenTarget(st:any) {
+  if (!st) return '';
+  if (st.kind === 'time') return st.seconds >= 60 ? `${Math.floor(st.seconds/60)} minuti${st.seconds%60 ? ` e ${st.seconds%60}` : ''}` : `${st.seconds} secondi`;
+  const r = txt(st.reps).trim(); return /^\d+$/.test(r) ? `${r} ripetizioni` : r.replace(/\bm\b/, 'metri');
+}
+
+/** Spiegazione della stazione: tecnica della scheda, altrimenti la guida interna. */
+export function stationHowTo(st:any) { return txt(st?.execution).trim() || stationGuide(st?.name) || txt(st?.notes).trim(); }
+
+export function CircuitPanel({lastText, block, run, onStart, onDone, onBack, onPause, onResume, onSync, onFinish, onReset, onShowMove, onSwap, onStationRest}:any) {
+  const plan = circuitPlan(block);
+  const steps = circuitSteps(plan);
+  const [, setTick] = useState(0);
+  const [open, setOpen] = useState<number>(-1);
+  const lastCue = React.useRef<string>('');
+  const running = !!run?.started && !run?.finished && !run?.pausedAt;
+  useEffect(() => { if (!running) return; const id = setInterval(()=>setTick(x=>x+1), 250); return () => clearInterval(id); }, [running]);
+  const now = Date.now();
+  // passi a tempo scaduti: avanza (anche dopo schermo spento)
+  const synced = running ? circuitSync(steps, run, now) : run;
+  useEffect(() => { if (synced !== run && synced) onSync(synced); }, [synced?.i, synced?.finished]);
+  const v:any = circuitView(steps, synced, now);
+  const st = v.step ? plan.stations[v.step.station] : undefined;
+  const nx = v.step ? nextWorkStep(steps, synced.i) : undefined;
+  const nxSt = nx ? plan.stations[nx.station] : undefined;
+  const cue = (key:string, text:string, vib = 0) => { if (lastCue.current === key) return; lastCue.current = key; if (text) say(text); if (vib) Vibration.vibrate(vib); };
+  if (running) {
+    if (v.phase === 'pre') { const k = Math.ceil(v.remaining); if (k <= 3 && k >= 1) cue(`p${k}`, ['', 'Uno', 'Due', 'Tre'][k]); }
+    else if (v.phase === 'work' && st) {
+      const k = Math.ceil(v.remaining);
+      if (v.inStep < 1) cue(`w${synced.i}`, `${st.index === 0 ? `Round ${v.step.round+1}. ` : ''}${st.name}, ${spokenTarget(st)}`, 300);
+      else if (st.kind === 'time' && k <= 3 && k >= 1) cue(`w${synced.i}-${k}`, String(k), 80);
+    } else if (v.phase === 'rest') {
+      const k = Math.ceil(v.remaining);
+      if (v.inStep < 1) cue(`r${synced.i}`, `Recupero ${spokenTarget({kind:'time', seconds:v.step.seconds})}. Poi ${nxSt?.name || ''}`, 300);
+      else if (k === 10 && v.step.seconds > 20) cue(`r${synced.i}-10`, 'Dieci secondi');
+      else if (k <= 3 && k >= 1) cue(`r${synced.i}-${k}`, String(k), 80);
+    }
+  }
+  const total = plan.rounds;
+  const curRound = v.step ? v.step.round : (v.phase === 'done' ? total - 1 : 0);
+  const isRest = v.phase === 'rest';
+  const color = isRest ? C.warnText : C.accent;
+
+  return <View style={[S.targetBox,{marginTop:12, borderColor: isRest ? C.warnText : C.accent, borderWidth:1.5}]}>
+    <View style={S.between}>
+      <Text style={[S.tiny,{letterSpacing:0.8}]}>CIRCUITO · {total} ROUND × {plan.stations.length} STAZIONI</Text>
+      {!!synced?.started && <Text style={[S.tiny,{fontVariant:['tabular-nums']}]}>⏱ {fmt(v.elapsed)}</Text>}
+    </View>
+    <Text style={S.muted}>Recupero {plan.restRounds ? restLabel(plan.restRounds) : 'nessuno'} tra i round · {plan.restStations ? `${restLabel(plan.restStations)} tra le stazioni` : 'stazioni di fila'}</Text>
+    {!!lastText && <Text style={S.tiny}>Ultima volta: {lastText}</Text>}
+
+    {/* round */}
+    <View style={{flexDirection:'row', gap:6, marginTop:10}}>
+      {Array.from({length:total}, (_,r)=>{ const done = r < v.roundsDone; const cur = !done && r === curRound && !!synced?.started && v.phase !== 'done';
+        return <View key={r} style={{flex:1, height:8, borderRadius:4, backgroundColor: done ? C.accent : cur ? C.accentDim : C.surface3, borderWidth: cur ? 1 : 0, borderColor:C.accent}} />; })}
+    </View>
+    <Text style={[S.tiny,{marginTop:4}]}>{v.phase === 'done' ? `${v.roundsDone} round su ${total} completati` : `Round ${curRound+1} di ${total}`}</Text>
+
+    {/* schermo principale */}
+    <View style={{alignItems:'center', marginTop:12, marginBottom:6}}>
+      {v.phase === 'ready' && <>
+        <Text style={[S.tiny,{letterSpacing:0.6}]}>SI PARTE CON</Text>
+        <Text style={[S.h2,{textAlign:'center'}]}>{plan.stations[0]?.name}</Text>
+        <Text style={[S.muted,{fontWeight:'800'}]}>{targetText(plan.stations[0])}</Text>
+      </>}
+      {v.phase === 'pre' && <>
+        <Text style={{fontSize:72, fontWeight:'900', color:C.accent}}>{Math.ceil(v.remaining)}</Text>
+        <Text style={[S.muted,{fontWeight:'800'}]}>Preparati: {st?.name}</Text>
+      </>}
+      {v.phase === 'work' && st && <>
+        <Text style={[S.tiny,{letterSpacing:0.6}]}>STAZIONE {st.index+1} DI {plan.stations.length}</Text>
+        <Text style={[S.h2,{textAlign:'center', fontSize:26}]}>{st.name}</Text>
+        {st.kind === 'time'
+          ? <Text style={{fontSize:64, fontWeight:'900', color, fontVariant:['tabular-nums']}}>{fmt(Math.ceil(v.remaining))}</Text>
+          : <Text style={{fontSize:40, fontWeight:'900', color, marginTop:4}}>{targetText(st)}</Text>}
+        {!!st.weight && <Text style={S.muted}>{st.weight}</Text>}
+        {!!circuitStationIssue(st.name, st.weight) && <Text style={[S.tiny,{color:C.warnText, textAlign:'center'}]}>Stazione su macchina: in circuito meglio {circuitStationIssue(st.name, st.weight)} (vedi sotto)</Text>}
+      </>}
+      {v.phase === 'rest' && <>
+        <Text style={[S.tiny,{letterSpacing:0.6, color:C.warnText}]}>{v.step.station === 0 ? 'RECUPERO TRA I ROUND' : 'PAUSA'}</Text>
+        <Text style={{fontSize:64, fontWeight:'900', color, fontVariant:['tabular-nums']}}>{fmt(Math.ceil(v.remaining))}</Text>
+        {nxSt && <Text style={[S.body,{textAlign:'center'}]}>Poi: <Text style={S.accentText}>{nx?.station === 0 ? `Round ${nx.round+1} · ` : ''}{nxSt.name} — {targetText(nxSt)}</Text></Text>}
+      </>}
+      {v.phase === 'done' && <>
+        <Icon name="trophy" size={36} color={C.accent} />
+        <Text style={[S.h2,{textAlign:'center'}]}>{v.roundsDone >= total ? 'Circuito completato' : 'Circuito terminato'}</Text>
+        <Text style={[S.muted,{fontWeight:'800'}]}>{v.roundsDone} round · {fmt(v.elapsed)}</Text>
+      </>}
+      {!!v.paused && <Text style={[S.tiny,{color:C.warnText, marginTop:4}]}>IN PAUSA</Text>}
+    </View>
+    {v.phase === 'work' && st && nxSt && <Text style={[S.tiny,{textAlign:'center', marginBottom:4}]}>Poi: {nx?.station === 0 ? `recupero e round ${nx.round+1} · ` : ''}{nxSt.name}</Text>}
+
+    {/* comandi */}
+    {v.phase === 'ready' && <Btn icon="play" text="Via! Avvia il circuito" onPress={onStart} />}
+    {(v.phase === 'pre' || v.phase === 'work' || v.phase === 'rest') && <View style={S.rowNoWrap}>
+      <Btn variant="secondary" icon="play-back" onPress={onBack} />
+      {v.paused ? <Btn variant="secondary" icon="play" onPress={onResume} /> : <Btn variant="secondary" icon="pause" onPress={onPause} />}
+      <Btn flex icon={v.phase === 'rest' || v.phase === 'pre' ? 'play-skip-forward' : 'checkmark'} text={v.phase === 'rest' ? 'Salta recupero' : v.phase === 'pre' ? 'Parti ora' : st?.kind === 'time' ? 'Avanti' : 'Fatto'} onPress={onDone} />
+    </View>}
+    {(v.phase === 'work' || v.phase === 'rest') && <TouchableOpacity onPress={onFinish} hitSlop={8}><Text style={[S.tiny,{textAlign:'center', marginTop:8, color:C.accent}]}>Termina il circuito qui e registra {v.roundsDone} round</Text></TouchableOpacity>}
+    {v.phase === 'done' && <Btn variant="ghost" icon="refresh" text="Rifai il circuito" onPress={onReset} />}
+
+    {/* pausa tra stazioni */}
+    {(v.phase === 'ready' || v.phase === 'done') && <View style={{flexDirection:'row', flexWrap:'wrap', alignItems:'center', gap:6, marginTop:10}}>
+      <Text style={[S.tiny,{width:'100%'}]}>Pausa tra una stazione e l’altra</Text>
+      {[0,10,15,20,30].map(sec=><TouchableOpacity key={sec} onPress={()=>onStationRest(sec)} style={[S.chip,{paddingHorizontal:9, paddingVertical:6, marginRight:0}, plan.restStations === sec && {borderColor:C.accent, backgroundColor:C.accentDim}]}><Text style={S.chipText}>{sec ? `${sec}″` : 'no'}</Text></TouchableOpacity>)}
+    </View>}
+
+    {/* stazioni con spiegazione */}
+    <Text style={[S.sectionSub,{marginTop:12}]}>Stazioni · tocca per vedere come si fa</Text>
+    {plan.stations.map((m:any, i:number)=>{ const on = v.phase === 'work' && st?.index === i; const isOpen = open === i; const how = stationHowTo(m); const swap = circuitStationIssue(m.name, m.weight);
+      const asBlock = {exerciseName:m.name, equipmentName:m.weight};
+      return <View key={i} style={[{borderRadius:12, marginTop:6, paddingHorizontal:6, paddingVertical:4, borderWidth:1, borderColor: on ? C.accent : C.border}, on && {backgroundColor:C.accentDim}]}>
+        <TouchableOpacity onPress={()=>setOpen(isOpen ? -1 : i)} style={[S.exRow,{paddingVertical:4, alignItems:'center', borderBottomWidth:0}]}>
+          <View style={[S.exPlaceholder,{width:48,height:48,overflow:'hidden'}]}><FigureStill block={asBlock} /></View>
+          <View style={{flex:1}}>
+            <Text style={[S.itemTitle, on && {color:C.accent}]}>{i+1}. {m.name}</Text>
+            <Text style={S.tiny}>{targetText(m)}{m.weight ? ` · ${m.weight}` : ''}</Text>
+            {!!swap && <Text style={[S.tiny,{color:C.warnText}]}>⚠ Su macchina: in circuito rompe il ritmo</Text>}
+          </View>
+          <Icon name={isOpen ? 'chevron-up' : 'chevron-down'} color={C.accent} />
+        </TouchableOpacity>
+        {isOpen && <View style={{paddingBottom:8}}>
+          {how ? <Text style={[S.body,{marginTop:4}]}>{how}</Text> : <Text style={S.muted}>Nessuna spiegazione nella scheda: guarda l’animazione o il video.</Text>}
+          {!!m.notes && txt(m.notes).trim() !== how && <Text style={[S.tiny,{marginTop:4}]}>Nota: {m.notes}</Text>}
+          <HowTo block={asBlock} />
+          {toArray(m.alternatives).length > 0 && <Text style={[S.tiny,{marginTop:6}]}>Alternative: {toArray(m.alternatives).join(' · ')}</Text>}
+          {!!swap && <View style={{marginTop:8}}>
+            <Text style={[S.tiny,{color:C.warnText}]}>In un circuito si passa da una stazione all’altra senza fermarsi: una macchina o un cavo da regolare (o occupato) spezza il ritmo.</Text>
+            <Btn small icon="swap-horizontal" text={`Sostituisci con ${swap}`} onPress={()=>onSwap(i, swap)} style={{marginTop:6}} />
+          </View>}
+          <TouchableOpacity onPress={()=>onShowMove(m)}><Text style={[S.linkText,{marginTop:6}]}>Scheda completa e video ›</Text></TouchableOpacity>
+        </View>}
+      </View>; })}
   </View>;
 }
 
