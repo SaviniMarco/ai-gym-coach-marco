@@ -233,18 +233,19 @@ test('superset guidati: alterna A/B e recupera a fine giro', () => {
 });
 
 import { weeklyReport } from '../src/logic.ts';
+import { recordFor } from '../src/logic.ts';
 test('scarico automatico dopo 3 sedute senza progressi, poi si riparte', () => {
   const s = (d:string, w:number, r:number) => ({kind:'exercise', exerciseId:'x', exercise:'Chest', date:d, targetReps:'8-10', trackingMode:'weight_reps', log:[{weightKg:w, reps:r, done:true, setType:'work'}]});
   const h = [s('2026-11-01',60,8), s('2026-11-04',60,7), s('2026-11-07',60,7), s('2026-11-10',60,6)];
   const r = rebuildRecords(h);
-  assert.equal(r.x.deload, true);
-  assert.equal(r.x.nextSuggestedWeight, '54');
+  assert.equal(recordFor({id:'x', exerciseName:'Chest', reps:'8-10'}, r).deload, true);
+  assert.equal(recordFor({id:'x', exerciseName:'Chest', reps:'8-10'}, r).nextSuggestedWeight, '54');
   // dopo la seduta di scarico non scatta di nuovo
   const r2 = rebuildRecords([...h, s('2026-11-13',54,10)]);
-  assert.ok(!r2.x.deload);
+  assert.ok(!recordFor({id:'x', exerciseName:'Chest', reps:'8-10'}, r2).deload);
   // chi progredisce non va in scarico
   const r3 = rebuildRecords([s('2026-11-01',60,8), s('2026-11-04',60,9), s('2026-11-07',62.5,8), s('2026-11-10',62.5,9)]);
-  assert.ok(!r3.x.deload);
+  assert.ok(!recordFor({id:'x', exerciseName:'Chest', reps:'8-10'}, r3).deload);
 });
 
 test('report settimanale: confronto con la settimana prima', () => {

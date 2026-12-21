@@ -13,13 +13,15 @@ import { BUILTIN_EXERCISES, DEFAULT_SETTINGS, EMPTY_REQUEST, LIBRARY_FILTERS, VE
 import {
   addDays, bestSetSummary, computeRecord, dateFromKey, defaultLogFor, estimate1RM, exerciseEntry, exerciseKey, flattenBlocks, fmt,
   formatDate, isWorkSet, localDateKey, logVolume, mergeHistory, migrateState, mondayKey, mondayOf, normalizeBundle, normalizeExercise,
-  num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, serializeSet, setDistanceValue, setDurationValue,
+  num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, memoryKey, serializeSet, setDistanceValue, setDurationValue,
   setRepsValue, setRoundsValue, setWeightValue, suggestedWeightFor, toArray, todayKey, trackingLabel, txt, warmupList, weekdayShort,
   workoutVolume, flattenBlocksAll, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, programEnv
 } from '../logic';
 import * as Store from '../storage';
 import { wodBestText } from '../wod';
 import { renderRunStats } from './run';
+import { BodyPanel } from './body';
+import { TrendsPanel } from './trends';
 import { cancelRestEnd, scheduleRestEnd } from '../notify';
 import { say, setVoiceEnabled, spokenSet } from '../voice';
 import { GYM_GROUPS, GYM_ITEMS, gymSummary, isAvailable, isOn, CATALOG, CATALOG_BRAND_NAMES, CATALOG_CATEGORIES, searchCatalog, selectedCount } from '../gym';
@@ -60,7 +62,7 @@ export function renderReport(ctx:any, ...args:any[]):any {
 }
 
 export function renderProgress(ctx:any, ...args:any[]):any {
-  const {progressTab, setProgressTab, requestEnv, showAll, setShowAll, exportHistoryForAI, addProgressPhoto, bodyMetrics, calendar, deleteWorkout, editWorkout, expanded, envHistory: history, library, manualDraft, metricDraft, progressPhotos, records, renderReport, repeatWorkout, reportWeek, saveMetric, setBodyMetrics, setExpanded, setManualDraft, setMetricDraft, setProgressPhotos, setReportWeek, setSheet, settings, startManualWorkout, streak, workouts, historyFilter, setHistoryFilter, bundle, env, envProgramIdx, selectEnv, setSettings} = ctx;
+  const {progressTab, setProgressTab, requestEnv, showAll, setShowAll, exportHistoryForAI, calendar, deleteWorkout, editWorkout, expanded, envHistory: history, library, manualDraft, records, renderReport, repeatWorkout, reportWeek, setExpanded, setManualDraft, setReportWeek, setSheet, settings, startManualWorkout, streak, workouts, historyFilter, setHistoryFilter, bundle, env, envProgramIdx, selectEnv, setSettings} = ctx;
   return ((function renderProgress() {
     const cutoff = Date.now() - 30*86400000;
     const last30 = workouts.filter((w:any)=>new Date(w.date).getTime() >= cutoff);
@@ -73,10 +75,9 @@ export function renderProgress(ctx:any, ...args:any[]):any {
     });
     const muscleData = Object.entries(muscle).sort((a:any,b:any)=>b[1]-a[1]).slice(0,10).map(([label,value]:any)=>({label, value, display:String(value)}));
     const recs = Object.entries(records).map(([id,r]:any)=>({id, ...r})).sort((a:any,b:any)=>(b.estimated1RM||b.bestDurationSec||0)-(a.estimated1RM||a.bestDurationSec||0));
-    const weightSeries = bodyMetrics.filter((m:any)=>parseWeight(m.weight)).slice(0,10).reverse().map((m:any)=>{ const d = new Date(m.date); return {label:`${d.getDate()}/${d.getMonth()+1}`, value:parseWeight(m.weight), display:String(parseWeight(m.weight))}; });
   
     const isRun = env === 'corsa';
-    const sections = isRun ? [{value:'riepilogo', label:'Corse'}, {value:'corpo', label:'Corpo'}] : [{value:'riepilogo', label:'Riepilogo'}, {value:'record', label:'Record'}, {value:'storico', label:'Storico'}, {value:'corpo', label:'Corpo'}];
+    const sections = isRun ? [{value:'riepilogo', label:'Corse'}, {value:'corpo', label:'Corpo'}] : [{value:'riepilogo', label:'Riepilogo'}, {value:'grafici', label:'Grafici'}, {value:'record', label:'Record'}, {value:'storico', label:'Storico'}, {value:'corpo', label:'Corpo'}];
     const sec = sections.some(x=>x.value === progressTab) ? progressTab : 'riepilogo';
     const envPrograms = envProgramIdx.map((i:number)=>bundle.programs[i]);
     const histProgram = envPrograms.find((p:any)=>p.id === historyFilter);
@@ -122,11 +123,12 @@ export function renderProgress(ctx:any, ...args:any[]):any {
         </View>
       </Card>
       </>}
+      {sec === 'grafici' && <TrendsPanel ctx={ctx} />}
       {sec === 'record' && <>
       <Card title="Record personali">
         {!recs.length && <Text style={S.muted}>I record compariranno dopo i primi allenamenti.</Text>}
         {(showAll.recs ? recs : recs.slice(0,25)).map((r:any)=>{
-          const ex = library.find((b:any)=>exerciseKey(b) === r.id) || {id:r.id, exerciseName:r.exerciseName || r.id, tracking:{mode:r.trackingMode}};
+          const ex = library.find((b:any)=>memoryKey(b) === r.id) || {id:toArray(r.ids)[0] || r.id, exerciseName:r.exerciseName || r.id, tracking:{mode:r.trackingMode}};
           const line = r.trackingMode === 'weight_reps' ? `${r.bestWeight} kg · 1RM ${r.estimated1RM} kg · ultima ${r.lastWeight}×${r.lastReps}`
             : r.trackingMode === 'reps' ? `max ${r.bestReps} rip.`
             : r.trackingMode === 'duration' ? `max ${fmt(r.bestDurationSec)}`
@@ -188,36 +190,7 @@ export function renderProgress(ctx:any, ...args:any[]):any {
   
       </>}
       {sec === 'corpo' && <>
-      <Card title="Corpo">
-        {weightSeries.length > 1 && <><Text style={S.label}>Peso (kg)</Text><ColumnChart data={weightSeries} height={100} /></>}
-        <View style={{flexDirection:'row',gap:8}}>
-          <Field style={{flex:1}} label="Peso kg" numeric value={metricDraft.weight} onChange={(v:string)=>setMetricDraft({...metricDraft,weight:v})} />
-          <Field style={{flex:1}} label="Vita cm" numeric value={metricDraft.waist} onChange={(v:string)=>setMetricDraft({...metricDraft,waist:v})} />
-        </View>
-        <View style={{flexDirection:'row',gap:8}}>
-          <Field style={{flex:1}} label="Torace cm" numeric value={metricDraft.chest} onChange={(v:string)=>setMetricDraft({...metricDraft,chest:v})} />
-          <Field style={{flex:1}} label="Braccio cm" numeric value={metricDraft.arm} onChange={(v:string)=>setMetricDraft({...metricDraft,arm:v})} />
-        </View>
-        <Field label="Nota" value={metricDraft.note} onChange={(v:string)=>setMetricDraft({...metricDraft,note:v})} />
-        <View style={S.row}><Btn flex icon="save-outline" text="Salva misure" onPress={saveMetric} /></View>
-        {bodyMetrics.slice(0,6).map((m:any)=><View key={m.id} style={[S.between,{paddingVertical:8,borderBottomWidth:1,borderBottomColor:C.border}]}>
-          <View style={{flex:1}}><Text style={S.itemTitle}>{formatDate(m.date)}</Text><Text style={S.muted}>{[m.weight && `${m.weight} kg`, m.waist && `vita ${m.waist}`, m.chest && `torace ${m.chest}`, m.arm && `braccio ${m.arm}`, m.note].filter(Boolean).join(' · ')}</Text></View>
-          <TouchableOpacity onPress={()=>setBodyMetrics(x=>x.filter((y:any)=>y.id!==m.id))} hitSlop={8}><Icon name="trash-outline" color={C.danger} /></TouchableOpacity>
-        </View>)}
-      </Card>
-  
-      <Card title="Foto progressi" right={<Btn small variant="secondary" icon="add" text="Foto" onPress={addProgressPhoto} />}>
-        {!progressPhotos.length && <Text style={S.muted}>Le foto restano sul telefono e, se hai collegato una cartella, vengono copiate anche lì in automatico.</Text>}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          {progressPhotos.map((p:any)=><View key={p.id} style={{marginRight:10,alignItems:'center'}}>
-            <Image source={{uri:p.uri}} style={S.photo} />
-            <View style={[S.between,{width:120,marginTop:4}]}>
-              <Text style={S.tiny}>{formatDate(p.date).slice(4)}</Text>
-              <TouchableOpacity hitSlop={8} onPress={()=>Alert.alert('Eliminare foto?', '', [{text:'Annulla', style:'cancel'}, {text:'Elimina', style:'destructive', onPress:()=>{ setProgressPhotos(x=>x.filter((y:any)=>y.id!==p.id)); Store.deletePhoto(p.uri); }}])}><Icon name="trash-outline" size={16} color={C.danger} /></TouchableOpacity>
-            </View>
-          </View>)}
-        </ScrollView>
-      </Card>
+      <BodyPanel ctx={ctx} />
       </>}
     </View>;
   }) as any)(...args);

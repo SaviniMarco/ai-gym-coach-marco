@@ -346,6 +346,48 @@ export function estimate1RM(weight:any, reps:any) {
 }
 
 export function exerciseKey(ex:any) { return txt(ex?.baseExerciseId || ex?.exerciseId || ex?.id); }
+
+// ---------- Memoria degli esercizi ----------
+/** Id assegnati in base alla posizione nella scheda ("p1-d1-ex-2-alt-1"): due schede diverse possono averli uguali per esercizi diversi. */
+export function isPositionalId(id:any) { return /^p\d+-d\d+-/.test(txt(id)); }
+/**
+ * Chiave della memoria: lo stesso esercizio (stesso nome) ha un solo storico, in qualunque scheda, giorno
+ * o alternativa si trovi. WOD e circuiti restano legati al loro id: "AMRAP 12" cambia contenuto da scheda a scheda.
+ */
+export function memoryKey(ex:any) {
+  const mode = txt(ex?.tracking?.mode || ex?.trackingMode);
+  const id = exerciseKey(ex);
+  if (ex?.wod || mode === 'rounds_time') return id;
+  const name = txt(ex?.exerciseName || ex?.exercise).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  return name ? `n:${name}` : id;
+}
+const rangeKey = (reps:any) => { const r = repRange(reps); return r ? `${r.low}-${r.high}` : ''; };
+const repsOf = (ex:any) => ex?.targetReps ?? ex?.reps;
+
+/** Record di un esercizio: per nome; se è stato rinominato, per id (mai per id di posizione). */
+export function recordFor(ex:any, records:any):any {
+  if (!ex || !records) return null;
+  const id = exerciseKey(ex);
+  return records[memoryKey(ex)] || (id && !isPositionalId(id) ? records[id] || Object.values(records).find((r:any)=>toArray(r?.ids).includes(id)) : null) || null;
+}
+/** Voci di storico di un esercizio (stesso ordine dello storico: dalla più recente). */
+export function entriesFor(ex:any, history:any[]):any[] {
+  const list = toArray(history).filter((h:any)=>h?.kind === 'exercise' && toArray(h.log).length);
+  const key = memoryKey(ex); const same = list.filter((h:any)=>memoryKey(h) === key);
+  if (same.length) return same;
+  const id = exerciseKey(ex);
+  return id && !isPositionalId(id) ? list.filter((h:any)=>exerciseKey(h) === id) : [];
+}
+/** Serie dell'ultima volta: a parità di esercizio, prima quella con lo stesso range di ripetizioni (il giorno pesante non suggerisce i kg a quello leggero). */
+export function previousLogOf(ex:any, history:any[]):any[] {
+  const list = entriesFor(ex, history); const k = rangeKey(repsOf(ex));
+  return ((k && list.find((h:any)=>rangeKey(h.targetReps) === k)) || list[0])?.log || [];
+}
+/** Parte del record che guida il peso suggerito: stesso range di ripetizioni se c'è, altrimenti l'ultima volta. */
+function loadRecord(block:any, records:any) {
+  const rec = recordFor(block, records); const k = rangeKey(repsOf(block));
+  return (k && rec?.ranges?.[k]) || rec;
+}
 export function flattenBlocks(program:any):any[] { return toArray(program?.days).reduce((acc:any[], d:any)=>acc.concat(toArray(d.blocks)), []); }
 
 function roundHalf(n:number) { return Math.round(n*2)/2; }
@@ -447,29 +489,41 @@ export function sessionE1RM(log:any[]) {
 export function rebuildRecords(history:any[]) {
   const out:any = {};
   const scores:any = {};
+  const step = (h:any, prev:any, scoreKey:string) => {
+    const mode = txt(h.trackingMode || h.log?.[0]?.trackingMode, 'weight_reps');
+    const ex = {tracking:{mode}, type:h.type, wod:h.wod, log:h.log, reps:h.targetReps, targetWeight:'', exerciseName:h.exercise, date:h.date};
+    const rec:any = computeRecord(ex, prev);
+    if (mode === 'weight_reps') {
+      const list = prev?.deload ? [] : (scores[scoreKey] || []); // la seduta di scarico azzera la finestra
+      const sc = sessionE1RM(h.log);
+      if (sc > 0 && !prev?.deload) list.push(sc);
+      scores[scoreKey] = list;
+      if (list.length >= 4) {
+        const base = list[list.length-4], last3 = list.slice(-3);
+        if (Math.max(...last3) <= base && last3[2] < base && rec.lastWeight) {
+          rec.deload = true;
+          rec.nextSuggestedWeight = String(Math.round(rec.lastWeight*0.9*2)/2);
+          rec.reason = 'fermo da 3 sedute: scarico −10% per una seduta, poi riparti';
+        }
+      }
+    }
+    return rec;
+  };
   toArray(history)
     .filter((h:any)=>h?.kind === 'exercise' && toArray(h.log).length)
     .sort((a:any,b:any)=>new Date(a.date||0).getTime() - new Date(b.date||0).getTime())
     .forEach((h:any)=>{
-      const key = exerciseKey(h);
+      const key = memoryKey(h);
       if (!key) return;
-      const mode = txt(h.trackingMode || h.log?.[0]?.trackingMode, 'weight_reps');
-      const ex = {tracking:{mode}, type:h.type, wod:h.wod, log:h.log, reps:h.targetReps, targetWeight:'', exerciseName:h.exercise, date:h.date};
-      const prev = out[key];
-      const rec:any = computeRecord(ex, prev);
-      if (mode === 'weight_reps') {
-        const list = prev?.deload ? [] : (scores[key] || []); // la seduta di scarico azzera la finestra
-        const sc = sessionE1RM(h.log);
-        if (sc > 0 && !prev?.deload) list.push(sc);
-        scores[key] = list;
-        if (list.length >= 4) {
-          const base = list[list.length-4], last3 = list.slice(-3);
-          if (Math.max(...last3) <= base && last3[2] < base && rec.lastWeight) {
-            rec.deload = true;
-            rec.nextSuggestedWeight = String(Math.round(rec.lastWeight*0.9*2)/2);
-            rec.reason = 'fermo da 3 sedute: scarico −10% per una seduta, poi riparti';
-          }
-        }
+      const prev = out[key]; const rk = rangeKey(h.targetReps);
+      const rec:any = step(h, prev, key);
+      rec.ids = Array.from(new Set([...toArray(prev?.ids), exerciseKey(h)])).filter((x:any)=>x && !isPositionalId(x));
+      rec.ranges = {...(prev?.ranges || {})};
+      if (rk) {
+        // carichi e scarico si valutano a parità di ripetizioni
+        const r = step(h, prev?.ranges?.[rk], `${key}|${rk}`);
+        rec.ranges[rk] = r;
+        rec.deload = r.deload; rec.nextSuggestedWeight = r.nextSuggestedWeight; rec.reason = r.reason;
       }
       out[key] = rec;
     });
@@ -524,7 +578,7 @@ export function prList(exerciseName:string, rec:any) {
  * Eccezione: durante una seduta di scarico automatico vale il peso di scarico (−10%).
  */
 export function suggestedWeightFor(block:any, records:any) {
-  const rec = records?.[exerciseKey(block)];
+  const rec = loadRecord(block, records);
   if (rec?.deload && rec?.nextSuggestedWeight) return numericString(rec.nextSuggestedWeight);
   return numericString(rec?.lastWeight || block?.targetWeight);
 }
@@ -534,7 +588,7 @@ export function missingWeight(block:any) {
 }
 /** Peso della serie i: quello della stessa serie l'ultima volta, poi l'ultimo peso usato, poi la scheda. */
 export function setWeightHint(block:any, records:any, previousLog:any[], i:number) {
-  const rec = records?.[exerciseKey(block)];
+  const rec = loadRecord(block, records);
   if (rec?.deload && rec?.nextSuggestedWeight) return numericString(rec.nextSuggestedWeight);
   const prevWork = toArray(previousLog).filter((x:any)=>x?.setType !== 'warmup' && setWeightValue(x) > 0);
   const p = prevWork[i] || prevWork[prevWork.length-1];
@@ -901,6 +955,11 @@ export function migrateState(saved:any) {
     // v17: allenamento guidato della corsa (obiettivo o ripetute)
     plan: ar.plan && typeof ar.plan === 'object' ? ar.plan : null, progress: ar.progress && Number.isFinite(Number(ar.progress.i)) ? {...ar.progress, laps: toArray(ar.progress.laps)} : null} : null;
 
+  // v17: check del fisico. Id e data sempre presenti, ordine dal più recente, foto con la posa ('' = scattata prima)
+  const bodyMetrics = sortByDateDesc(toArray(s.bodyMetrics).filter((m:any)=>m && typeof m === 'object').map((m:any,i:number)=>({
+    ...m, id: txt(m.id) || `metric-${m.date || 'nodate'}-${i}`, date: Number.isFinite(new Date(m.date).getTime()) && m.date ? m.date : txt(s.savedAt) || new Date().toISOString()})));
+  const progressPhotos = toArray(s.progressPhotos).filter((p:any)=>p && typeof p === 'object').map((p:any)=>({...p, pose: txt(p.pose)}));
+
   return {
     ...s,
     activeRun,
@@ -910,8 +969,8 @@ export function migrateState(saved:any) {
     bundle,
     history: sortByDateDesc(history),
     calendar: s.calendar && typeof s.calendar === 'object' ? s.calendar : {},
-    bodyMetrics: toArray(s.bodyMetrics),
-    progressPhotos: toArray(s.progressPhotos)
+    bodyMetrics,
+    progressPhotos
   };
 }
 
@@ -1127,7 +1186,7 @@ export function historyForAI(history:any[], opts:any = {}) {
 
   // andamento per esercizio (dal più vecchio al più recente)
   const byEx = new Map<string, any[]>();
-  entries.forEach((e:any)=>{ const k = txt(e.exerciseId || e.exercise).toLowerCase(); if (!byEx.has(k)) byEx.set(k, []); byEx.get(k)!.push(e); });
+  entries.forEach((e:any)=>{ const k = memoryKey(e); if (!byEx.has(k)) byEx.set(k, []); byEx.get(k)!.push(e); });
   const exercises = Array.from(byEx.values()).map((list:any[])=>{
     const chron = [...list].reverse();
     const mode = txt(chron[chron.length-1].trackingMode, 'weight_reps');

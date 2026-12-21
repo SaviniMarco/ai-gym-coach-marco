@@ -13,7 +13,7 @@ import { BUILTIN_EXERCISES, DEFAULT_SETTINGS, EMPTY_REQUEST, LIBRARY_FILTERS, VE
 import {
   addDays, bestSetSummary, computeRecord, dateFromKey, defaultLogFor, estimate1RM, exerciseEntry, exerciseKey, flattenBlocks, fmt,
   formatDate, isWorkSet, localDateKey, logVolume, mergeHistory, migrateState, mondayKey, mondayOf, normalizeBundle, normalizeExercise,
-  num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, serializeSet, setDistanceValue, setDurationValue,
+  num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, recordFor, serializeSet, setDistanceValue, setDurationValue,
   setRepsValue, setRoundsValue, setWeightValue, suggestedWeightFor, toArray, todayKey, trackingLabel, txt, warmupList, weekdayShort,
   workoutVolume, flattenBlocksAll, nextExerciseIndex, skippedBefore, setClockView, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, programEnv
 } from '../logic';
@@ -55,8 +55,8 @@ export function renderLive(ctx:any, ...args:any[]):any {
     </Card></View>;
   
     const ex = live;
-    const rec = ex ? records[exerciseKey(ex)] : null;
-    const prevLog = ex ? previousLogFor(exerciseKey(ex)) : [];
+    const rec = ex ? recordFor(ex, records) : null;
+    const prevLog = ex ? previousLogFor(ex) : [];
     const prevWork = toArray(prevLog).filter((x:any)=>x.setType !== 'warmup');
     const exDone = ex && toArray(ex.log).length > 0 && toArray(ex.log).every((x:any)=>x.done);
     const isLast = currentIndex >= activeWorkout.blocks.length - 1;
