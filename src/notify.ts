@@ -46,3 +46,28 @@ export async function cancelRestEnd() {
   const id = scheduledId; scheduledId = null;
   if (id) { try { await Notifications.cancelScheduledNotificationAsync(id); } catch {} }
 }
+
+// ---------- WOD: avvisi programmati (minuti dell'EMOM, fine AMRAP, time cap) ----------
+let wodIds:string[] = [];
+let wodRun = 0; // annulla una programmazione ancora in corso quando ne parte un'altra
+export async function scheduleWodCues(cues:{seconds:number, title:string, body:string}[]) {
+  await cancelWodCues();
+  const mine = ++wodRun; const t0 = Date.now();
+  if (!cues.length || !(await setup())) return;
+  for (const c of cues) {
+    if (mine !== wodRun) return;
+    const sec = Math.round(c.seconds - (Date.now() - t0) / 1000); if (sec < 1) continue;
+    try {
+      const id = await Notifications.scheduleNotificationAsync({
+        content:{title:c.title, body:c.body, sound:'default'},
+        trigger:{type:Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds:sec, channelId:CHANNEL}
+      });
+      if (mine !== wodRun) { Notifications.cancelScheduledNotificationAsync(id).catch(()=>null); return; }
+      wodIds.push(id);
+    } catch {}
+  }
+}
+export async function cancelWodCues() {
+  wodRun++; const ids = wodIds; wodIds = [];
+  for (const id of ids) { try { await Notifications.cancelScheduledNotificationAsync(id); } catch {} }
+}

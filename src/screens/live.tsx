@@ -25,6 +25,7 @@ import { prefetchAll, setImageCacheEnabled } from '../imagecache';
 import { catalogImageFor } from '../equipment';
 import { demoFrames } from '../demos';
 import { circuitPlan, isGuidedCircuit } from '../circuit';
+import { wodBestText } from '../wod';
 import { ACCENTS, BACKGROUNDS, C, S, applyTheme, isValidHex } from '../theme';
 import {
   CircuitPanel, SetClockPanel, wodElapsed, WodPanel, BarList, Btn, Card, Chip, ChipRow, Collapsible, ColumnChart, Empty, HowTo, ExerciseCard, SetTable, TechSheet, VideoButtons, ExerciseImage, Field, Icon, Kpi, MuscleChips, RestBar,
@@ -49,6 +50,7 @@ export function renderLive(ctx:any, ...args:any[]):any {
           <View style={S.between}><View style={{flex:1}}>{isNext && <Text style={[S.tiny,{color:C.accent}]}>PROSSIMO{next?.last ? ` · ultimo fatto: ${next.last.dayName}` : ''}</Text>}<Text style={S.itemTitle}>{d.name}</Text><Text style={S.muted}>{toArray(d.blocks).length} esercizi</Text></View><Icon name="play-circle" size={30} color={C.accent} /></View>
         </TouchableOpacity>; })}
       </>}
+      {env === 'crossfit' && <View style={S.row}><Btn flex icon="timer-outline" text="WOD e timer" onPress={()=>setSheet({type:'wod'})} /></View>}
       <View style={S.row}><Btn flex variant="secondary" icon="flash-outline" text="Allenamento libero" onPress={startFreeWorkout} /></View>
     </Card></View>;
   
@@ -100,6 +102,7 @@ export function renderLive(ctx:any, ...args:any[]):any {
             <Text style={[S.jumpText, i===currentIndex && S.jumpTextActive]} numberOfLines={1}>{i+1}. {b.exerciseName}</Text>
           </TouchableOpacity>; })}
         <TouchableOpacity onPress={()=>setSheet({type:'picker', action:'add'})} style={S.jump}><Icon name="add" size={16} color={C.accent} /><Text style={S.jumpText}>Esercizio</Text></TouchableOpacity>
+        {env === 'crossfit' && <TouchableOpacity onPress={()=>setSheet({type:'wod'})} style={S.jump}><Icon name="timer-outline" size={16} color={C.accent} /><Text style={S.jumpText}>WOD</Text></TouchableOpacity>}
       </ScrollView>
   
       {skipped.length > 0 && <Warn icon="return-up-back" text={`Saltati: ${skipped.map((k:number)=>activeWorkout.blocks[k].exerciseName).join(', ')}. Finito questo esercizio, "Succ." ti riporta lì.`} />}
@@ -125,19 +128,19 @@ export function renderLive(ctx:any, ...args:any[]):any {
           </View> : null; })()}
   
         {guided ? null :
-        <View style={[S.targetBox,{flexDirection:'row',flexWrap:'wrap',gap:14}]}>
+        ex.wod ? null : <View style={[S.targetBox,{flexDirection:'row',flexWrap:'wrap',gap:14}]}>
           <View><Text style={S.tiny}>OBIETTIVO</Text><Text style={S.itemTitle}>{ex.sets} × {ex.reps || '—'}</Text></View>
           {num(ex.restSeconds, 0) > 0 && <View><Text style={S.tiny}>RECUPERO</Text><Text style={S.itemTitle}>{ex.restSeconds}s</Text></View>}
           {mode==='weight_reps' && !!rec?.nextSuggestedWeight && <TouchableOpacity onPress={()=>applySuggested(rec.nextSuggestedWeight)} hitSlop={10} accessibilityLabel={`Usa ${rec.nextSuggestedWeight} kg in tutte le serie`}><Text style={S.tiny}>SUGGERITO</Text><Text style={[S.itemTitle,{color:C.accent,textDecorationLine:'underline'}]}>{rec.nextSuggestedWeight} kg</Text></TouchableOpacity>}
           {mode==='weight_reps' && !!rec?.bestWeight && <View><Text style={S.tiny}>RECORD</Text><Text style={S.itemTitle}>{rec.bestWeight} kg</Text></View>}
-          {mode!=='weight_reps' && !!rec && <View><Text style={S.tiny}>MIGLIORE</Text><Text style={S.itemTitle}>{mode==='duration' ? fmt(rec.bestDurationSec) : mode==='distance_time' ? `${rec.bestDistanceKm} km` : mode==='reps' ? rec.bestReps : rec.bestRounds}</Text></View>}
+          {mode!=='weight_reps' && !!rec && !ex.wod && <View><Text style={S.tiny}>MIGLIORE</Text><Text style={S.itemTitle}>{mode==='duration' ? fmt(rec.bestDurationSec) : mode==='distance_time' ? `${rec.bestDistanceKm} km` : mode==='reps' ? rec.bestReps : rec.bestRounds}</Text></View>}
         </View>}
         {mode==='weight_reps' && !!rec?.reason && !rec?.deload && <Text style={[S.tiny,{marginTop:4}]}>{rec.reason}</Text>}
         {mode==='weight_reps' && rec?.deload && <Warn icon="trending-down" text={`Scarico: ${rec.reason}. Peso suggerito ${rec.nextSuggestedWeight} kg.`} />}
   
         {guided && <CircuitPanel lastText={prevWork[0] ? `${setRoundsValue(prevWork[0])} round in ${fmt(setDurationValue(prevWork[0]))}` : ''} block={ex} run={circuitRunOf(ex)} onStart={circuitStartRun} onDone={circuitDone} onBack={circuitBackStep} onPause={circuitPauseRun} onResume={circuitResumeRun}
           onSync={circuitSyncRun} onFinish={circuitFinishRun} onReset={circuitReset} onShowMove={showMove} onSwap={circuitSwap} onStationRest={circuitStationRest} />}
-        {!!ex.wod && !guided && <WodPanel block={ex} run={wodRunOf(ex)} onStart={wodStart} onPause={wodPause} onReset={wodReset} onRound={wodRound} onExtra={wodExtra} onFinish={wodFinish} onShowMove={showMove} />}
+        {!!ex.wod && !guided && <WodPanel lastText={txt(prevWork[0]?.note) || (prevWork[0] ? `${setRoundsValue(prevWork[0])} round in ${fmt(setDurationValue(prevWork[0]))}` : '')} bestText={wodBestText(rec, ex.wod.format)} block={ex} run={wodRunOf(ex)} onStart={wodStart} onPause={wodPause} onReset={wodReset} onRound={wodRound} onExtra={wodExtra} onFinish={wodFinish} onShowMove={showMove} />}
         {!!ex.wod && !guided && <Text style={[S.tiny,{marginTop:10}]}>Punteggio registrato (modificabile):</Text>}
         {timedMode && clockHere && <SetClockPanel clock={setClock} view={clockView} onPause={pauseClock} onResume={resumeClock} onAdd={addClock} onStop={()=>stopSetClock(true)} onCancel={cancelClock} />}
         {timedMode && !setClock && nextTimed >= 0 && <Btn icon="stopwatch-outline" style={{marginTop:12}} text={`Avvia timer · serie ${nextTimed+1}${nextTarget ? ` · ${fmt(nextTarget)}` : ' (cronometro)'}`} onPress={()=>startSetClock(nextTimed)} />}

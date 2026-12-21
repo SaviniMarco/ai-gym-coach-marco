@@ -780,3 +780,74 @@ test('import "Sostituisci": cambia solo le schede dello stesso ambiente', () => 
   assert.notEqual(r.bundle.programs[1].id, 'c1'); assert.equal(r.index, 1); assert.equal(r.removed, 1);
   assert.equal(replaceProgramsSameEnv(null, {programs:[{id:'a', days:[]}]}).index, 0);
 });
+
+// ---------- Corsa guidata e WOD senza scheda ----------
+import { RUN_PRESETS, advanceRun, describeWorkout, movedFrom, normalizeRunPlan, paceAdvice, parseRunImport, runPrs, runStepView, runSteps, skipRunStep, stoppedSince, workPace, workoutSteps } from '../src/runplan.ts';
+import { BENCHMARKS, benchmarkBlock, parseMoves, roundTimes, schemeReps, timerBlock, wodBestText, wodCues, wodResult } from '../src/wod.ts';
+import { prList as prl, serializeSet as ser, wodClock as wclk, formatPace as fpace, currentPace as cpace } from '../src/logic.ts';
+
+test('allenamento di corsa: tratti, avanzamento esatto e recupero finale tolto', () => {
+  const plan = {kind:'workout', workout:{name:'2 × 400', blocks:[{repeat:1, steps:[{kind:'warmup', sec:60}]}, {repeat:2, steps:[{kind:'work', m:400}, {kind:'rest', sec:30}]}, {repeat:1, steps:[{kind:'cooldown', sec:60}]}]}};
+  const steps = runSteps(plan);
+  assert.deepEqual(steps.map(s=>s.kind), ['warmup','work','rest','work','cooldown']);
+  assert.equal(steps[1].label, 'Veloce 1 di 2');
+  // 4 m/s, un punto ogni 7 s: il traguardo cade tra due punti
+  let p:any = null; let prev:any;
+  for (let t = 0; t <= 400; t += 7) { p = advanceRun(steps, p, t, t*4, prev); prev = {sec:t, m:t*4}; }
+  assert.equal(p.i, 5);
+  assert.deepEqual(p.laps.map((l:any)=>[l.sec, l.m]), [[60,240],[100,400],[30,120],[100,400],[60,240]]);
+  assert.equal(fpace(workPace(p.laps)), '4:10');
+  // un solo punto dopo molto tempo (schermo spento) attraversa più tratti
+  assert.equal(advanceRun(steps, null, 200, 800, {sec:0, m:0}).i, 3);
+  const sk = skipRunStep(steps, {i:1, t0:60, d0:200, laps:[]}, 80, 300);
+  assert.equal(sk.i, 2); assert.equal(workPace(sk.laps), 0);
+  assert.equal(runStepView(steps, null, 10, 40).leftText, '0:50');
+});
+test('corsa: allenamenti pronti validi, import AI tollerante, piani non validi scartati', () => {
+  RUN_PRESETS.forEach(w=>{ assert.ok(workoutSteps(w).length); assert.ok(describeWorkout(w)); assert.equal(normalizeRunPlan({kind:'workout', workout:w}).workout!.blocks.length, w.blocks.length); });
+  const l = parseRunImport({allenamenti:[{nome:'Prova', blocchi:[{ripeti:3, passi:[{tipo:'veloce', km:1, passo:'4:30'}, {tipo:'recupero', min:2}]}]}, {nome:'Vuoto'}]}, 1);
+  assert.equal(l.length, 1); assert.equal(l[0].name, 'Prova');
+  assert.deepEqual(l[0].blocks[0], {repeat:3, steps:[{kind:'work', m:1000, paceSec:270}, {kind:'rest', sec:120}]});
+  assert.equal(normalizeRunPlan({kind:'workout'}).kind, 'free');
+  assert.equal(normalizeRunPlan(null).kind, 'free');
+});
+test('corsa: pausa automatica, passo obiettivo e record', () => {
+  const at = (t:number, m:number, acc = 6) => ({t:t*1000, lat:45 + m/111195, lon:9, acc});
+  const still = [at(0,0), at(2,6), ...[4,6,8,10,12,14].map(t=>at(t, 12 + (t % 4)/4))];
+  assert.equal(stoppedSince(still), 4000);
+  assert.equal(stoppedSince(Array.from({length:10}, (_,i)=>at(i*2, i*2.4))), 0); // camminata
+  assert.equal(stoppedSince(still.slice(0, 3)), 0); // segnale perso: non decide
+  assert.equal(movedFrom(at(0,0), at(5,12)), true); assert.equal(movedFrom(at(0,0), at(5,4)), false);
+  assert.equal(paceAdvice(280, 300), 'rallenta'); assert.equal(paceAdvice(310, 300), ''); assert.equal(paceAdvice(320, 300), 'accelera');
+  const before = {best:{1000:{sec:300}}, longest:{km:5}};
+  assert.deepEqual(runPrs({best:{1000:290, 5000:1600}, distanceKm:6}, before, [{m:1000,label:'1 km'},{m:5000,label:'5 km'}]).map(x=>x.type), ['1 km','Più lunga']);
+  const pts = [{t:0,mt:0,lat:45,lon:9,seg:0},{t:1,mt:10,lat:45.0003,lon:9,seg:0}];
+  assert.ok(cpace(pts, 30, 12) > 0); assert.equal(cpace(pts, 30, 40), 0);
+});
+test('EMOM ogni 2 minuti: conta gli intervalli giusti', () => {
+  const wod = timerBlock('emom', {minutes:12, everySec:120}).wod;
+  assert.equal(wclk(wod, 0).minuteLabel, 'Intervallo 1/6'); assert.equal(wclk(wod, 719).interval, 5); assert.equal(wclk(wod, 720).finished, true);
+  assert.equal(wodResult(wod, {}, 720, true).rounds, 6); assert.equal(wodResult(wod, {}, 250, false).rounds, 2);
+  assert.equal(normalizeBundle({programs:[{title:'x', days:[{name:'a', blocks:[{exerciseName:'E', type:'emom', wod}]}]}]}).programs[0].days[0].blocks[0].wod.every, 120);
+  assert.equal(wodCues(wod, 0).length, 6); assert.equal(wodCues(timerBlock('tabata', {}).wod, 0).length, 1);
+});
+test('WOD: risultati, time cap e record', () => {
+  const fran = benchmarkBlock(BENCHMARKS.find(b=>b.id === 'fran')!, 'rx');
+  assert.equal(fran.id, 'wod-fran'); assert.equal(wodResult(fran.wod, {rounds:0}, 312, false).text, '05:12'); assert.equal(wodResult(fran.wod, {}, 312, false).rounds, 3);
+  const cap = wodResult(fran.wod, {rounds:2, extra:4}, 720, true); assert.equal(cap.capped, true); assert.match(cap.text, /TIME CAP · 2 round \+ 4 rip/);
+  const rec = (b:any, r:any, prev:any = null) => computeRecord({...b, log:[ser({set:1, done:true, rounds:String(r.rounds), durationSec:r.durationSec, extraReps:r.extra, capped:r.capped, note:r.text}, b.tracking)]}, prev);
+  const r1 = rec(fran, cap); assert.equal(r1.bestDurationSec, 0);
+  const r2 = rec(fran, wodResult(fran.wod, {}, 400, false), r1), r3 = rec(fran, wodResult(fran.wod, {}, 350, false), r2);
+  assert.equal(r3.prs.duration, true); assert.equal(wodBestText(r3, 'for_time'), '05:50');
+  const cindy = benchmarkBlock(BENCHMARKS.find(b=>b.id === 'cindy')!, 'scalato'); assert.equal(cindy.id, 'wod-cindy-scalato');
+  const a1 = rec(cindy, wodResult(cindy.wod, {rounds:10, extra:3}, 600, false)), a2 = rec(cindy, wodResult(cindy.wod, {rounds:10, extra:8}, 1200, true), a1);
+  assert.equal(a2.prs.rounds, true); assert.equal(a2.prs.duration, false); assert.deepEqual(prl('Cindy', a2).map((x:any)=>x.value), ['10 + 8 rip.']);
+  const a3 = rec(cindy, wodResult(cindy.wod, {rounds:9, extra:20}, 1200, true), a2); assert.equal(a3.prs.rounds, false); assert.equal(wodBestText(a3, 'amrap'), '10 round + 8 rip.');
+});
+test('WOD: movimenti scritti a mano, schema 21-15-9, tempi dei round, ogni movimento spiegato', () => {
+  assert.deepEqual(parseMoves('10 burpee\n200 m corsa\nplank').map(m=>[m.reps, m.exerciseName]), [['10','Burpee'],['200 m','Corsa'],['','Plank']]);
+  assert.equal(schemeReps('21-15-9', '21-15-9', 1), '15'); assert.equal(schemeReps('21-15-9 cal', '21-15-9', 5), '9 cal'); assert.equal(schemeReps('10', '', 1), '10');
+  assert.deepEqual(roundTimes([90, 185]), [90, 95]);
+  assert.equal(timerBlock('amrap', {minutes:10}, '10 burpee').id, timerBlock('amrap', {minutes:10}, '10  Burpee').id);
+  BENCHMARKS.forEach(b=>(['rx','scalato'] as const).forEach(l=>{ const x = benchmarkBlock(b, l); assert.equal(x.tracking.mode, 'rounds_time'); x.circuit.forEach((m:any)=>assert.ok(stationGuide(m.exerciseName), m.exerciseName)); }));
+});

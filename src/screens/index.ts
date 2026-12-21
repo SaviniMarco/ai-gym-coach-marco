@@ -6,4 +6,5 @@ export { renderReport } from './progress';
 export { renderProgress } from './progress';
 export { renderTools } from './tools';
 export { renderSheets } from './sheets';
-export { renderRun, renderRunSheet, renderRunStats } from './run';
+export { renderRun, renderRunSheet, renderRunStats, RunEditor } from './run';
+export { WodSheet } from './wod';

@@ -86,9 +86,14 @@ export async function loadState():Promise<{state:any|null, source:string}> {
 }
 
 /** Scrittura atomica: file temporaneo → sostituzione. Restituisce null se ok, altrimenti il messaggio d'errore. */
-export async function saveState(state:any):Promise<string|null> {
-  const json = JSON.stringify(state);
-  const P = profilePaths();
+let saving:Promise<any> = Promise.resolve();
+export function saveState(state:any):Promise<string|null> {
+  // una scrittura alla volta: due salvataggi vicini non devono contendersi il file temporaneo
+  const json = JSON.stringify(state); const P = profilePaths();
+  const job = saving.then(()=>writeState(json, P)); saving = job.catch(()=>null);
+  return job;
+}
+async function writeState(json:string, P:any):Promise<string|null> {
   let error:string|null = null;
   try {
     await FileSystem.writeAsStringAsync(P.tmp, json);

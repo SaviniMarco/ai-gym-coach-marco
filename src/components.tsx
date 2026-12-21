@@ -3,6 +3,7 @@ import { Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, Scrol
 import { Ionicons } from '@expo/vector-icons';
 import { C, S } from './theme';
 import { addDays, dateFromKey, fmt, formatDate, isPastDateKey, localDateKey, parseDurationInput, toArray, todayKey, trackingLabel, txt, wodClock, wodLabel } from './logic';
+import { roundTimes, schemeReps } from './wod';
 import { say } from './voice';
 import { Vibration } from 'react-native';
 import { EXERCISE_TYPES, TRACKING_MODES } from './data';
@@ -86,6 +87,17 @@ export function Segmented({options, value, onChange, style}:any) {
       style={{flex:1,minHeight:42,borderRadius:10,alignItems:'center',justifyContent:'center',backgroundColor:on ? C.accent : 'transparent'}}>
       <Text numberOfLines={1} style={{fontSize:13,fontWeight:'900',color:on ? C.accentInk : C.textSoft}}>{o.label}</Text>
     </TouchableOpacity>; })}
+  </View>;
+}
+
+/** Etichetta a sinistra, − valore + a destra. */
+export function NumStep({label, text, onMinus, onPlus, onClear}:any) {
+  return <View style={{flexDirection:'row',alignItems:'center',gap:6,marginTop:8,minHeight:46}}>
+    <Text style={[S.body,{flex:1}]}>{label}</Text>
+    {!!onClear && <TouchableOpacity onPress={onClear} hitSlop={8} accessibilityLabel={`Togli ${label}`}><Icon name="close-circle" size={20} color={C.muted} /></TouchableOpacity>}
+    <TouchableOpacity onPress={onMinus} accessibilityLabel={`Meno ${label}`} style={S.metricStep}><Text style={S.metricStepText}>−</Text></TouchableOpacity>
+    <Text style={[S.itemTitle,{minWidth:84,textAlign:'center'}]} numberOfLines={1}>{text}</Text>
+    <TouchableOpacity onPress={onPlus} accessibilityLabel={`Più ${label}`} style={S.metricStep}><Text style={S.metricStepText}>+</Text></TouchableOpacity>
   </View>;
 }
 
@@ -553,7 +565,7 @@ export function wodElapsed(run:any, now:number = Date.now()) {
   return (run.elapsedBefore || 0) + (run.startAt ? (now - run.startAt)/1000 : 0);
 }
 
-export function WodPanel({block, run, onStart, onPause, onReset, onRound, onExtra, onFinish, onShowMove}:any) {
+export function WodPanel({lastText, bestText, block, run, onStart, onPause, onReset, onRound, onExtra, onFinish, onShowMove}:any) {
   const wod = block.wod; const moves = toArray(block.circuit);
   const [, setTick] = useState(0);
   const lastCue = React.useRef<string>('');
@@ -577,23 +589,33 @@ export function WodPanel({block, run, onStart, onPause, onReset, onRound, onExtr
       if (c.phase === 'rest') cue(key, 'Riposo', true);
       else cue(key, `${wod.format === 'emom' ? `Minuto ${c.interval+1}` : 'Via'}${m ? `: ${m.reps} ${m.exerciseName}` : ''}`, true);
     } else if (sec === 0) cue('go', 'Via!', true);
-    if (!pre && c.remaining > 0 && Math.ceil(c.remaining) === 10 && wod.format !== 'tabata') cue(`10-${Math.floor(c.remaining)}`, 'Dieci secondi');
+    // 3-2-1 prima di ogni cambio e della fine
+    const k = Math.ceil(c.left || 0);
+    if (!pre && !c.finished && k >= 1 && k <= 3 && e > 3) cue(`k${c.interval}-${c.phase}-${k}`, String(k));
+    if (!pre && c.remaining > 0 && Math.ceil(c.remaining) === 10 && (wod.format === 'amrap' || wod.format === 'for_time')) cue(`10-${Math.floor(c.remaining)}`, 'Dieci secondi');
   }
   const score = (wod.format === 'amrap' || wod.format === 'rounds' || wod.format === 'for_time') ? `${run?.rounds || 0} round${run?.extra ? ` + ${run.extra} rip.` : ''}` : '';
   const big = pre ? String(Math.ceil(-e)) : c.display;
   const isRest = c.phase === 'rest';
+  const total = wod.format === 'emom' ? Math.floor(wod.minutes * 60 / (wod.every || 60)) : wod.rounds;
+  const next = running && !pre && c.movement >= 0 && moves.length > 1 && c.interval + 1 < total ? moves[(c.interval + 1) % moves.length] : null;
+  const times = roundTimes(run?.splits); const allRounds = wod.format === 'for_time' && wod.rounds > 0 && (run?.rounds || 0) >= wod.rounds;
   return <View style={[S.targetBox,{marginTop:12, borderColor:C.accent}]}>
     <Text style={[S.tiny,{letterSpacing:0.8}]}>{wod.format.toUpperCase().replace('_',' ')}</Text>
     <Text style={S.itemTitle}>{wodLabel(wod)}</Text>
+    {!!(lastText || bestText) && <Text style={S.muted}>{[lastText && `Ultima volta: ${lastText}`, bestText && `Record: ${bestText}`].filter(Boolean).join(' · ')}</Text>}
     <View style={{alignItems:'center', marginVertical:10}}>
       <Text style={{fontSize:64, fontWeight:'900', color: isRest ? C.warnText : C.accent, fontVariant:['tabular-nums']}}>{big}</Text>
       <Text style={[S.muted,{fontWeight:'800'}]}>{pre ? 'Si parte…' : run?.finished ? 'Finito' : c.minuteLabel ? `${c.minuteLabel}${isRest ? ' · RIPOSO' : ''}` : wod.format === 'amrap' ? 'tempo rimasto' : 'tempo'}</Text>
     </View>
+    {next && <Text style={[S.muted,{textAlign:'center',marginBottom:8}]}>Poi: {next.reps ? `${next.reps} ` : ''}{next.exerciseName}</Text>}
     {!!score && <View style={[S.between,{marginBottom:6}]}>
       <TouchableOpacity onPress={()=>onRound(-1)} style={S.metricStep}><Text style={S.metricStepText}>−</Text></TouchableOpacity>
-      <View style={{alignItems:'center'}}><Text style={{fontSize:28, fontWeight:'900', color:C.text}}>{run?.rounds || 0}</Text><Text style={S.tiny}>round completati</Text></View>
+      <View style={{alignItems:'center'}}><Text style={{fontSize:28, fontWeight:'900', color:C.text}}>{run?.rounds || 0}</Text><Text style={S.tiny}>round completati{wod.format === 'for_time' && wod.rounds ? ` su ${wod.rounds}` : ''}</Text></View>
       <TouchableOpacity onPress={()=>{ onRound(1); Vibration.vibrate(40); }} style={[S.metricStep,{backgroundColor:C.accent, width:64}]}><Text style={[S.metricStepText,{color:C.accentInk}]}>+1</Text></TouchableOpacity>
     </View>}
+    {times.length > 0 && <Text style={[S.tiny,{textAlign:'center',marginBottom:6}]}>Tempi dei round: {times.map(t=>fmt(t)).join(' · ')}</Text>}
+    {allRounds && !run?.finished && <Text style={[S.body,{textAlign:'center',color:C.accent,marginBottom:6}]}>Round completati: premi “Finito!” per fermare il tempo.</Text>}
     {!!score && <View style={[S.row,{marginTop:0, justifyContent:'center'}]}>
       <Text style={S.muted}>Ripetizioni extra: {run?.extra || 0}</Text>
       <Btn small variant="secondary" text="+1" onPress={()=>onExtra(1)} /><Btn small variant="secondary" text="+5" onPress={()=>onExtra(5)} /><Btn small variant="ghost" text="0" onPress={()=>onExtra(-(run?.extra || 0))} />
@@ -605,13 +627,13 @@ export function WodPanel({block, run, onStart, onPause, onReset, onRound, onExtr
       {e > 0 && !run?.finished && <Btn flex icon="flag" text={wod.format === 'for_time' || wod.format === 'rounds' ? 'Finito!' : 'Termina'} onPress={()=>onFinish(false)} />}
       {(e > 0 || run?.finished) && <Btn variant="ghost" icon="refresh" onPress={onReset} />}
     </View>
-    {!!score && run?.finished && <Text style={[S.body,{marginTop:8,textAlign:'center'}]}>Punteggio salvato: <Text style={S.accentText}>{score}{wod.format === 'for_time' ? ` · ${fmt(e)}` : ''}</Text></Text>}
+    {!!score && run?.finished && <Text style={[S.body,{marginTop:8,textAlign:'center'}]}>Punteggio salvato: <Text style={S.accentText}>{txt(block.log?.[0]?.note) || score}</Text></Text>}
     <Text style={[S.sectionSub,{marginTop:12}]}>Movimenti</Text>
     {moves.map((m:any, i:number)=>{ const on = c.movement === i && !pre && running;
       return <TouchableOpacity key={i} onPress={()=>onShowMove(m)} style={[S.exRow,{paddingVertical:8, alignItems:'center', borderRadius:12, paddingHorizontal:6}, on && {backgroundColor:C.accentDim}]}>
         <View style={[S.exPlaceholder,{width:48,height:48,overflow:'hidden'}]}><FigureStill block={m} /></View>
         <View style={{flex:1}}>
-          <Text style={[S.itemTitle, on && {color:C.accent}]}>{m.reps ? `${m.reps} · ` : ''}{m.exerciseName}</Text>
+          <Text style={[S.itemTitle, on && {color:C.accent}]}>{m.reps ? `${schemeReps(m.reps, wod.scheme, run?.rounds || 0)} · ` : ''}{m.exerciseName}</Text>
           {(!!m.weight || !!m.notes) && <Text style={S.tiny}>{[m.weight, m.notes].filter(Boolean).join(' · ')}</Text>}
           {toArray(m.alternatives).length > 0 && <Text style={S.tiny} numberOfLines={2}>Alternative: {toArray(m.alternatives).join(' · ')}</Text>}
         </View>

@@ -35,6 +35,8 @@ type Tab = 'home' | 'schede' | 'live' | 'progress' | 'tools';
 const SET_TYPES = ['work','warmup','drop','failure'];
 const SET_TYPE_LABEL:any = {work:'Lavoro', warmup:'Risc.', drop:'Drop', failure:'Cedim.'};
 const clone = (x:any) => JSON.parse(JSON.stringify(x));
+/** " · 1200 kg", niente per i WOD e la corsa. */
+const kgText = (w:any) => { const v = w.volume ?? Math.round(workoutVolume(w)); return v ? ` · ${v} kg` : ''; };
 
 export function renderHome(ctx:any, ...args:any[]):any {
   const {activeWorkout, blocks, bundle, calSelected, calWeek, calendar, day, dayIndex, editingWorkoutId, goTab, envHistory: history, importFile, live, next, planDay, program, programIndex, records, removePlan, renderReport, repeatWorkout, setCalSelected, setCalWeek, setDayIndex, setPlanDone, setReportWeek, setSettings, settings, startFreeWorkout, startPlanned, startWorkout, stats, streak, weeklyCount, workouts, selectProgram, env, envProgramIdx, selectEnv, requestEnv, homeView, setHomeView, envCards, openEnv, quickStart, showDayPreview, setShowDayPreview, setSheet, activeRun, runMoving, profiles} = ctx;
@@ -156,6 +158,10 @@ export function renderHome(ctx:any, ...args:any[]):any {
           </View>
         </Card>
       )}
+      {env === 'crossfit' && !activeWorkout && <Card title="WOD e timer" right={<Icon name="timer-outline" color={C.accent} />}>
+        <Text style={S.muted}>Senza scheda: Cindy, Fran, Helen e altri WOD di riferimento, oppure un timer AMRAP, EMOM, For Time, Tabata o a intervalli.</Text>
+        <View style={S.row}><Btn flex icon="play" text="Scegli un WOD" onPress={()=>setSheet({type:'wod'})} /></View>
+      </Card>}
       {!activeWorkout && bundle && <View style={[S.row,{marginTop:0,marginBottom:12}]}><Btn flex variant="secondary" icon="flash-outline" text="Allenamento libero" onPress={startFreeWorkout} /></View>}
   
       {(()=>{ const r = weeklyReport(history, records, addDays(new Date(), -7), settings.weeklyGoal); const dow = new Date().getDay();
@@ -183,7 +189,7 @@ export function renderHome(ctx:any, ...args:any[]):any {
             </TouchableOpacity>; })}
         </View>
         <Text style={S.sectionSub}>{formatDate(dateFromKey(calSelected))}</Text>
-        {selDone.map((w:any)=><View key={w.id} style={[S.between,{paddingVertical:4}]}><Text style={S.body}>✓ {w.dayName}</Text><Text style={S.tiny}>{w.durationMinutes} min · {w.volume ?? Math.round(workoutVolume(w))} kg</Text></View>)}
+        {selDone.map((w:any)=><View key={w.id} style={[S.between,{paddingVertical:4}]}><Text style={S.body}>✓ {w.dayName}</Text><Text style={S.tiny}>{w.durationMinutes} min{kgText(w)}</Text></View>)}
         {selPlans.map((it:any,i:number)=><View key={i} style={[S.listItem,{marginTop:6}]}>
           <Text style={S.itemTitle}>{it.done ? '✓ ' : '○ '}{it.dayName}</Text><Text style={S.muted}>{it.programTitle}</Text>
           <View style={S.row}>
@@ -204,7 +210,7 @@ export function renderHome(ctx:any, ...args:any[]):any {
       <Card title="Ultima sessione">
         {!last ? <Text style={S.muted}>Ancora nessun allenamento salvato.</Text> : <View>
           <Text style={S.itemTitle}>{last.dayName}</Text>
-          <Text style={S.muted}>{formatDate(last.date)} · {last.summary} · {last.durationMinutes || '-'} min · {last.volume ?? Math.round(workoutVolume(last))} kg</Text>
+          <Text style={S.muted}>{formatDate(last.date)} · {last.summary} · {last.durationMinutes || '-'} min{kgText(last)}</Text>
           {!!toArray(last.prs).length && <Text style={[S.prBadge,{marginTop:6}]}>🏆 {last.prs.length} record</Text>}
           {!!last.note && <Text style={S.note}>“{last.note}”</Text>}
           <View style={S.row}>

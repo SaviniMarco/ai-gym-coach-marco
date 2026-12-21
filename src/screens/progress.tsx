@@ -18,6 +18,7 @@ import {
   workoutVolume, flattenBlocksAll, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, programEnv
 } from '../logic';
 import * as Store from '../storage';
+import { wodBestText } from '../wod';
 import { renderRunStats } from './run';
 import { cancelRestEnd, scheduleRestEnd } from '../notify';
 import { say, setVoiceEnabled, spokenSet } from '../voice';
@@ -130,7 +131,7 @@ export function renderProgress(ctx:any, ...args:any[]):any {
             : r.trackingMode === 'reps' ? `max ${r.bestReps} rip.`
             : r.trackingMode === 'duration' ? `max ${fmt(r.bestDurationSec)}`
             : r.trackingMode === 'distance_time' ? `max ${r.bestDistanceKm} km · ${fmt(r.bestDurationSec)}`
-            : `max ${r.bestRounds} round`;
+            : r.lowerIsBetter ? `miglior tempo ${wodBestText(r, 'for_time') || '—'}` : `max ${wodBestText(r, '') || '0 round'}`;
           return <TouchableOpacity key={r.id} onPress={()=>setSheet({type:'exercise', block:ex})} style={[S.between,{paddingVertical:9,borderBottomWidth:1,borderBottomColor:C.border}]}>
             <View style={{flex:1}}><Text style={S.itemTitle}>{ex.exerciseName}</Text><Text style={S.muted}>{line} · {r.sessions} sessioni</Text></View>
             <Icon name="trending-up" color={C.accent} />
