@@ -29,7 +29,7 @@ export function WodSheet({ctx}:any) {
             <View style={{flex:1}}>
               <Text style={S.itemTitle}>{b.name}</Text>
               <Text style={S.muted}>{wodLabel(block.wod)}</Text>
-              <Text style={S.tiny}>{b.gear}{best ? ` · record ${best}` : ''}</Text>
+              <Text style={S.tiny}>{block.equipmentName}{best ? ` · record ${best}` : ''}</Text>
             </View>
             <Icon name={on ? 'chevron-up' : 'chevron-down'} color={C.accent} />
           </TouchableOpacity>

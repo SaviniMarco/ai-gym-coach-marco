@@ -4,7 +4,7 @@ import { fmt, normalizeExercise, normalizeWod, toArray, txt } from './logic.ts';
 export type WodLevel = 'rx' | 'scalato';
 /** Movimento: [reps, nome, carico RX, nome scalato (se cambia), carico scalato]. */
 type Move = [string, string, string?, string?, string?];
-type Bench = {id:string, name:string, wod:any, gear:string, info:string, moves:Move[]};
+type Bench = {id:string, name:string, wod:any, gear:string, easyGear?:string, info:string, moves:Move[]};
 
 /** WOD di riferimento: da rifare ogni 2-3 mesi per misurare i progressi. */
 export const BENCHMARKS:Bench[] = [
@@ -12,30 +12,31 @@ export const BENCHMARKS:Bench[] = [
     moves:[['10', 'Burpee', '', 'Burpee senza salto'], ['20', 'Air squat'], ['30', 'Mountain climber']]},
   {id:'cindy', name:'Cindy', wod:{format:'amrap', minutes:20}, gear:'Sbarra', info:'Resistenza a corpo libero, ritmo costante dall’inizio.',
     moves:[['5', 'Trazioni alla sbarra', '', 'Trazioni con elastico'], ['10', 'Push-up', '', 'Push-up sulle ginocchia'], ['15', 'Air squat']]},
-  {id:'fran', name:'Fran', wod:{format:'for_time', rounds:3, scheme:'21-15-9', capMinutes:12}, gear:'Bilanciere, sbarra', info:'Corto e molto intenso.',
+  {id:'fran', name:'Fran', wod:{format:'for_time', rounds:3, scheme:'21-15-9', capMinutes:12}, gear:'Bilanciere, sbarra', easyGear:'Manubri, sbarra con elastico', info:'Corto e molto intenso.',
     moves:[['21-15-9', 'Thruster', '43 kg', 'Thruster con manubri', '2 × 10 kg'], ['21-15-9', 'Trazioni alla sbarra', '', 'Trazioni con elastico']]},
   {id:'helen', name:'Helen', wod:{format:'for_time', rounds:3, capMinutes:18}, gear:'Kettlebell, sbarra', info:'Corsa, kettlebell e trazioni.',
     moves:[['400 m', 'Corsa'], ['21', 'Kettlebell swing', '24 kg', '', '16 kg'], ['12', 'Trazioni alla sbarra', '', 'Trazioni con elastico']]},
   {id:'annie', name:'Annie', wod:{format:'for_time', rounds:5, scheme:'50-40-30-20-10', capMinutes:15}, gear:'Corda', info:'Coordinazione e addome.',
     moves:[['50-40-30-20-10', 'Double under (corda)', '', 'Salto con la corda'], ['50-40-30-20-10', 'Sit-up']]},
-  {id:'grace', name:'Grace', wod:{format:'for_time', capMinutes:12}, gear:'Bilanciere', info:'30 ripetizioni nel minor tempo.',
+  {id:'grace', name:'Grace', wod:{format:'for_time', capMinutes:12}, gear:'Bilanciere', easyGear:'Manubri', info:'30 ripetizioni nel minor tempo.',
     moves:[['30', 'Clean & jerk', '61 kg', 'Clean & press con manubri', '2 × 12,5 kg']]},
   {id:'karen', name:'Karen', wod:{format:'for_time', capMinutes:20}, gear:'Palla medica', info:'Un solo movimento: gambe e fiato.',
     moves:[['150', 'Wall ball', '9 kg', '', '6 kg']]},
-  {id:'dt', name:'DT', wod:{format:'for_time', rounds:5, capMinutes:20}, gear:'Bilanciere', info:'Forza sotto fatica con un solo bilanciere.',
+  {id:'dt', name:'DT', wod:{format:'for_time', rounds:5, capMinutes:20}, gear:'Bilanciere', easyGear:'Manubri', info:'Forza sotto fatica con un solo bilanciere.',
     moves:[['12', 'Stacco da terra', '70 kg', 'Stacco con manubri', '2 × 15 kg'], ['9', 'Hang power clean', '70 kg', 'Hang clean con manubri', '2 × 15 kg'], ['6', 'Push jerk', '70 kg', 'Push press con manubri', '2 × 15 kg']]},
   {id:'angie', name:'Angie', wod:{format:'for_time', capMinutes:35}, gear:'Sbarra', info:'Finisci tutte le ripetizioni di un movimento prima di passare al successivo.',
     moves:[['100', 'Trazioni alla sbarra', '', 'Trazioni con elastico'], ['100', 'Push-up', '', 'Push-up sulle ginocchia'], ['100', 'Sit-up'], ['100', 'Air squat']]},
-  {id:'murph', name:'Murph', wod:{format:'for_time', capMinutes:75}, gear:'Sbarra, giubbotto 9 kg', info:'Lungo: le ripetizioni centrali si possono dividere come vuoi.',
+  {id:'murph', name:'Murph', wod:{format:'for_time', capMinutes:75}, gear:'Sbarra, giubbotto 9 kg', easyGear:'Sbarra con elastico', info:'Lungo: le ripetizioni centrali si possono dividere come vuoi.',
     moves:[['1,6 km', 'Corsa'], ['100', 'Trazioni alla sbarra', '', 'Trazioni con elastico'], ['200', 'Push-up', '', 'Push-up sulle ginocchia'], ['300', 'Air squat'], ['1,6 km', 'Corsa']]}
 ];
 
 /** Id stabile: RX e scalato hanno record separati, perché non sono confrontabili. */
 export function benchmarkKey(id:string, level:WodLevel) { return `wod-${id}${level === 'scalato' ? '-scalato' : ''}`; }
 
+export const benchmarkGear = (b:Bench, level:WodLevel) => (level === 'scalato' && b.easyGear) || b.gear;
 export function benchmarkBlock(b:Bench, level:WodLevel = 'rx') {
   const sc = level === 'scalato'; const id = benchmarkKey(b.id, level);
-  return normalizeExercise({id, exerciseName:`${b.name}${sc ? ' (scalato)' : ''}`, equipmentName:b.gear, type:b.wod.format, wod:b.wod, sets:1, restSeconds:0,
+  return normalizeExercise({id, exerciseName:`${b.name}${sc ? ' (scalato)' : ''}`, equipmentName:benchmarkGear(b, level), type:b.wod.format, wod:b.wod, sets:1, restSeconds:0,
     reps: b.wod.scheme || (b.wod.minutes ? `${b.wod.minutes} min` : b.wod.rounds ? `${b.wod.rounds} round` : 'a tempo'), targetMuscles:['Full body'], notes:b.info,
     circuit: b.moves.map(([reps, rx, kg, easy, easyKg])=>({reps, exerciseName: sc && easy ? easy : rx, weight: (sc && easyKg ? easyKg : kg) || ''}))}, id);
 }

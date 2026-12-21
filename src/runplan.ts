@@ -10,7 +10,7 @@ export const STEP_KINDS:{value:StepKind,label:string}[] = [
   {value:'warmup', label:'Riscaldamento'}, {value:'work', label:'Veloce'}, {value:'rest', label:'Recupero'}, {value:'steady', label:'Ritmo costante'}, {value:'cooldown', label:'Defaticamento'}
 ];
 export const stepLabel = (k:any) => k === 'goal' ? 'Obiettivo' : STEP_KINDS.find(x=>x.value === k)?.label || 'Corsa';
-export const RUN_KINDS = [{value:'free', label:'Libera'}, {value:'distance', label:'Km'}, {value:'time', label:'Tempo'}, {value:'workout', label:'Allenamento'}];
+export const RUN_KINDS = [{value:'free', label:'Libera'}, {value:'distance', label:'Km'}, {value:'time', label:'Tempo'}, {value:'workout', label:'Specifica'}];
 
 const W = (m:number) => ({repeat:1, steps:[{kind:'warmup' as StepKind, sec:m * 60}]});
 const D = (m:number) => ({repeat:1, steps:[{kind:'cooldown' as StepKind, sec:m * 60}]});
