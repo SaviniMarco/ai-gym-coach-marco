@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { C, S } from './theme';
-import { fmt, parseDurationInput, toArray, trackingLabel, txt, wodClock, wodLabel } from './logic';
+import { addDays, dateFromKey, fmt, formatDate, isPastDateKey, localDateKey, parseDurationInput, toArray, todayKey, trackingLabel, txt, wodClock, wodLabel } from './logic';
 import { say } from './voice';
 import { Vibration } from 'react-native';
 import { EXERCISE_TYPES, TRACKING_MODES } from './data';
@@ -64,11 +64,54 @@ export function Empty({icon='sparkles-outline', text}:any) {
   return <View style={{alignItems:'center',paddingVertical:18,gap:8}}><Icon name={icon} size={30} color={C.faint} /><Text style={[S.muted,{textAlign:'center'}]}>{text}</Text></View>;
 }
 
-/** Campo testo. Con `numeric` usa tastiera numerica e seleziona tutto al tocco (niente valori da cancellare a mano). */
-export function Field({label, value, onChange, multi, numeric, placeholder, style}:any) {
+/** Sezione richiudibile: titolo, riga di stato e contenuto solo quando serve. */
+export function Section({title, sub, icon, open, onToggle, children, alert}:any) {
+  return <View style={[S.card, {paddingVertical:4}]}>
+    <TouchableOpacity onPress={onToggle} accessibilityRole="button" accessibilityState={{expanded:!!open}} accessibilityLabel={title} style={{flexDirection:'row',alignItems:'center',gap:12,minHeight:60}}>
+      {!!icon && <Icon name={icon} size={22} color={alert ? C.warnText : C.accent} />}
+      <View style={{flex:1}}>
+        <Text style={S.cardTitle}>{title}</Text>
+        {!!sub && <Text style={[S.tiny, alert && {color:C.warnText}]} numberOfLines={2}>{sub}</Text>}
+      </View>
+      <Icon name={open ? 'chevron-up' : 'chevron-down'} color={C.muted} size={20} />
+    </TouchableOpacity>
+    {open && <View style={{paddingBottom:12}}>{children}</View>}
+  </View>;
+}
+
+/** Voci affiancate a larghezza uguale (ambiente, sezioni di Progressi). */
+export function Segmented({options, value, onChange, style}:any) {
+  return <View style={[{flexDirection:'row',gap:4,backgroundColor:C.surface2,borderWidth:1,borderColor:C.border,borderRadius:14,padding:4,marginBottom:12}, style]}>
+    {options.map((o:any)=>{ const on = o.value === value; return <TouchableOpacity key={o.value} onPress={()=>onChange(o.value)} accessibilityRole="tab" accessibilityState={{selected:on}}
+      style={{flex:1,minHeight:42,borderRadius:10,alignItems:'center',justifyContent:'center',backgroundColor:on ? C.accent : 'transparent'}}>
+      <Text numberOfLines={1} style={{fontSize:13,fontWeight:'900',color:on ? C.accentInk : C.textSoft}}>{o.label}</Text>
+    </TouchableOpacity>; })}
+  </View>;
+}
+
+/** Data con frecce: niente AAAA-MM-GG da scrivere. Non va oltre oggi. */
+export function DateField({label, value, onChange, style}:any) {
+  const key = isPastDateKey(value) ? value : todayKey(); const isToday = key === todayKey();
+  const move = (d:number) => { const k = localDateKey(addDays(dateFromKey(key), d)); onChange(k > todayKey() ? todayKey() : k); };
+  const arrow = (icon:any, d:number, off:boolean, a11y:string) => <TouchableOpacity disabled={off} onPress={()=>move(d)} accessibilityLabel={a11y} style={[S.metricStep, off && {opacity:0.35}]}><Icon name={icon} size={20} /></TouchableOpacity>;
   return <View style={[{marginTop:8}, style]}>
     {!!label && <Text style={S.label}>{label}</Text>}
-    <TextInput style={[S.input, multi && S.multi]} value={txt(value)} onChangeText={onChange} multiline={!!multi}
+    <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
+      {arrow('play-back', -7, false, 'Una settimana prima')}{arrow('chevron-back', -1, false, 'Un giorno prima')}
+      <Text style={[S.itemTitle,{flex:1,textAlign:'center'}]} numberOfLines={1}>{isToday ? 'Oggi' : formatDate(dateFromKey(key))}</Text>
+      {arrow('chevron-forward', 1, isToday, 'Un giorno dopo')}{arrow('play-forward', 7, isToday, 'Una settimana dopo')}
+    </View>
+  </View>;
+}
+
+/** Campo testo. Con `numeric` usa tastiera numerica e seleziona tutto al tocco (niente valori da cancellare a mano). */
+/** Con `draft` il testo resta quello digitato finché il campo è attivo: serve quando il valore viene ripulito a ogni tasto (numeri con minimo, elenchi con virgole). */
+export function Field({label, value, onChange, multi, numeric, placeholder, style, draft}:any) {
+  const [typed, setTyped] = useState<string|null>(null);
+  const change = (v:string) => { if (draft) { setTyped(v); if (!v.trim()) return; } onChange(v); };
+  return <View style={[{marginTop:8}, style]}>
+    {!!label && <Text style={S.label}>{label}</Text>}
+    <TextInput style={[S.input, multi && S.multi]} value={draft && typed !== null ? typed : txt(value)} onChangeText={change} onBlur={draft ? ()=>{ if (typed !== null && !typed.trim() && !numeric) onChange(''); setTyped(null); } : undefined} multiline={!!multi}
       keyboardType={numeric ? 'decimal-pad' : 'default'} selectTextOnFocus={!!numeric}
       placeholder={placeholder} placeholderTextColor={C.faint} />
   </View>;
@@ -169,7 +212,7 @@ export function ExerciseCard({block, index, edit, record, onPress, onUpdate, onD
       <View style={{flex:1}}>
         <Text style={S.itemTitle}>{index+1}. {block.exerciseName}</Text>
         <Text style={S.muted}>{block.equipmentName || 'Attrezzo non indicato'}</Text>
-        <Text style={[S.muted,{color:C.textSoft}]}>{block.sets} × {block.reps} · rec. {block.restSeconds}s · {trackingLabel(block)}</Text>
+        <Text style={[S.muted,{color:C.textSoft}]}>{block.sets} × {block.reps}{txt(block.tracking?.mode,'weight_reps') === 'weight_reps' ? (parseFloat(txt(block.targetWeight)) ? ` · ${txt(block.targetWeight).replace(/\s*kg$/i,'')} kg` : '') : ` · ${trackingLabel(block)}`}{Number(block.restSeconds) ? ` · rec. ${block.restSeconds}s` : ''}</Text>
         {!!record?.lastWeight && <Text style={S.muted}>Ultimo {record.lastWeight} kg × {record.lastReps || '-'} · prossimo {record.nextSuggestedWeight || '-'} kg</Text>}
         <View style={[S.chips,{alignItems:'center'}]}>
           {!!block.supersetGroup && <Text style={[S.tag,{backgroundColor:C.violetBg,color:C.violet}]}>Superset {block.supersetGroup}</Text>}
@@ -185,14 +228,14 @@ export function ExerciseCard({block, index, edit, record, onPress, onUpdate, onD
       <Text style={[S.label,{marginTop:10}]}>Cosa registro</Text>
       <ChipRow options={TRACKING_MODES} value={block.tracking?.mode || 'weight_reps'} onChange={(v:string)=>onUpdate(index,'trackingMode',v)} />
       <View style={{flexDirection:'row',gap:8}}>
-        <Field style={{flex:1}} label="Serie" numeric value={String(block.sets)} onChange={(v:string)=>onUpdate(index,'sets',v)} />
+        <Field style={{flex:1}} draft label="Serie" numeric value={String(block.sets)} onChange={(v:string)=>onUpdate(index,'sets',v)} />
         <Field style={{flex:1}} label="Reps / durata" value={block.reps} onChange={(v:string)=>onUpdate(index,'reps',v)} placeholder="8-12" />
       </View>
       <View style={{flexDirection:'row',gap:8}}>
         <Field style={{flex:1}} label="Peso target" value={block.targetWeight} onChange={(v:string)=>onUpdate(index,'targetWeight',v)} />
-        <Field style={{flex:1}} label="Recupero sec" numeric value={String(block.restSeconds)} onChange={(v:string)=>onUpdate(index,'restSeconds',v)} />
+        <Field style={{flex:1}} draft label="Recupero sec" numeric value={String(block.restSeconds)} onChange={(v:string)=>onUpdate(index,'restSeconds',v)} />
       </View>
-      <Field label="Muscoli (separati da virgola)" value={toArray(block.targetMuscles).join(', ')} onChange={(v:string)=>onUpdate(index,'targetMuscles',v)} />
+      <Field draft label="Muscoli (separati da virgola)" value={toArray(block.targetMuscles).join(', ')} onChange={(v:string)=>onUpdate(index,'targetMuscles',v)} />
       <Field label="Istruzioni esecuzione" value={block.execution} onChange={(v:string)=>onUpdate(index,'execution',v)} multi />
       <Field label="Note" value={block.notes} onChange={(v:string)=>onUpdate(index,'notes',v)} multi />
       <View style={{flexDirection:'row',gap:8}}>
@@ -206,7 +249,7 @@ export function ExerciseCard({block, index, edit, record, onPress, onUpdate, onD
         <Field label={`Alternativa ${ai+1}`} value={a.exerciseName} onChange={(v:string)=>onAltUpdate(index, ai, 'exerciseName', v)} />
         <Field label="Attrezzo" value={a.equipmentName} onChange={(v:string)=>onAltUpdate(index, ai, 'equipmentName', v)} />
         <View style={{flexDirection:'row',gap:8}}>
-          <Field style={{flex:1}} label="Serie" numeric value={String(a.sets)} onChange={(v:string)=>onAltUpdate(index, ai, 'sets', v)} />
+          <Field style={{flex:1}} draft label="Serie" numeric value={String(a.sets)} onChange={(v:string)=>onAltUpdate(index, ai, 'sets', v)} />
           <Field style={{flex:1}} label="Reps" value={a.reps} onChange={(v:string)=>onAltUpdate(index, ai, 'reps', v)} />
         </View>
         <ChipRow options={TRACKING_MODES} value={a.tracking?.mode || 'weight_reps'} onChange={(v:string)=>onAltUpdate(index, ai, 'trackingMode', v)} />
@@ -267,7 +310,7 @@ export function ColumnChart({data, height=120}:any) {
 const TABS:{key:string,label:string,icon:IconName,iconOn:IconName}[] = [
   {key:'home',label:'Home',icon:'home-outline',iconOn:'home'},
   {key:'schede',label:'Schede',icon:'list-outline',iconOn:'list'},
-  {key:'live',label:'Allenamento',icon:'barbell-outline',iconOn:'barbell'},
+  {key:'live',label:'Allenati',icon:'barbell-outline',iconOn:'barbell'},
   {key:'progress',label:'Progressi',icon:'stats-chart-outline',iconOn:'stats-chart'},
   {key:'tools',label:'Altro',icon:'settings-outline',iconOn:'settings'}
 ];
@@ -285,17 +328,21 @@ export function TabBar({tab, onChange, liveActive, bottomInset}:any) {
   </View>;
 }
 
-export function RestBar({seconds, finished, onAdd, onSkip, onOpen}:any) {
-  return <TouchableOpacity activeOpacity={0.9} onPress={onOpen} style={[S.restBar, finished && S.restBarDone]}>
-    <Icon name={finished ? 'flash' : 'timer-outline'} size={22} color={finished ? C.accentInk : C.accent} />
-    {finished
-      ? <Text style={[S.restTime,{color:C.accentInk,fontSize:18,flex:1}]}>Recupero finito: vai!</Text>
-      : <View style={{flex:1}}><Text style={S.restTime}>{fmt(seconds)}</Text><Text style={S.restLabel}>recupero</Text></View>}
-    {!finished && <>
-      <TouchableOpacity style={S.restBtn} onPress={()=>onAdd(-15)}><Text style={S.restBtnText}>−15</Text></TouchableOpacity>
-      <TouchableOpacity style={S.restBtn} onPress={()=>onAdd(15)}><Text style={S.restBtnText}>+15</Text></TouchableOpacity>
-    </>}
-    <TouchableOpacity style={[S.restBtn, finished && {backgroundColor:C.accentInk}]} onPress={onSkip}><Text style={S.restBtnText}>{finished ? 'OK' : 'Salta'}</Text></TouchableOpacity>
+export function RestBar({seconds, finished, onAdd, onSkip, onOpen, next}:any) {
+  const tight = {minWidth:46, paddingHorizontal:8}; // con il testo grande la barra deve restare su una riga
+  return <TouchableOpacity activeOpacity={0.9} onPress={onOpen} style={[S.restBar, {flexDirection:'column', alignItems:'stretch', gap:4}, finished && S.restBarDone]}>
+    <View style={{flexDirection:'row', alignItems:'center', gap:8}}>
+      {finished && <Icon name="flash" size={22} color={C.accentInk} />}
+      {finished
+        ? <Text style={[S.restTime,{color:C.accentInk,fontSize:18,flex:1}]}>Recupero finito: vai!</Text>
+        : <Text style={[S.restTime,{flex:1,minWidth:0}]} numberOfLines={1} adjustsFontSizeToFit>{fmt(seconds)}</Text>}
+      {!finished && <>
+        <TouchableOpacity style={[S.restBtn, tight]} onPress={()=>onAdd(-15)}><Text style={S.restBtnText}>−15</Text></TouchableOpacity>
+        <TouchableOpacity style={[S.restBtn, tight]} onPress={()=>onAdd(15)}><Text style={S.restBtnText}>+15</Text></TouchableOpacity>
+      </>}
+      <TouchableOpacity style={[S.restBtn, tight, finished && {backgroundColor:C.accentInk}]} onPress={onSkip}><Text style={S.restBtnText}>{finished ? 'OK' : 'Salta'}</Text></TouchableOpacity>
+    </View>
+    {!!next && <Text style={[S.restLabel, {fontSize:13}, finished && {color:C.accentInk}]} numberOfLines={1}>Poi: {next}</Text>}
   </TouchableOpacity>;
 }
 

@@ -1,6 +1,6 @@
 // Dati statici: brief per ChatGPT Coach e libreria esercizi di base.
 
-export const VERSION = 'v21.0';
+export const VERSION = 'v22.0';
 export const STORE_KEY = 'AI_GYM_COACH_MARCO_V6';
 
 export const DEFAULT_SETTINGS = {weeklyGoal:3, autoRest:true, timerHaptics:true, timerNotification:true, keepAwake:true, confirmFinish:true, defaultRestSeconds:90, showRpe:false, themeAccent:'lime', themeBg:'grafite', voice:true, supersetGuide:true, offlineImages:true, gymEquipment:{}, lastReportSeen:'', environment:'palestra', activeProgramByEnv:{}, themeAccentCrossfit:'arancio', voiceRate:1, restCountdown:true, restHalfway:false, voiceHandsFree:false, textSize:'normale', livePhotoBig:false, liveTips:false, themeAccentCorsa:'blu', runVoice:true};

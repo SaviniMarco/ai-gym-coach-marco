@@ -27,7 +27,7 @@ import { demoFrames } from '../demos';
 import { ACCENTS, BACKGROUNDS, C, S, applyTheme, isValidHex } from '../theme';
 import {
   BarList, Btn, Card, Chip, ChipRow, Collapsible, ColumnChart, Empty, HowTo, ExerciseCard, SetTable, TechSheet, VideoButtons, ExerciseImage, Field, Icon, Kpi, MuscleChips, RestBar,
-  SettingToggle, Sheet, TabBar, Warn, needsAlternatives
+  DateField, Section, Segmented, SettingToggle, Sheet, TabBar, Warn, needsAlternatives
 } from '../components';
 
 
@@ -37,13 +37,18 @@ const SET_TYPE_LABEL:any = {work:'Lavoro', warmup:'Risc.', drop:'Drop', failure:
 const clone = (x:any) => JSON.parse(JSON.stringify(x));
 
 export function renderSchede(ctx:any, ...args:any[]):any {
-  const {addAlt, addCircuit, addDay, addExercise, blocks, bundle, calendar, day, dayIndex, deleteAlt, deleteCircuit, deleteDay, deleteExercise, deleteProgram, duplicateDay, duplicateExercise, duplicateProgram, editMode, exportRegenRequest, importFile, moveExercise, newProgram, planDay, program, programIndex, records, renderLibraryList, setDayIndex, setEditMode, setExercisePhoto, setProgramIndex, setSheet, startWorkout, updateAlt, updateCircuit, updateDayName, updateExercise, updateProgram, selectProgram, settings, next, envHistory: history, env, envProgramIdx, selectEnv, setSettings} = ctx;
+  const {addAlt, addCircuit, addDay, addExercise, blocks, bundle, calendar, day, dayIndex, deleteAlt, deleteCircuit, deleteDay, deleteExercise, deleteProgram, duplicateDay, duplicateExercise, duplicateProgram, editMode, exportRegenRequest, importFile, moveExercise, newProgram, planDay, program, programIndex, records, renderLibraryList, setDayIndex, setEditMode, setExercisePhoto, setProgramIndex, setSheet, startWorkout, updateAlt, updateCircuit, updateDayName, updateExercise, updateProgram, selectProgram, settings, next, envHistory: history, env, envProgramIdx, selectEnv, setSettings, requestEnv, showLibrary, setShowLibrary} = ctx;
   return ((function renderSchede() {
+    const envSwitch = <Segmented options={[{value:'palestra', label:'Palestra'}, {value:'crossfit', label:'CrossFit'}]} value={env} onChange={requestEnv} />;
+    if (env === 'corsa') return <View>{envSwitch}<Card title="Schede"><Text style={S.body}>La corsa non usa schede: parti da Home o da Allenati. Scegli qui sopra Palestra o CrossFit per vedere le loro schede.</Text></Card></View>;
+    const hasEnv = envProgramIdx.length > 0;
+    const shown = !!program && programEnv(program) === env; // mai la scheda di un altro ambiente
     const missingAlt = blocks.filter(needsAlternatives).length;
     const missingKg = blocks.filter((b:any)=>missingWeight(b) && !records?.[exerciseKey(b)]?.lastWeight).map((b:any)=>b.exerciseName);
     return <View>
+      {envSwitch}
       <Card title="Le mie schede" right={<Btn small variant="secondary" icon="download-outline" text="Importa" onPress={importFile} />}>
-        {!bundle && <Empty icon="document-text-outline" text="Nessuna scheda. Importa il JSON generato da ChatGPT oppure creane una a mano." />}
+        {!hasEnv && <Empty icon="document-text-outline" text="Nessuna scheda in questo ambiente. Importa il JSON generato da ChatGPT oppure creane una a mano." />}
         {toArray(bundle?.programs).map((p:any,i:number)=>{ if (programEnv(p) !== env) return null; const pr = programProgress(p, history); const active = (settings.activeProgramByEnv?.[env] || toArray(bundle?.programs)[next?.programIndex ?? -1]?.id) === p.id;
           return <TouchableOpacity key={p.id+i} style={[S.listItem, i===programIndex && S.listActive]} onPress={()=>{ setProgramIndex(i); setDayIndex(pr.nextDayIndex); }}>
           <View style={S.between}>
@@ -60,7 +65,7 @@ export function renderSchede(ctx:any, ...args:any[]):any {
         </View>
       </Card>
   
-      {program && <Card title={day?.name || 'Giorni'} right={<Btn small variant={editMode ? 'primary' : 'secondary'} icon={editMode ? 'checkmark' : 'create-outline'} text={editMode ? 'Fine' : 'Modifica'} onPress={()=>setEditMode(!editMode)} />}>
+      {shown && <Card title={day?.name || 'Giorni'} right={<Btn small variant={editMode ? 'primary' : 'secondary'} icon={editMode ? 'checkmark' : 'create-outline'} text={editMode ? 'Fine' : 'Modifica'} onPress={()=>setEditMode(!editMode)} />}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           {toArray(program.days).map((d:any,i:number)=><Chip key={i} label={d.name} active={i===dayIndex} onPress={()=>setDayIndex(i)} />)}
         </ScrollView>
@@ -70,7 +75,7 @@ export function renderSchede(ctx:any, ...args:any[]):any {
           <Field label="Obiettivo" value={program.goal} onChange={(v:string)=>updateProgram('goal', v)} multi />
           <View style={{flexDirection:'row',gap:8}}>
             <Field style={{flex:1}} label="Stile" value={program.style} onChange={(v:string)=>updateProgram('style', v)} />
-            <Field style={{flex:1}} label="Settimane" numeric value={String(program.durationWeeks)} onChange={(v:string)=>updateProgram('durationWeeks', v)} />
+            <Field style={{flex:1}} draft label="Settimane" numeric value={String(program.durationWeeks)} onChange={(v:string)=>updateProgram('durationWeeks', v)} />
           </View>
           <Field label="Nome giorno" value={day?.name} onChange={updateDayName} />
           <View style={S.row}>
@@ -87,10 +92,10 @@ export function renderSchede(ctx:any, ...args:any[]):any {
           <Btn small variant="secondary" icon="paper-plane-outline" text="Rigenera scheda con i kg" onPress={()=>exportRegenRequest('mancano i kg di esempio')} /></>}
         <View style={S.row}>
           <Btn flex icon="play" text="Inizia" onPress={()=>startWorkout()} />
-          <Btn flex variant="secondary" icon="calendar-outline" text="Pianifica oggi" onPress={()=>{ planDay(todayKey(), programIndex, dayIndex); Alert.alert('Pianificato', `${day?.name} · oggi`); }} />
+          <Btn flex variant="secondary" icon="calendar-outline" text="Pianifica oggi" onPress={()=>{ const ok = planDay(todayKey(), programIndex, dayIndex); Alert.alert(ok ? 'Pianificato' : 'Già in programma', `${day?.name} · oggi`); }} />
         </View>
         <View style={{marginTop:10}}>
-          {!blocks.length && <Empty icon="barbell-outline" text="Giorno vuoto: aggiungi esercizi dalla libreria qui sotto." />}
+          {!blocks.length && <Empty icon="barbell-outline" text="Giorno vuoto: aggiungi esercizi dalla Libreria esercizi in fondo." />}
           {blocks.map((b:any,i:number)=><ExerciseCard key={b.id+'-'+i} block={b} index={i} edit={editMode} record={records[exerciseKey(b)]}
             onPress={()=>!editMode && setSheet({type:'exercise', block:b})}
             onUpdate={updateExercise} onDelete={deleteExercise} onDuplicate={duplicateExercise} onMove={moveExercise}
@@ -101,9 +106,9 @@ export function renderSchede(ctx:any, ...args:any[]):any {
         {editMode && <View style={S.row}><Btn flex variant="secondary" icon="add" text="Esercizio vuoto" onPress={addExercise} /></View>}
       </Card>}
   
-      <Card title="Libreria esercizi">
+      <Section title="Libreria esercizi" sub="Cerca un esercizio e aggiungilo al giorno aperto" icon="search-outline" open={showLibrary} onToggle={()=>setShowLibrary(!showLibrary)}>
         {renderLibraryList((b:any)=>setSheet({type:'exercise', block:b}), 40)}
-      </Card>
+      </Section>
     </View>;
   }) as any)(...args);
 }

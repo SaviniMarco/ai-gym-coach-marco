@@ -27,7 +27,7 @@ import { demoFrames } from '../demos';
 import { ACCENTS, BACKGROUNDS, C, S, applyTheme, isValidHex } from '../theme';
 import {
   BarList, Btn, Card, Chip, ChipRow, Collapsible, ColumnChart, Empty, HowTo, ExerciseCard, SetTable, TechSheet, VideoButtons, ExerciseImage, Field, Icon, Kpi, MuscleChips, RestBar,
-  SettingToggle, Sheet, TabBar, Warn, needsAlternatives
+  DateField, Section, Segmented, SettingToggle, Sheet, TabBar, Warn, needsAlternatives
 } from '../components';
 
 
@@ -37,7 +37,7 @@ const SET_TYPE_LABEL:any = {work:'Lavoro', warmup:'Risc.', drop:'Drop', failure:
 const clone = (x:any) => JSON.parse(JSON.stringify(x));
 
 export function renderHome(ctx:any, ...args:any[]):any {
-  const {activeWorkout, blocks, bundle, calSelected, calWeek, calendar, day, dayIndex, editingWorkoutId, goTab, envHistory: history, importFile, live, next, planDay, program, programIndex, records, removePlan, renderReport, repeatWorkout, setCalSelected, setCalWeek, setDayIndex, setPlanDone, setReportWeek, setSettings, settings, startFreeWorkout, startPlanned, startWorkout, stats, streak, weeklyCount, workouts, selectProgram, env, envProgramIdx, selectEnv, requestEnv, homeView, setHomeView, envCards, openEnv, quickStart, activeRun, runMoving, profiles} = ctx;
+  const {activeWorkout, blocks, bundle, calSelected, calWeek, calendar, day, dayIndex, editingWorkoutId, goTab, envHistory: history, importFile, live, next, planDay, program, programIndex, records, removePlan, renderReport, repeatWorkout, setCalSelected, setCalWeek, setDayIndex, setPlanDone, setReportWeek, setSettings, settings, startFreeWorkout, startPlanned, startWorkout, stats, streak, weeklyCount, workouts, selectProgram, env, envProgramIdx, selectEnv, requestEnv, homeView, setHomeView, envCards, openEnv, quickStart, showDayPreview, setShowDayPreview, setSheet, activeRun, runMoving, profiles} = ctx;
   return ((function renderHome() {
     const weekStart = addDays(mondayOf(new Date()), calWeek*7);
     const days = Array.from({length:7}, (_,i)=>addDays(weekStart, i));
@@ -53,11 +53,11 @@ export function renderHome(ctx:any, ...args:any[]):any {
     if (homeView !== 'env') {
       const cards = [
         {k:'palestra', icon:'barbell-outline', color:accentOf(settings.themeAccent, 'lime'),
-          line1: envCards.palestra?.next ? `Prossimo: ${envCards.palestra.next.dayName}` : envCards.palestra?.programs ? 'Scegli il giorno da Schede' : 'Nessuna scheda: creala con l’AI',
-          line2: `${envCards.palestra?.week || 0} questa settimana${envCards.palestra?.last ? ` · ultimo ${formatDate(envCards.palestra.last.date)}` : ''}`, cta: envCards.palestra?.next ? 'Inizia' : 'Apri'},
+          line1: envCards.palestra?.next ? envCards.palestra.next.dayName : envCards.palestra?.programs ? 'Scegli il giorno da Schede' : 'Nessuna scheda: creala con l’AI',
+          line2: envCards.palestra?.last ? `Ultimo: ${formatDate(envCards.palestra.last.date).slice(0,9)}` : 'Nessun allenamento ancora', cta: envCards.palestra?.next ? 'Inizia' : 'Apri'},
         {k:'crossfit', icon:'flame-outline', color:accentOf(settings.themeAccentCrossfit, 'arancio'),
-          line1: envCards.crossfit?.next ? `Prossimo WOD: ${envCards.crossfit.next.dayName}` : 'AMRAP, EMOM, For Time, Tabata',
-          line2: `${envCards.crossfit?.week || 0} questa settimana${envCards.crossfit?.last ? ` · ultimo ${formatDate(envCards.crossfit.last.date)}` : ''}`, cta: envCards.crossfit?.next ? 'Inizia' : 'Apri'},
+          line1: envCards.crossfit?.next ? envCards.crossfit.next.dayName : 'AMRAP, EMOM, For Time, Tabata',
+          line2: envCards.crossfit?.last ? `Ultimo: ${formatDate(envCards.crossfit.last.date).slice(0,9)}` : 'Nessun allenamento ancora', cta: envCards.crossfit?.next ? 'Inizia' : 'Apri'},
         {k:'corsa', icon:'footsteps-outline', color:accentOf(settings.themeAccentCorsa, 'blu'),
           line1: envCards.corsa?.weekKm ? `${String(envCards.corsa.weekKm).replace('.', ',')} km questa settimana` : 'GPS, passo, km parziali, GPX per Strava',
           line2: envCards.corsa?.last ? `Ultima: ${String(envCards.corsa.last.run.distanceKm).replace('.', ',')} km · ${formatDate(envCards.corsa.last.date)}` : 'Nessuna corsa ancora', cta:'Corri'}
@@ -84,8 +84,8 @@ export function renderHome(ctx:any, ...args:any[]):any {
                 <Icon name={c.icon as any} size={22} color={c.color} />
                 <Text style={[S.h2,{fontSize:22}]}>{envName[c.k]}</Text>
               </View>
-              <Text style={[S.body,{fontWeight:'800',color:C.text}]} numberOfLines={1}>{c.line1}</Text>
-              <Text style={S.muted} numberOfLines={1}>{c.line2}</Text>
+              <Text style={[S.body,{fontWeight:'800',color:C.text}]} numberOfLines={2}>{c.line1}</Text>
+              <Text style={S.muted} numberOfLines={2}>{c.line2}</Text>
             </View>
             <TouchableOpacity onPress={()=>quickStart(c.k)} accessibilityLabel={`${c.cta} ${envName[c.k]}`} style={{alignSelf:'center',marginRight:14,width:64,height:64,borderRadius:32,backgroundColor:c.color,alignItems:'center',justifyContent:'center'}}>
               <Icon name={c.cta === 'Apri' ? 'chevron-forward' : 'play'} size={26} color={ink} />
@@ -102,7 +102,7 @@ export function renderHome(ctx:any, ...args:any[]):any {
               </View>; })}
           </View>
           <View style={[S.row,{gap:14}]}>{cards.map(c=><View key={c.k} style={{flexDirection:'row',alignItems:'center',gap:5}}><View style={{width:8,height:8,borderRadius:4,backgroundColor:c.color}} /><Text style={S.tiny}>{envName[c.k]} {envCards[c.k]?.week || 0}</Text></View>)}</View>
-          <Text style={[S.tiny,{marginTop:8}]}>Obiettivo palestra {(envCards.palestra?.week || 0) + (envCards.crossfit?.week || 0)}/{settings.weeklyGoal} · {streak} settimane di fila</Text>
+          <Text style={[S.tiny,{marginTop:8}]}>Obiettivo Palestra + CrossFit {(envCards.palestra?.week || 0) + (envCards.crossfit?.week || 0)}/{settings.weeklyGoal}{envCards.streak ? ` · raggiunto da ${envCards.streak} ${envCards.streak === 1 ? 'settimana' : 'settimane di fila'}` : ''}</Text>
         </Card>
       </View>;
     }
@@ -129,6 +129,13 @@ export function renderHome(ctx:any, ...args:any[]):any {
           <Text style={S.heroSub}>{program.title} · {blocks.length} esercizi · ~{estimateDayMinutes(blocks)} min</Text>
           {!!next?.last && <Text style={S.heroSub}>Ultimo fatto: {next.last.dayName} · {formatDate(next.last.date)}</Text>}
           <TouchableOpacity style={S.heroBtn} onPress={()=>startWorkout()}><Icon name="play" color={C.accent} size={20} /><Text style={S.heroBtnText}>Inizia</Text></TouchableOpacity>
+          <TouchableOpacity onPress={()=>setShowDayPreview(!showDayPreview)} accessibilityRole="button" accessibilityState={{expanded:!!showDayPreview}} style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,minHeight:44}}>
+            <Text style={{fontWeight:'900',fontSize:14,color:C.accentInk}}>{showDayPreview ? 'Nascondi esercizi' : 'Vedi esercizi'}</Text><Icon name={showDayPreview ? 'chevron-up' : 'chevron-down'} color={C.accentInk} />
+          </TouchableOpacity>
+          {showDayPreview && blocks.map((b:any,i:number)=><TouchableOpacity key={b.id+'-'+i} onPress={()=>setSheet({type:'exercise', block:b})} style={{flexDirection:'row',alignItems:'center',gap:8,minHeight:40,borderTopWidth:1,borderTopColor:'rgba(0,0,0,0.15)'}}>
+            <Text style={{flex:1,fontWeight:'800',fontSize:14,color:C.accentInk}} numberOfLines={1}>{i+1}. {b.exerciseName}</Text>
+            <Text style={{fontWeight:'700',fontSize:13,color:C.accentInk}}>{b.sets} × {b.reps}</Text>
+          </TouchableOpacity>)}
           {envProgramIdx.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginTop:12}}>
             {toArray(bundle.programs).map((p:any,i:number)=>programEnv(p) !== env ? null : <TouchableOpacity key={p.id+i} onPress={()=>selectProgram(i)} style={{paddingHorizontal:12,paddingVertical:7,borderRadius:999,marginRight:6,borderWidth:2,borderColor:C.accentInk,backgroundColor:i===programIndex ? C.accentInk : 'transparent'}}>
               <Text style={{fontWeight:'900',fontSize:12,color:i===programIndex ? C.accent : C.accentInk}}>{p.title}</Text>
@@ -144,7 +151,7 @@ export function renderHome(ctx:any, ...args:any[]):any {
         <Card title={envProgramIdx.length ? `Scegli una scheda ${envLabel}` : `Nessuna scheda ${envLabel}`}>
           <Text style={S.body}>{envProgramIdx.length ? `Hai ${envProgramIdx.length} schede ${envLabel}: sceglila da Schede.` : env === 'crossfit' ? 'Importa una scheda con WOD (AMRAP, EMOM, For Time…) oppure parti con un allenamento libero. Lo storico CrossFit resta separato da quello della palestra.' : 'Importa una scheda generata con ChatGPT oppure parti con un allenamento libero.'}</Text>
           <View style={S.row}>
-            <Btn flex icon="download-outline" text="Importa scheda" onPress={importFile} />
+            <Btn flex icon="download-outline" text="Importa" onPress={importFile} />
             <Btn flex variant="secondary" icon="flash-outline" text="Libero" onPress={startFreeWorkout} />
           </View>
         </Card>

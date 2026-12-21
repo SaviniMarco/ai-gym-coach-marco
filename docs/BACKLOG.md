@@ -123,6 +123,16 @@ Legenda: ✅ fatto · 🟡 parziale · ⬜ da fare · 📱 da verificare sul tel
 | Sincronizzazione diretta con Strava (API) | ⬜ | Serve un'app Strava registrata (OAuth). Oggi: export GPX |
 | Mappa reale sotto il tracciato | ⬜ | Serve una chiave Google Maps; oggi tracciato disegnato senza mappa |
 
+## v0.22 — Verifica completa e semplificazione (21/12)
+
+| Voce | Stato | Note |
+|---|---|---|
+| Nessuna serie fatta persa con alternative o "− Serie" | ✅ | `replaceBlock`, `removableSetIndex` (testati) |
+| Import "Sostituisci" limitato all'ambiente + snapshot | ✅ | `replaceProgramsSameEnv` (testato) |
+| Recupero con prossima serie, riepilogo a fine allenamento | ✅ 📱 | `upNext`, `allSetsDone` (testati) |
+| Progressi e Altro a sezioni, cambio ambiente ovunque | ✅ 📱 | `Section`, `Segmented`, `DateField` in components |
+| Tasto indietro: ambiente → menu | ✅ 📱 | |
+
 ## Bug noti / da verificare sul telefono
 
 - 📱 Permesso notifiche al primo avvio del timer (Android 13+). Se negato, il timer funziona lo stesso ma senza notifica a schermo bloccato.

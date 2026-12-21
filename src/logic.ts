@@ -303,6 +303,8 @@ export function setRepsValue(x:any) { return parseWeight(x?.reps ?? x?.repsDone)
 export function parseDurationInput(v:any):number {
   if (typeof v === 'number') return Math.max(0, Math.round(v));
   const t = txt(v).trim();
+  const hms = t.match(/^(\d+)\s*[:.]\s*(\d{1,2})\s*[:.]\s*(\d{1,2})$/); // corse oltre l'ora: 1:05:30
+  if (hms) return Number(hms[1])*3600 + Number(hms[2])*60 + Number(hms[3]);
   const mmss = t.match(/^(\d+)\s*[:'.,]\s*(\d{1,2})$/);
   if (mmss) return Number(mmss[1])*60 + Number(mmss[2]);
   if (/min|sec|"/.test(t.toLowerCase())) return parseDurationTarget(t);
@@ -667,6 +669,76 @@ export function nextExerciseIndex(blocks:any[], current:number) {
   if (skipped.length) return skipped[0];
   const before = list.findIndex((b:any,k:number)=>k < current && pendingEx(b));
   return before;
+}
+
+// ---------- Modifiche alla sessione senza perdere serie fatte ----------
+/** Indice della serie da togliere con "− Serie": l'ultima NON fatta. -1 se sono tutte fatte o ne resta una sola. */
+export function removableSetIndex(log:any[]) {
+  const l = toArray(log); if (l.length <= 1) return -1;
+  for (let i = l.length - 1; i >= 0; i--) if (!l[i]?.done) return i;
+  return -1;
+}
+/**
+ * Sostituisce l'esercizio i con repl. Se nell'originale ci sono serie già fatte (macchina occupata a metà)
+ * l'originale resta con quelle serie e il sostituto viene inserito dopo, con le serie mancanti.
+ */
+export function replaceBlock(blocks:any[], i:number, repl:any) {
+  const list = [...toArray(blocks)]; const old = list[i];
+  if (!old) return {blocks:list, index:i};
+  const item = {...repl, supersetGroup: txt(repl?.supersetGroup).trim() || old.supersetGroup || ''};
+  const done = toArray(old.log).filter((x:any)=>x?.done);
+  if (!done.length) { list[i] = item; return {blocks:list, index:i}; }
+  const workDone = done.filter((x:any)=>x.setType !== 'warmup').length;
+  const left = Math.max(1, toArray(old.log).filter((x:any)=>x?.setType !== 'warmup').length - workDone);
+  const log = toArray(item.log).slice(0, left);
+  list[i] = {...old, log:done, sets:Math.max(1, workDone)};
+  list.splice(i+1, 0, {...item, log, sets:log.length || item.sets});
+  return {blocks:list, index:i+1};
+}
+/** True se la sessione ha esercizi e tutte le serie sono spuntate. */
+export function allSetsDone(w:any) {
+  const bl = toArray(w?.blocks);
+  return bl.length > 0 && bl.every((b:any)=>toArray(b?.log).length > 0 && toArray(b.log).every((x:any)=>x.done));
+}
+/** Cosa viene dopo (barra del recupero): prossima serie dell'esercizio corrente, oppure il prossimo esercizio. */
+export function upNext(blocks:any[], current:number):string {
+  const list = toArray(blocks); let k = current;
+  if (!pendingEx(list[k])) k = nextExerciseIndex(list, current);
+  const b = list[k]; if (k < 0 || !b) return '';
+  const i = toArray(b.log).findIndex((x:any)=>!x.done); const x = b.log[i] || {};
+  const v = (key:string) => txt(x[key]).trim() || txt(x[HINT_OF[key]]).trim();
+  const mode = txt(b.tracking?.mode, 'weight_reps');
+  const goal = mode === 'weight_reps' ? [v('weightKg') && `${v('weightKg')} kg`, v('reps')].filter(Boolean).join(' × ')
+    : mode === 'reps' ? (v('reps') && `${v('reps')} rip.`) : mode === 'distance_time' ? [v('distanceKm') && `${v('distanceKm')} km`, v('durationSec')].filter(Boolean).join(' · ') : mode === 'duration' ? v('durationSec') : '';
+  return [k === current ? `Serie ${i+1} di ${b.log.length}` : b.exerciseName, goal].filter(Boolean).join(' · ');
+}
+
+// ---------- Date scritte o scelte a mano ----------
+/** Data AAAA-MM-GG realmente esistente (niente 31 febbraio) e non futura. */
+export function isPastDateKey(key:any, today:string = todayKey()) {
+  const t = txt(key).trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(t) && localDateKey(dateFromKey(t)) === t && t <= today;
+}
+
+/** Settimane consecutive con obiettivo raggiunto. La settimana in corso conta se è già a posto, altrimenti non interrompe la serie. */
+export function weekStreak(workouts:any[], goal:number, now:any = new Date()) {
+  const g = Math.max(1, Number(goal) || 3); const counts:any = {};
+  toArray(workouts).forEach((h:any)=>{ const k = mondayKey(h.date); counts[k] = (counts[k] || 0) + 1; });
+  let n = 0; let cursor = mondayOf(now);
+  for (let i = 0; i < 520; i++) {
+    if ((counts[localDateKey(cursor)] || 0) >= g) n++; else if (i > 0) break;
+    cursor = addDays(cursor, -7);
+  }
+  return n;
+}
+
+/** Import "Sostituisci": le schede nuove prendono il posto solo di quelle dello stesso ambiente (Palestra non tocca CrossFit). */
+export function replaceProgramsSameEnv(current:any, incoming:any) {
+  const envs = new Set(toArray(incoming?.programs).map(programEnv));
+  const kept = toArray(current?.programs).filter((p:any)=>!envs.has(programEnv(p)));
+  const used = new Set(kept.map((p:any)=>p.id));
+  const fresh = toArray(incoming?.programs).map((p:any)=>used.has(p.id) ? {...p, id:`${p.id}-${Date.now().toString(36)}`} : p);
+  return {bundle:{...incoming, programs:[...kept, ...fresh]}, index:kept.length, removed:toArray(current?.programs).length - kept.length};
 }
 
 // ---------- Prossimo allenamento ----------

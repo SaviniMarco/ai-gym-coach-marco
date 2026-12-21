@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.22.0 — 2026-12-21
+**Corretti**
+- **Alternativa a metà esercizio:** se avevi già fatto delle serie, sostituire l'esercizio le cancellava. Ora restano salvate e il sostituto ha solo le serie mancanti. In superset il sostituto resta nella coppia.
+- **"− Serie"** toglieva l'ultima serie anche se già spuntata. Ora toglie solo quelle da fare.
+- **Ultima serie dell'allenamento:** non parte più un recupero inutile, si apre il riepilogo da salvare.
+- **Import → Sostituisci** cancellava tutte le schede. Ora sostituisce solo quelle dello stesso ambiente (Palestra non tocca CrossFit) e salva prima uno snapshot. Snapshot anche prima di eliminare una scheda o un giorno.
+- **Eliminare una scheda** poteva lasciare aperta quella di un altro ambiente.
+- **Tasto indietro di Android** dalla dashboard di un ambiente chiudeva l'app: ora torna al menu.
+- **Corsa:** tempi oltre l'ora ("1:05:30") letti male; il modulo si svuotava anche in caso di errore; una corsa senza GPS veniva salvata a 0 km; si potevano avere corsa e allenamento aperti insieme.
+- **Editor scheda:** nel campo Muscoli non si riusciva a scrivere la virgola; svuotando Serie, Recupero o Settimane compariva subito un numero.
+- "Settimane di fila" nel menu cambiava in base all'ultimo ambiente aperto. "Pianifica oggi" aggiungeva doppioni. Date inesistenti o future non più accettate.
+- Nell'ambiente Corsa, Schede e Progressi mostravano dati della palestra.
+
+**Più semplice da usare**
+- **Cambio Palestra / CrossFit / Corsa** in cima ad Allenati e Progressi (Palestra / CrossFit in Schede), senza tornare alla Home.
+- **Allenamento:** la barra del recupero dice cosa viene dopo ("Serie 2 di 4 · 110 kg × 8"); a esercizio finito il pulsante in basso porta il nome del prossimo; tocca il peso SUGGERITO per metterlo in tutte le serie da fare; le azioni meno usate (recupero ±15, riscaldamento, sposta, rimuovi, copia l'ultima volta) sono in "Opzioni", con un nome chiaro.
+- **Progressi** diviso in Riepilogo, Record, Storico e Corpo. Record e storico si possono aprire per intero.
+- **Altro** a sezioni richiudibili, con lo stato del backup sempre visibile.
+- **Home:** nome del prossimo allenamento per intero; "Vedi esercizi" prima di iniziare.
+- **Schede:** kg di esempio nella riga dell'esercizio, libreria richiudibile. Date con le frecce invece di AAAA-MM-GG.
+- Etichette e pulsanti non più troncati, barra del recupero leggibile anche con testo "Molto grande".
+
 ## v0.21.0 — 2026-12-20
 - **Circuiti guidati con timer dedicato.** Un blocco circuito (es. "Circuito A — forza metabolica", 4 round) non mostra più la riga serie PRIMA/ROUND/TEMPO: c'è un pannello che ti porta stazione per stazione.
   - Barra dei round, stazione attuale in grande con l'obiettivo (ripetizioni, metri o conto alla rovescia per le stazioni a tempo), "Poi: …" con la stazione successiva.

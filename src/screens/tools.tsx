@@ -27,7 +27,7 @@ import { demoFrames } from '../demos';
 import { ACCENTS, BACKGROUNDS, C, S, TEXT_SIZES, applyTheme, isValidHex } from '../theme';
 import {
   BarList, Btn, Card, Chip, ChipRow, Collapsible, ColumnChart, Empty, HowTo, ExerciseCard, SetTable, TechSheet, VideoButtons, ExerciseImage, Field, Icon, Kpi, MuscleChips, RestBar,
-  SettingToggle, Sheet, TabBar, Warn, needsAlternatives
+  DateField, Section, Segmented, SettingToggle, Sheet, TabBar, Warn, needsAlternatives
 } from '../components';
 
 
@@ -37,18 +37,61 @@ const SET_TYPE_LABEL:any = {work:'Lavoro', warmup:'Risc.', drop:'Drop', failure:
 const clone = (x:any) => JSON.parse(JSON.stringify(x));
 
 export function renderTools(ctx:any, ...args:any[]):any {
-  const {exportHistoryForAI, activeProfile, backupDirectoryUri, barWeight, connectFolder, customHex, downloadImages, exportFullBackup, exportHistory, exportRequest, externalBackup, gym, importFile, lastExternalBackupAt, openSnapshots, prefetch, profiles, request, resetAll, restoreFromFolder, saveStatus, setBarWeight, setCustomHex, setReq, setSettings, setSheet, setWorkWeight, settings, share, workWeight, env} = ctx;
+  const {openTool, setOpenTool, exportHistoryForAI, activeProfile, backupDirectoryUri, barWeight, connectFolder, customHex, downloadImages, exportFullBackup, exportHistory, exportRequest, externalBackup, gym, importFile, lastExternalBackupAt, openSnapshots, prefetch, profiles, request, resetAll, restoreFromFolder, saveStatus, setBarWeight, setCustomHex, setReq, setSettings, setSheet, setWorkWeight, settings, share, workWeight, env} = ctx;
   return ((function renderTools() {
     // il colore principale è separato per ambiente: si modifica quello dell'ambiente attivo
     const accentKey = env === 'crossfit' ? 'themeAccentCrossfit' : env === 'corsa' ? 'themeAccentCorsa' : 'themeAccent';
     const setTheme = (patch:any) => setSettings((x:any)=>{ const p = {...patch}; if ('themeAccent' in p && accentKey !== 'themeAccent') { p[accentKey] = p.themeAccent; delete p.themeAccent; } return {...x, ...p}; });
     const curAccent = env === 'crossfit' ? (settings.themeAccentCrossfit || 'arancio') : env === 'corsa' ? (settings.themeAccentCorsa || 'blu') : settings.themeAccent;
     return <View>
-      <Card title="Profilo" right={<Btn small variant="secondary" icon="people-outline" text="Cambia" onPress={()=>setSheet({type:'profiles'})} />}>
-        <Text style={S.body}>Stai usando il profilo <Text style={S.accentText}>{activeProfile?.name}</Text>{profiles.list.length > 1 ? ` (${profiles.list.length} profili su questo telefono)` : ''}. Tocca il logo in alto per cambiare persona.</Text>
-      </Card>
-  
-      <Card title="Aspetto" right={<Icon name="color-palette-outline" color={C.accent} />}>
+      <Section title="Dati e backup" icon="shield-checkmark-outline" sub={saveStatus.error ? 'Ultimo salvataggio fallito: apri e controlla' : backupDirectoryUri ? `Backup automatico attivo${lastExternalBackupAt ? ` · ${new Date(lastExternalBackupAt).toLocaleDateString('it-IT')}` : ''}` : 'Backup esterno non attivo: collega una cartella'} alert={!!saveStatus.error || !backupDirectoryUri} open={openTool === 'dati'} onToggle={()=>setOpenTool(openTool === 'dati' ? '' : 'dati')}>
+        <Text style={S.body}>{saveStatus.error ? `⚠ Ultimo salvataggio fallito: ${saveStatus.error}` : `Dati salvati sul telefono${saveStatus.at ? ` · ${new Date(saveStatus.at).toLocaleTimeString()}` : ''}. Restano anche quando installi una nuova versione dell’APK.`}</Text>
+        <Text style={[S.muted,{marginTop:6}]}>{backupDirectoryUri ? `✓ Backup esterno attivo${lastExternalBackupAt ? ` · ultimo ${new Date(lastExternalBackupAt).toLocaleString()}` : ''}` : '⚠ Nessuna cartella esterna: se disinstalli l’app perdi i dati. Collegane una (es. Download/GymCoachMarco).'}</Text>
+        <View style={S.row}>
+          <Btn flex icon="folder-open-outline" text={backupDirectoryUri ? 'Cambia cartella' : 'Collega cartella'} onPress={connectFolder} />
+          {!!backupDirectoryUri && <Btn flex variant="secondary" icon="cloud-upload-outline" text="Backup ora" onPress={()=>externalBackup(false)} />}
+        </View>
+        <View style={S.row}>
+          <Btn flex variant="secondary" icon="cloud-download-outline" text="Ripristina" onPress={restoreFromFolder} />
+          <Btn flex variant="secondary" icon="download-outline" text="Importa" onPress={importFile} />
+        </View>
+        <View style={S.row}>
+          <Btn flex variant="secondary" icon="images-outline" text="Backup + foto" onPress={exportFullBackup} />
+          <Btn flex variant="secondary" icon="sparkles-outline" text="Storico per AI" onPress={()=>exportHistoryForAI(12)} />
+        </View>
+        <View style={S.row}>
+          <Btn flex variant="secondary" icon="share-outline" text="Storico" onPress={exportHistory} />
+          <Btn flex variant="secondary" icon="time-outline" text="Snapshot" onPress={openSnapshots} />
+        </View>
+        <View style={S.row}>
+          <Btn flex variant="danger" icon="refresh" text="Reset completo" onPress={()=>Alert.alert('Reset completo?', 'Cancella i dati dell’app. Prima salvo uno snapshot interno; il backup esterno non viene toccato.', [{text:'Annulla', style:'cancel'}, {text:'Reset', style:'destructive', onPress:resetAll}])} />
+        </View>
+      </Section>
+      <Section title="Impostazioni allenamento" icon="timer-outline" sub={'Timer, voce, notifiche, obiettivo settimanale'} open={openTool === 'allenamento'} onToggle={()=>setOpenTool(openTool === 'allenamento' ? '' : 'allenamento')}>
+        <SettingToggle label="Timer automatico dopo ogni serie" value={settings.autoRest} onPress={()=>setSettings({...settings, autoRest:!settings.autoRest})} />
+        <SettingToggle label="Notifica a fine recupero (anche a schermo bloccato)" value={settings.timerNotification} onPress={()=>setSettings({...settings, timerNotification:!settings.timerNotification})} />
+        <SettingToggle label="Vibrazione a fine recupero" value={settings.timerHaptics} onPress={()=>setSettings({...settings, timerHaptics:!settings.timerHaptics})} />
+        <SettingToggle label="Schermo sempre acceso durante l’allenamento" value={settings.keepAwake} onPress={()=>setSettings({...settings, keepAwake:!settings.keepAwake})} />
+        <SettingToggle label="Indicazioni vocali (fine recupero, prossima serie, cambio esercizio)" value={settings.voice !== false} onPress={()=>{ const v = settings.voice === false; setSettings({...settings, voice:v}); if (v) { setVoiceEnabled(true); say('Indicazioni vocali attive'); } }} />
+        {settings.voice !== false && <>
+          <Text style={S.label}>Velocità della voce</Text>
+          <ChipRow options={[{value:0.85, label:'Lenta'}, {value:1, label:'Normale'}, {value:1.2, label:'Veloce'}]} value={settings.voiceRate || 1} onChange={(v:number)=>{ setSettings({...settings, voiceRate:v}); setVoiceRate(v); say('Prova velocità voce'); }} />
+          <SettingToggle label="Conto alla rovescia 3-2-1 a fine recupero" value={settings.restCountdown !== false} onPress={()=>setSettings({...settings, restCountdown:settings.restCountdown === false})} />
+          <SettingToggle label="Avviso a metà recupero (recuperi da 60 s in su)" value={!!settings.restHalfway} onPress={()=>setSettings({...settings, restHalfway:!settings.restHalfway})} />
+        </>}
+        <SettingToggle label="Comandi vocali: ascolto continuo durante l’allenamento (senza toccare il microfono)" value={!!settings.voiceHandsFree} onPress={()=>setSettings({...settings, voiceHandsFree:!settings.voiceHandsFree})} />
+        <TouchableOpacity onPress={()=>setSheet({type:'voice'})}><Text style={S.linkText}>Elenco dei comandi vocali</Text></TouchableOpacity>
+        <SettingToggle label="Corsa: voce a ogni km (tempo e passo)" value={settings.runVoice !== false} onPress={()=>setSettings({...settings, runVoice:settings.runVoice === false})} />
+        <Text style={S.tiny}>Il microfono si accende dalla schermata Allenamento. Il riconoscimento usa il servizio vocale di Google del telefono: senza rete può non funzionare.</Text>
+        <SettingToggle label="Superset guidati (passaggio automatico tra gli esercizi della coppia)" value={settings.supersetGuide !== false} onPress={()=>setSettings({...settings, supersetGuide:settings.supersetGuide === false})} />
+   <SettingToggle label="Mostra colonna RPE nelle serie" value={settings.showRpe} onPress={()=>setSettings({...settings, showRpe:!settings.showRpe})} />
+        <SettingToggle label="Conferma prima di salvare la sessione" value={settings.confirmFinish} onPress={()=>setSettings({...settings, confirmFinish:!settings.confirmFinish})} />
+        <View style={{flexDirection:'row',gap:8}}>
+          <Field style={{flex:1}} draft label="Allenamenti / settimana" numeric value={String(settings.weeklyGoal)} onChange={(v:string)=>setSettings({...settings, weeklyGoal:Math.max(1, num(v,3))})} />
+          <Field style={{flex:1}} draft label="Recupero default (s)" numeric value={String(settings.defaultRestSeconds)} onChange={(v:string)=>setSettings({...settings, defaultRestSeconds:Math.max(0, num(v,90))})} />
+        </View>
+      </Section>
+      <Section title="Aspetto" icon="color-palette-outline" sub={'Colori, sfondo, dimensione di testo e pulsanti'} open={openTool === 'aspetto'} onToggle={()=>setOpenTool(openTool === 'aspetto' ? '' : 'aspetto')}>
         <Text style={S.label}>Colore principale · ambiente {env === 'crossfit' ? 'CrossFit' : env === 'corsa' ? 'Corsa' : 'Palestra'}</Text>
         <View style={{flexDirection:'row',flexWrap:'wrap',gap:10,marginTop:4}}>
           {ACCENTS.map(a=>{ const on = curAccent === a.key;
@@ -73,69 +116,13 @@ export function renderTools(ctx:any, ...args:any[]):any {
               <Text style={{color:'#f4f5f7',fontWeight:'800',fontSize:12}}>{b.label}</Text>
             </TouchableOpacity>; })}
         </View>
-      </Card>
-  
-      <Card title="Dati e backup" right={<Icon name={saveStatus.error ? 'warning' : 'shield-checkmark'} color={saveStatus.error ? C.danger : C.accent} />}>
-        <Text style={S.body}>{saveStatus.error ? `⚠ Ultimo salvataggio fallito: ${saveStatus.error}` : `Dati salvati sul telefono${saveStatus.at ? ` · ${new Date(saveStatus.at).toLocaleTimeString()}` : ''}. Restano anche quando installi una nuova versione dell’APK.`}</Text>
-        <Text style={[S.muted,{marginTop:6}]}>{backupDirectoryUri ? `✓ Backup esterno attivo${lastExternalBackupAt ? ` · ultimo ${new Date(lastExternalBackupAt).toLocaleString()}` : ''}` : '⚠ Nessuna cartella esterna: se disinstalli l’app perdi i dati. Collegane una (es. Download/GymCoachMarco).'}</Text>
-        <View style={S.row}>
-          <Btn flex icon="folder-open-outline" text={backupDirectoryUri ? 'Cambia cartella' : 'Collega cartella'} onPress={connectFolder} />
-          {!!backupDirectoryUri && <Btn flex variant="secondary" icon="cloud-upload-outline" text="Backup ora" onPress={()=>externalBackup(false)} />}
-        </View>
-        <View style={S.row}>
-          <Btn flex variant="secondary" icon="cloud-download-outline" text="Ripristina" onPress={restoreFromFolder} />
-          <Btn flex variant="secondary" icon="download-outline" text="Importa" onPress={importFile} />
-        </View>
-        <View style={S.row}>
-          <Btn flex variant="secondary" icon="images-outline" text="Backup + foto" onPress={exportFullBackup} />
-          <Btn flex variant="secondary" icon="sparkles-outline" text="Storico per AI" onPress={()=>exportHistoryForAI(12)} />
-        </View>
-        <View style={S.row}>
-          <Btn flex variant="secondary" icon="share-outline" text="Storico completo" onPress={exportHistory} />
-          <Btn flex variant="secondary" icon="time-outline" text="Snapshot" onPress={openSnapshots} />
-          <Btn flex variant="danger" icon="refresh" text="Reset" onPress={()=>Alert.alert('Reset completo?', 'Cancella i dati dell’app. Prima salvo uno snapshot interno; il backup esterno non viene toccato.', [{text:'Annulla', style:'cancel'}, {text:'Reset', style:'destructive', onPress:resetAll}])} />
-        </View>
-      </Card>
-  
-      <Card title="La mia palestra" right={<Icon name="business-outline" color={C.accent} />}>
+      </Section>
+      <Section title="La mia palestra" icon="business-outline" sub={`${selectedCount(gym)} macchine di marca · ${GYM_ITEMS.filter(i=>isOn(i, gym)).length} attrezzi base`} open={openTool === 'palestra'} onToggle={()=>setOpenTool(openTool === 'palestra' ? '' : 'palestra')}>
         <Text style={S.muted}>Checklist degli attrezzi presenti: catalogo integrato con {CATALOG.length} macchine (Technogym, Panatta, Life Fitness, Hammer Strength, Matrix e altri) + attrezzi base. ChatGPT genera la scheda solo con quelli spuntati.</Text>
         <Text style={[S.body,{marginTop:6}]}><Text style={S.accentText}>{selectedCount(gym)}</Text> macchine di marca · <Text style={S.accentText}>{GYM_ITEMS.filter(i=>isOn(i, gym)).length}</Text> attrezzi base</Text>
         <View style={S.row}><Btn flex icon="checkbox-outline" text="Apri checklist attrezzi" onPress={()=>setSheet({type:'gym'})} /></View>
-      </Card>
-  
-      <Card title="Immagini senza internet" right={<Icon name="cloud-download-outline" color={C.accent} />}>
-        <Text style={S.muted}>Foto delle macchine e dimostrazioni vengono salvate sul telefono, così in palestra si vedono anche senza rete. Lo fa da solo quando importi una scheda.</Text>
-        {prefetch && <Text style={[S.body,{marginTop:6}]}>Scarico {prefetch.done}/{prefetch.total}…</Text>}
-        <SettingToggle label="Salva le immagini sul telefono" value={settings.offlineImages !== false} onPress={()=>setSettings({...settings, offlineImages:settings.offlineImages === false})} />
-        <View style={S.row}><Btn flex variant="secondary" icon="download-outline" text="Scarica ora tutte le immagini" disabled={!!prefetch} onPress={()=>downloadImages(false)} /></View>
-      </Card>
-  
-      <Card title="Impostazioni allenamento">
-        <SettingToggle label="Timer automatico dopo ogni serie" value={settings.autoRest} onPress={()=>setSettings({...settings, autoRest:!settings.autoRest})} />
-        <SettingToggle label="Notifica a fine recupero (anche a schermo bloccato)" value={settings.timerNotification} onPress={()=>setSettings({...settings, timerNotification:!settings.timerNotification})} />
-        <SettingToggle label="Vibrazione a fine recupero" value={settings.timerHaptics} onPress={()=>setSettings({...settings, timerHaptics:!settings.timerHaptics})} />
-        <SettingToggle label="Schermo sempre acceso durante l’allenamento" value={settings.keepAwake} onPress={()=>setSettings({...settings, keepAwake:!settings.keepAwake})} />
-        <SettingToggle label="Indicazioni vocali (fine recupero, prossima serie, cambio esercizio)" value={settings.voice !== false} onPress={()=>{ const v = settings.voice === false; setSettings({...settings, voice:v}); if (v) { setVoiceEnabled(true); say('Indicazioni vocali attive'); } }} />
-        {settings.voice !== false && <>
-          <Text style={S.label}>Velocità della voce</Text>
-          <ChipRow options={[{value:0.85, label:'Lenta'}, {value:1, label:'Normale'}, {value:1.2, label:'Veloce'}]} value={settings.voiceRate || 1} onChange={(v:number)=>{ setSettings({...settings, voiceRate:v}); setVoiceRate(v); say('Prova velocità voce'); }} />
-          <SettingToggle label="Conto alla rovescia 3-2-1 a fine recupero" value={settings.restCountdown !== false} onPress={()=>setSettings({...settings, restCountdown:settings.restCountdown === false})} />
-          <SettingToggle label="Avviso a metà recupero (recuperi da 60 s in su)" value={!!settings.restHalfway} onPress={()=>setSettings({...settings, restHalfway:!settings.restHalfway})} />
-        </>}
-        <SettingToggle label="Comandi vocali: ascolto continuo durante l’allenamento (senza toccare il microfono)" value={!!settings.voiceHandsFree} onPress={()=>setSettings({...settings, voiceHandsFree:!settings.voiceHandsFree})} />
-        <TouchableOpacity onPress={()=>setSheet({type:'voice'})}><Text style={S.linkText}>Elenco dei comandi vocali</Text></TouchableOpacity>
-        <SettingToggle label="Corsa: voce a ogni km (tempo e passo)" value={settings.runVoice !== false} onPress={()=>setSettings({...settings, runVoice:settings.runVoice === false})} />
-        <Text style={S.tiny}>Il microfono si accende dalla schermata Allenamento. Il riconoscimento usa il servizio vocale di Google del telefono: senza rete può non funzionare.</Text>
-        <SettingToggle label="Superset guidati (passaggio automatico tra gli esercizi della coppia)" value={settings.supersetGuide !== false} onPress={()=>setSettings({...settings, supersetGuide:settings.supersetGuide === false})} />
-   <SettingToggle label="Mostra colonna RPE nelle serie" value={settings.showRpe} onPress={()=>setSettings({...settings, showRpe:!settings.showRpe})} />
-        <SettingToggle label="Conferma prima di salvare la sessione" value={settings.confirmFinish} onPress={()=>setSettings({...settings, confirmFinish:!settings.confirmFinish})} />
-        <View style={{flexDirection:'row',gap:8}}>
-          <Field style={{flex:1}} label="Allenamenti / settimana" numeric value={String(settings.weeklyGoal)} onChange={(v:string)=>setSettings({...settings, weeklyGoal:Math.max(1, num(v,3))})} />
-          <Field style={{flex:1}} label="Recupero default (s)" numeric value={String(settings.defaultRestSeconds)} onChange={(v:string)=>setSettings({...settings, defaultRestSeconds:Math.max(0, num(v,90))})} />
-        </View>
-      </Card>
-  
-      <Card title="Profilo per ChatGPT Coach">
+      </Section>
+      <Section title="Profilo per ChatGPT Coach" icon="sparkles-outline" sub={'Dati e obiettivi per farti creare la scheda'} open={openTool === 'coach'} onToggle={()=>setOpenTool(openTool === 'coach' ? '' : 'coach')}>
         <Text style={S.muted}>Compila e premi “Esporta richiesta”: il file contiene domande, dati, attrezzi, schede attuali, record recenti e lo schema v4 esatto da restituire.</Text>
         <View style={{flexDirection:'row',gap:8}}>
           <Field style={{flex:1}} label="Età" numeric value={request.athlete.age} onChange={(v:string)=>setReq('athlete.age', v)} />
@@ -157,9 +144,14 @@ export function renderTools(ctx:any, ...args:any[]):any {
           <Btn flex variant="secondary" icon="checkbox-outline" text="Attrezzi" onPress={()=>setSheet({type:'gym', create:true})} />
           <Btn flex icon="paper-plane-outline" text="Esporta richiesta Coach" onPress={exportRequest} />
         </View>
-      </Card>
-  
-      <Card title="Calcolatori">
+      </Section>
+      <Section title="Immagini senza internet" icon="cloud-download-outline" sub={settings.offlineImages !== false ? 'Salvate sul telefono' : 'Disattivate'} open={openTool === 'immagini'} onToggle={()=>setOpenTool(openTool === 'immagini' ? '' : 'immagini')}>
+        <Text style={S.muted}>Foto delle macchine e dimostrazioni vengono salvate sul telefono, così in palestra si vedono anche senza rete. Lo fa da solo quando importi una scheda.</Text>
+        {prefetch && <Text style={[S.body,{marginTop:6}]}>Scarico {prefetch.done}/{prefetch.total}…</Text>}
+        <SettingToggle label="Salva le immagini sul telefono" value={settings.offlineImages !== false} onPress={()=>setSettings({...settings, offlineImages:settings.offlineImages === false})} />
+        <View style={S.row}><Btn flex variant="secondary" icon="download-outline" text="Scarica ora tutte le immagini" disabled={!!prefetch} onPress={()=>downloadImages(false)} /></View>
+      </Section>
+      <Section title="Calcolatori" icon="calculator-outline" sub={'Riscaldamento, dischi per lato, 1RM'} open={openTool === 'calcolatori'} onToggle={()=>setOpenTool(openTool === 'calcolatori' ? '' : 'calcolatori')}>
         <View style={{flexDirection:'row',gap:8}}>
           <Field style={{flex:1}} label="Peso lavoro / totale kg" numeric value={workWeight} onChange={setWorkWeight} />
           <Field style={{flex:1}} label="Bilanciere kg" numeric value={barWeight} onChange={setBarWeight} />
@@ -169,8 +161,11 @@ export function renderTools(ctx:any, ...args:any[]):any {
           <View style={{flex:1}}><Text style={S.label}>Dischi per lato</Text>{plateList(workWeight, barWeight).map((x,i)=><Text key={i} style={S.body}>• {x}</Text>)}</View>
         </View>
         <Text style={[S.tiny,{marginTop:8}]}>1RM stimato con 5 rip.: {estimate1RM(workWeight, 5)} kg (formula Epley)</Text>
-      </Card>
-  
+      </Section>
+      <Section title="Profili" icon="person-outline" sub={`In uso: ${activeProfile?.name}`} open={openTool === 'profilo'} onToggle={()=>setOpenTool(openTool === 'profilo' ? '' : 'profilo')}>
+        <Text style={S.body}>Stai usando il profilo <Text style={S.accentText}>{activeProfile?.name}</Text>{profiles.list.length > 1 ? ` (${profiles.list.length} profili su questo telefono)` : ''}. Tocca il logo in alto per cambiare persona.</Text>
+        <View style={S.row}><Btn flex variant="secondary" icon="people-outline" text="Cambia o aggiungi profilo" onPress={()=>setSheet({type:'profiles'})} /></View>
+      </Section>
       <Text style={[S.tiny,{textAlign:'center',marginVertical:10}]}>Gym Coach Marco {VERSION} · dati v{DATA_VERSION}</Text>
     </View>;
   }) as any)(...args);

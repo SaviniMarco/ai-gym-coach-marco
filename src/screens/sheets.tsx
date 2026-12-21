@@ -27,8 +27,9 @@ import { demoFrames } from '../demos';
 import { ACCENTS, BACKGROUNDS, C, S, applyTheme, isValidHex } from '../theme';
 import {
   BarList, Btn, Card, Chip, ChipRow, Collapsible, ColumnChart, Empty, HowTo, ExerciseCard, SetTable, TechSheet, VideoButtons, ExerciseImage, Field, Icon, Kpi, MuscleChips, RestBar,
-  SettingToggle, Sheet, TabBar, Warn, needsAlternatives
+  DateField, Section, Segmented, SettingToggle, Sheet, TabBar, Warn, needsAlternatives
 } from '../components';
+import { circuitPlan, isGuidedCircuit } from '../circuit';
 
 
 type Tab = 'home' | 'schede' | 'live' | 'progress' | 'tools';
@@ -37,7 +38,7 @@ const SET_TYPE_LABEL:any = {work:'Lavoro', warmup:'Risc.', drop:'Drop', failure:
 const clone = (x:any) => JSON.parse(JSON.stringify(x));
 
 export function renderSheets(ctx:any, ...args:any[]):any {
-  const {activeWorkout, addFromLibrary, addLive, addProfile, blocks, day, deleteProfile, editingWorkoutId, exerciseChart, exerciseHistory, exportRegenRequest, finishWorkout, goTab, goToExercise, gym, live, profileDraft, profiles, records, renameProfile, renderLibraryList, replaceLive, restoreSnapshot, setProfileDraft, setSettings, exportRequest, voiceHelp, setSheet, setShowUnavailable, setWorkoutNote, settings, sheet, showUnavailable, snapshots, stats, switchProfile, tab, workoutNote} = ctx;
+  const {mutateLive, moveLive, removeLive, addWarmups, copyLastSession, startTimer, currentIndex, circuitRunOf, activeWorkout, addFromLibrary, addLive, addProfile, blocks, day, deleteProfile, editingWorkoutId, exerciseChart, exerciseHistory, exportRegenRequest, finishWorkout, goTab, goToExercise, gym, live, profileDraft, profiles, records, renameProfile, renderLibraryList, replaceLive, restoreSnapshot, setProfileDraft, setSettings, exportRequest, voiceHelp, setSheet, setShowUnavailable, setWorkoutNote, settings, sheet, showUnavailable, snapshots, stats, switchProfile, tab, workoutNote} = ctx;
   return ((function renderSheets() {
     if (!sheet) return null;
     if (sheet.type === 'picker') {
@@ -67,6 +68,33 @@ export function renderSheets(ctx:any, ...args:any[]):any {
           {alts.length > 0 && alts.length < 3 && <TouchableOpacity onPress={()=>exportRegenRequest('alternative insufficienti')}><Text style={S.linkText}>Meno di 3 alternative: rigenera la scheda</Text></TouchableOpacity>}
         </>}
         {!replace && renderLibraryList((b:any)=>addLive(b), 60, 'Aggiungi')}
+      </Sheet>;
+    }
+    if (sheet.type === 'exopts') {
+      // azioni meno frequenti sull'esercizio in corso: tutte qui, con un nome chiaro
+      if (!live) return null;
+      const guided = isGuidedCircuit(live); const plan = guided ? circuitPlan(live) : null;
+      const run = guided ? circuitRunOf(live) : null; const started = !!run?.started && !run?.finished;
+      const rest = guided ? plan!.restRounds : num(live.restSeconds, 60);
+      const mode = txt(live.tracking?.mode, 'weight_reps'); const n = toArray(activeWorkout?.blocks).length;
+      const setRestTo = (v:number) => mutateLive((e:any)=>{ if (guided) e.restBetweenRoundsSec = Math.max(started && rest > 0 ? 15 : 0, v); else e.restSeconds = Math.max(0, v); });
+      const lockRest = guided && started && !rest; // a circuito partito senza recuperi non se ne possono aggiungere
+      const item = (icon:any, label:string, fn:()=>void, off = false, danger = false) => <TouchableOpacity key={label} disabled={off} onPress={()=>{ setSheet(null); fn(); }} style={[S.settingRow,{justifyContent:'flex-start',gap:12,minHeight:52}, off && {opacity:0.35}]}>
+        <Icon name={icon} size={21} color={danger ? C.danger : C.accent} /><Text style={[S.settingLabel, danger && {color:C.danger}]}>{label}</Text>
+      </TouchableOpacity>;
+      return <Sheet visible title={live.exerciseName} onClose={()=>setSheet(null)}>
+        <View style={[S.between,{paddingVertical:8}]}>
+          <Text style={S.settingLabel}>{guided ? 'Recupero tra i round' : 'Recupero tra le serie'}</Text>
+          <TouchableOpacity disabled={lockRest} onPress={()=>setRestTo(rest - 15)} accessibilityLabel="Recupero meno 15 secondi" style={S.metricStep}><Text style={S.metricStepText}>−</Text></TouchableOpacity>
+          <Text style={[S.itemTitle,{minWidth:52,textAlign:'center'}]}>{rest}s</Text>
+          <TouchableOpacity disabled={lockRest} onPress={()=>setRestTo(rest + 15)} accessibilityLabel="Recupero più 15 secondi" style={S.metricStep}><Text style={S.metricStepText}>+</Text></TouchableOpacity>
+        </View>
+        {!guided && !live.wod && item('time-outline', 'Copia i valori dell’ultima volta', copyLastSession)}
+        {!guided && item('timer-outline', `Avvia il recupero adesso (${rest}s)`, ()=>startTimer(rest), !rest)}
+        {mode === 'weight_reps' && !live.wod && item('flame-outline', 'Aggiungi serie di riscaldamento', addWarmups)}
+        {item('arrow-up', 'Sposta prima', ()=>moveLive(-1), currentIndex === 0)}
+        {item('arrow-down', 'Sposta dopo', ()=>moveLive(1), currentIndex >= n - 1)}
+        {item('trash-outline', 'Rimuovi da questo allenamento', removeLive, false, true)}
       </Sheet>;
     }
     if (sheet.type === 'finish') {
