@@ -874,6 +874,8 @@ export function migrateState(saved:any) {
   // v15: le macchine di marca diventano "da spuntare". Chi aveva già dati le teneva presenti di default:
   // restano presenti, tranne quelle spente a mano.
   let settings = s.settings;
+  // v0.23: "ascolto continuo" sì/no è diventato la scelta di quando ascoltare
+  if (settings && typeof settings === 'object' && settings.voiceHandsFree && !settings.voiceListen) settings = {...settings, voiceListen:'sempre'};
   if (settings && typeof settings === 'object' && Number(s.dataVersion || 0) < 15) {
     const gym = {...(settings.gymEquipment || {})};
     LEGACY_DEFAULT_ON.forEach(k => { if (gym[k] !== false) gym[k] = true; });
@@ -1028,7 +1030,23 @@ export type VoiceCommand =
   | {type:'next'} | {type:'skip'} | {type:'prev'} | {type:'done', weightKg?:number, reps?:number, durationSec?:number}
   | {type:'timerStart', seconds?:number} | {type:'timerStop'} | {type:'timerAdd', seconds:number} | {type:'timeLeft'}
   | {type:'clockStart'} | {type:'clockStop'} | {type:'status'} | {type:'weight'} | {type:'remaining'} | {type:'repeat'}
-  | {type:'addSet'} | {type:'removeSet'} | {type:'finish'} | {type:'silence'} | {type:'help'} | {type:'stopListening'} | {type:'unknown', text:string};
+  | {type:'addSet'} | {type:'removeSet'} | {type:'finish'} | {type:'silence'} | {type:'help'} | {type:'stopListening'}
+  | {type:'ping'} | {type:'weightAdd', kg:number} | {type:'undo'} | {type:'fix', weightKg?:number, reps?:number, durationSec?:number} | {type:'unknown', text:string};
+
+/** Peso, ripetizioni o durata detti in una frase già normalizzata. */
+function spokenValues(t:string):{weightKg?:number, reps?:number, durationSec?:number} {
+  const pair = t.match(/^(?:\D*\s)?(\d+(?:\.\d+)?) ?(?:per|x) ?(\d+)$/); // "60 per 8", "60x8"
+  if (pair) return {weightKg:Number(pair[1]), reps:Number(pair[2])};
+  const out:any = {};
+  const kg = t.match(/(\d+(?:\.\d+)?) ?(?:chili|chilo|kg|kili)\b/);
+  if (kg) out.weightKg = Number(kg[1]);
+  const reps = t.match(/\b(?:per|x) ?(\d+)\b/) || t.match(/(\d+) ?(?:ripetizioni|ripetizione|rip|reps|volte)\b/);
+  if (reps) out.reps = Number(reps[1]);
+  const dur = t.match(/(\d+(?:\.\d+)?) ?(?:minut[oi]|second[oi])/);
+  if (dur && !kg && !reps) out.durationSec = spokenSeconds(t);
+  if (!kg && !reps && !dur) { const n = t.match(/\b(\d+(?:\.\d+)?)\b/); if (n) out.reps = Number(n[1]); }
+  return out;
+}
 
 export function parseVoiceCommand(raw:string):VoiceCommand {
   const t = normalizeSpoken(raw);
@@ -1038,28 +1056,28 @@ export function parseVoiceCommand(raw:string):VoiceCommand {
   if (has(/\b(silenzio|zitto|zitta|stai zitt|basta parlare|stop voce)\b/)) return {type:'silence'};
   if (has(/\b(aiuto|comandi|cosa posso dire|che cosa posso dire)\b/)) return {type:'help'};
   if (has(/\b(termina|finisci|chiudi|concludi|salva) (l )?allenamento\b/)) return {type:'finish'};
+  if (has(/\b(mi senti|mi ascolti|ci sei|sei in ascolto|prova microfono)\b/)) return {type:'ping'};
   // timer di recupero
   if (has(/\b(ferma|stop|stoppa|annulla|salta|togli|basta)\b.*\b(timer|recupero|pausa)\b/)) return {type:'timerStop'};
   if (has(/\b(quanto manca|quanto recupero|tempo rimasto|quanti secondi|quanto tempo)\b/)) return {type:'timeLeft'};
+  const dKg = t.match(/\b(aggiungi|piu|aumenta|alza|meno|togli|abbassa|scala)\b.*?(\d+(?:\.\d+)?) ?(?:chili|chilo|kg|kili)\b/);
+  if (dKg) return {type:'weightAdd', kg:Number(dKg[2]) * (/meno|togli|abbassa|scala/.test(dKg[1]) ? -1 : 1)};
   if (has(/\b(aggiungi|piu|allunga)\b/) && has(/\d/) && !has(/\bserie\b/)) return {type:'timerAdd', seconds: spokenSeconds(t) || 30};
   if (has(/\b(meno|togli|accorcia)\b/) && has(/\d/) && !has(/\bserie\b/)) return {type:'timerAdd', seconds: -(spokenSeconds(t) || 15)};
   // cronometro delle serie a tempo
   if (has(/\b(ferma|stop|stoppa)\b.*\bcronometro\b/)) return {type:'clockStop'};
   if (has(/\bcronometro\b/)) return {type:'clockStart'};
   if (has(/\b(timer|recupero|pausa)\b/)) { const s = spokenSeconds(t); return s ? {type:'timerStart', seconds:s} : {type:'timerStart'}; }
+  // rimedio a un comando capito male: "annulla" toglie l'ultima serie segnata, "correggi 62 chili per 8" la riscrive
+  if (has(/\b(annulla|cancella|correggi|correzione|sbagliato|errore)\b/)) {
+    const v = spokenValues(t);
+    return Object.keys(v).length ? {type:'fix', ...v} : {type:'undo'};
+  }
   // serie
   if (has(/\b(aggiungi|metti)\b.*\bserie\b/)) return {type:'addSet'};
   if (has(/\b(togli|rimuovi|elimina)\b.*\bserie\b/)) return {type:'removeSet'};
-  if (has(/\b(fatto|fatta|fatte|finito|finita|completat[ao]|serie ok|ok serie|registra|segna)\b/) || has(/\d+(\.\d+)? (chili|chilo|kg|kili)\b/) || has(/\d+ (ripetizioni|ripetizione|rip|reps)\b/)) {
-    const out:any = {type:'done'};
-    const kg = t.match(/(\d+(?:\.\d+)?) ?(?:chili|chilo|kg|kili)\b/);
-    if (kg) out.weightKg = Number(kg[1]);
-    const reps = t.match(/\bper (\d+)\b/) || t.match(/(\d+) ?(?:ripetizioni|ripetizione|rip|reps|volte)\b/);
-    if (reps) out.reps = Number(reps[1]);
-    const dur = t.match(/(\d+(?:\.\d+)?) ?(?:minut[oi]|second[oi])/);
-    if (dur && !kg && !reps) out.durationSec = spokenSeconds(t);
-    if (!kg && !reps && !dur) { const n = t.match(/\b(\d+(?:\.\d+)?)\b/); if (n) out.reps = Number(n[1]); }
-    return out;
+  if (has(/\b(fatto|fatta|fatte|finito|finita|completat[ao]|serie ok|ok serie|registra|segna)\b/) || has(/\d+(\.\d+)? (chili|chilo|kg|kili)\b/) || has(/\d+ (ripetizioni|ripetizione|rip|reps)\b/) || has(/^\d+(\.\d+)? ?(per|x) ?\d+$/)) {
+    return {type:'done', ...spokenValues(t)};
   }
   // navigazione
   if (has(/\bsalta\b/)) return {type:'skip'};
@@ -1075,10 +1093,10 @@ export function parseVoiceCommand(raw:string):VoiceCommand {
 
 export const VOICE_HELP = [
   {title:'Esercizi', items:[['avanti / prossimo', 'esercizio successivo (torna ai saltati)'], ['salta', 'salta questo esercizio'], ['indietro', 'esercizio precedente']]},
-  {title:'Serie', items:[['fatto', 'segna la serie con i valori proposti'], ['60 chili per 8', 'segna la serie con peso e ripetizioni'], ['fatto 10', 'segna la serie con 10 ripetizioni'], ['aggiungi serie / togli serie', 'cambia il numero di serie']]},
+  {title:'Serie', items:[['fatto', 'segna la serie con i valori proposti'], ['60 chili per 8', 'segna la serie con peso e ripetizioni'], ['fatto 10', 'segna la serie con 10 ripetizioni'], ['più 5 chili / meno 5 chili', 'cambia il peso delle serie da fare'], ['annulla', 'toglie l’ultima serie segnata'], ['correggi 62 chili per 8', 'riscrive l’ultima serie segnata'], ['aggiungi serie / togli serie', 'cambia il numero di serie']]},
   {title:'Timer', items:[['avvia timer / recupero', 'recupero previsto dalla scheda'], ['recupero 2 minuti', 'recupero di durata a scelta'], ['più 30 / meno 15', 'allunga o accorcia il recupero'], ['ferma timer', 'chiude il recupero'], ['quanto manca', 'secondi rimasti'], ['cronometro / ferma cronometro', 'serie a tempo']]},
   {title:'Audio a richiesta', items:[['dove sono', 'esercizio, serie e obiettivo'], ['peso', 'peso suggerito e ultima volta'], ['cosa manca', 'esercizi e serie rimasti'], ['ripeti', 'ripete l’ultimo messaggio'], ['silenzio', 'interrompe la voce']]},
-  {title:'Altro', items:[['termina allenamento', 'apre il riepilogo per salvare'], ['aiuto', 'elenco dei comandi'], ['smetti di ascoltare', 'spegne il microfono']]}
+  {title:'Altro', items:[['mi senti?', 'risponde e dice quale microfono sta usando'], ['coach …', 'davanti a un comando: l’app ti risponde sempre, anche se non ha capito'], ['termina allenamento', 'apre il riepilogo per salvare'], ['aiuto', 'elenco dei comandi'], ['smetti di ascoltare', 'spegne il microfono']]}
 ];
 
 // =====================================================================

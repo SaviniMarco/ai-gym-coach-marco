@@ -133,6 +133,14 @@ Legenda: ✅ fatto · 🟡 parziale · ⬜ da fare · 📱 da verificare sul tel
 | Progressi e Altro a sezioni, cambio ambiente ovunque | ✅ 📱 | `Section`, `Segmented`, `DateField` in components |
 | Tasto indietro: ambiente → menu | ✅ 📱 | |
 
+## v0.23 — Voce con auricolari (21/12)
+
+| Voce | Stato | Note |
+|---|---|---|
+| Ascolto continuo automatico con auricolari, ripresa dagli errori | ✅ 📱 | `src/useVoiceControl.ts`, decisioni in `src/voicecontrol.ts` (puro, testato) |
+| Microfono Bluetooth, ascolto a schermo spento | 📱 | Modulo nativo `modules/headset-voice`: mai provato su un telefono |
+| Conferma a voce / suono / schermo, "annulla" e "correggi" | ✅ 📱 | `VoiceBanner`, `parseVoiceCommand` |
+
 ## Bug noti / da verificare sul telefono
 
 - 📱 Permesso notifiche al primo avvio del timer (Android 13+). Se negato, il timer funziona lo stesso ma senza notifica a schermo bloccato.

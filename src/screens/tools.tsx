@@ -79,10 +79,16 @@ export function renderTools(ctx:any, ...args:any[]):any {
           <SettingToggle label="Conto alla rovescia 3-2-1 a fine recupero" value={settings.restCountdown !== false} onPress={()=>setSettings({...settings, restCountdown:settings.restCountdown === false})} />
           <SettingToggle label="Avviso a metà recupero (recuperi da 60 s in su)" value={!!settings.restHalfway} onPress={()=>setSettings({...settings, restHalfway:!settings.restHalfway})} />
         </>}
-        <SettingToggle label="Comandi vocali: ascolto continuo durante l’allenamento (senza toccare il microfono)" value={!!settings.voiceHandsFree} onPress={()=>setSettings({...settings, voiceHandsFree:!settings.voiceHandsFree})} />
+        <Text style={S.label}>Comandi vocali: quando ascolta in allenamento</Text>
+        <ChipRow options={[{value:'auricolari', label:'Con gli auricolari'}, {value:'sempre', label:'Sempre'}, {value:'mai', label:'Solo se tocco il microfono'}]} value={settings.voiceListen || 'auricolari'} onChange={(v:string)=>setSettings({...settings, voiceListen:v})} />
+        <Text style={S.label}>Microfono</Text>
+        <ChipRow options={[{value:'auricolari', label:'Degli auricolari'}, {value:'telefono', label:'Del telefono'}]} value={settings.voiceMic || 'auricolari'} onChange={(v:string)=>setSettings({...settings, voiceMic:v})} />
+        <Text style={S.tiny}>Mentre il microfono degli auricolari Bluetooth è acceso, la musica può sentirsi peggio o interrompersi: è un limite del Bluetooth. Se ti alleni con la musica scegli “Del telefono” e tienilo vicino.</Text>
+        <Text style={S.label}>Conferma dei comandi</Text>
+        <ChipRow options={[{value:'voce', label:'A voce'}, {value:'suono', label:'Solo un suono'}]} value={settings.voiceReply || 'voce'} onChange={(v:string)=>setSettings({...settings, voiceReply:v})} />
         <TouchableOpacity onPress={()=>setSheet({type:'voice'})}><Text style={S.linkText}>Elenco dei comandi vocali</Text></TouchableOpacity>
         <SettingToggle label="Corsa: voce a ogni km (tempo e passo)" value={settings.runVoice !== false} onPress={()=>setSettings({...settings, runVoice:settings.runVoice === false})} />
-        <Text style={S.tiny}>Il microfono si accende dalla schermata Allenamento. Il riconoscimento usa il servizio vocale di Google del telefono: senza rete può non funzionare.</Text>
+        <Text style={S.tiny}>Il riconoscimento usa il servizio vocale di Google del telefono: senza rete può non funzionare.</Text>
         <SettingToggle label="Superset guidati (passaggio automatico tra gli esercizi della coppia)" value={settings.supersetGuide !== false} onPress={()=>setSettings({...settings, supersetGuide:settings.supersetGuide === false})} />
    <SettingToggle label="Mostra colonna RPE nelle serie" value={settings.showRpe} onPress={()=>setSettings({...settings, showRpe:!settings.showRpe})} />
         <SettingToggle label="Conferma prima di salvare la sessione" value={settings.confirmFinish} onPress={()=>setSettings({...settings, confirmFinish:!settings.confirmFinish})} />

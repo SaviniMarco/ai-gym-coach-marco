@@ -13,7 +13,10 @@ src/imagecache.ts    Cache immagini nella memoria del telefono
 src/circuit.ts       Circuiti guidati: piano round×stazioni, timer a passi, stazioni su macchina, guida tecnica delle stazioni (puro, testato)
 src/run.ts           GPS della corsa (expo-location + expo-task-manager, servizio in primo piano)
 src/screens/run.tsx  Ambiente Corsa: dashboard, corsa in corso, dettaglio corsa
-src/voice.ts         Indicazioni vocali (expo-speech); i comandi vocali usano expo-speech-recognition in App.tsx, il parser è parseVoiceCommand in logic.ts
+src/voice.ts         Indicazioni vocali; il parser dei comandi è parseVoiceCommand in logic.ts
+src/useVoiceControl.ts  Microfono in allenamento: accensione automatica, ripresa dagli errori
+src/voicecontrol.ts  Comando, chiacchiera o eco? Quando riprovare? (puro, testato)
+src/headset.ts       Ponte verso modules/headset-voice (Kotlin): auricolari, servizio microfono, voce
 src/data.ts          Costanti: versione, impostazioni di default, brief ChatGPT, libreria esercizi di base
 src/logic.ts         Logica pura (nessun import React): normalizzazione JSON, serie, record, date, migrazione dati
 src/storage.ts       Persistenza su file, snapshot, foto, backup esterno (SAF)

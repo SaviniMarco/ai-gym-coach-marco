@@ -28,7 +28,7 @@ import { circuitPlan, isGuidedCircuit } from '../circuit';
 import { ACCENTS, BACKGROUNDS, C, S, applyTheme, isValidHex } from '../theme';
 import {
   CircuitPanel, SetClockPanel, wodElapsed, WodPanel, BarList, Btn, Card, Chip, ChipRow, Collapsible, ColumnChart, Empty, HowTo, ExerciseCard, SetTable, TechSheet, VideoButtons, ExerciseImage, Field, Icon, Kpi, MuscleChips, RestBar,
-  DateField, Section, Segmented, SettingToggle, Sheet, TabBar, Warn, needsAlternatives
+  DateField, Section, Segmented, SettingToggle, Sheet, TabBar, Warn, needsAlternatives, VoiceBanner
 } from '../components';
 
 
@@ -38,7 +38,7 @@ const SET_TYPE_LABEL:any = {work:'Lavoro', warmup:'Risc.', drop:'Drop', failure:
 const clone = (x:any) => JSON.parse(JSON.stringify(x));
 
 export function renderLive(ctx:any, ...args:any[]):any {
-  const {applySuggested, requestEnv, env, expanded, setExpanded, setSettings, listening, heard, toggleListening, setClock, startSetClock, pauseClock, resumeClock, addClock, cancelClock, stopSetClock, next, activeWorkout, addWarmups, adjustAll, adjustLiveSets, copyLastSession, copyPrevSession, currentIndex, cycleSetType, discardWorkout, editingWorkoutId, goToExercise, gym, live, moveLive, mutateLive, previousLogFor, program, programIndex, records, removeLive, setSheet, settings, startFreeWorkout, startTimer, startWorkout, stats, toggleSet, updateSet, wodStart, wodPause, wodReset, wodRound, wodExtra, wodFinish, showMove, wodRunOf, circuitRunOf, circuitStartRun, circuitDone, circuitBackStep, circuitPauseRun, circuitResumeRun, circuitSyncRun, circuitFinishRun, circuitReset, circuitStationRest, circuitSwap} = ctx;
+  const {applySuggested, requestEnv, env, expanded, setExpanded, setSettings, voice, voiceLog, setClock, startSetClock, pauseClock, resumeClock, addClock, cancelClock, stopSetClock, next, activeWorkout, addWarmups, adjustAll, adjustLiveSets, copyLastSession, copyPrevSession, currentIndex, cycleSetType, discardWorkout, editingWorkoutId, goToExercise, gym, live, moveLive, mutateLive, previousLogFor, program, programIndex, records, removeLive, setSheet, settings, startFreeWorkout, startTimer, startWorkout, stats, toggleSet, updateSet, wodStart, wodPause, wodReset, wodRound, wodExtra, wodFinish, showMove, wodRunOf, circuitRunOf, circuitStartRun, circuitDone, circuitBackStep, circuitPauseRun, circuitResumeRun, circuitSyncRun, circuitFinishRun, circuitReset, circuitStationRest, circuitSwap} = ctx;
   return ((function renderLive() {
     if (!activeWorkout) return <View><Segmented options={[{value:'palestra', label:'Palestra'}, {value:'crossfit', label:'CrossFit'}, {value:'corsa', label:'Corsa'}]} value={env} onChange={requestEnv} /><Card title="Scegli l’allenamento">
       {!(program && programEnv(program) === env) && <Empty icon="barbell-outline" text="Nessuna scheda in questo ambiente: importala da Schede oppure parti libero." />}
@@ -89,10 +89,7 @@ export function renderLive(ctx:any, ...args:any[]):any {
         <View><Text style={S.liveStatBig}>{stats.volume}</Text><Text style={S.liveStatLabel}>kg volume</Text></View>
       </View>
   
-      {listening && <TouchableOpacity onPress={()=>setSheet({type:'voice'})} style={[S.warn,{backgroundColor:C.accentDim,borderColor:C.accent,marginTop:0}]}>
-        <Icon name="mic" size={16} color={C.accent} />
-        <Text style={[S.warnText,{color:C.text}]}>{settings.voiceHandsFree ? 'In ascolto continuo' : 'Parla ora'}{heard ? ` · ho sentito “${heard}”` : ''} · <Text style={S.accentText}>comandi ›</Text></Text>
-      </TouchableOpacity>}
+      {(voice.listening || voiceLog.length > 0) && <VoiceBanner voice={voice} last={voiceLog[0]} onPress={()=>setSheet({type:'voice'})} />}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginBottom:10}} keyboardShouldPersistTaps="handled">
         {activeWorkout.blocks.map((b:any,i:number)=>{ const all = toArray(b.log).length && toArray(b.log).every((x:any)=>x.done);
           return <TouchableOpacity key={b.id+'-'+i} onPress={()=>goToExercise(i)} style={[S.jump, all && S.jumpDone, i===currentIndex && S.jumpActive]}>
