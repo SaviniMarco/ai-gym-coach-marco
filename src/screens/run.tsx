@@ -2,7 +2,7 @@
 import React from 'react';
 import { Alert, Text, TouchableOpacity, View } from 'react-native';
 import { C, S } from '../theme';
-import { Btn, Card, ColumnChart, Empty, Field, Icon, RouteMap, Sheet } from '../components';
+import { Btn, Card, ColumnChart, DateField, Empty, Field, Icon, RouteMap, Sheet } from '../components';
 import { RUN_EFFORTS, cleanTrack, cumulative, currentPace, formatDate, formatDuration, formatPace, kmSplits, runStats, toArray, todayKey } from '../logic';
 
 const km2 = (n:number) => (Number(n) || 0).toFixed(2).replace('.', ',');
@@ -24,6 +24,39 @@ function Splits({splits}:any) {
       <View style={S.barTrack}><View style={[S.barFill,{width:`${Math.max(15, 100 - (s - min) / Math.max(1, max - min) * 60)}%`, opacity: s === min ? 1 : 0.6}]} /></View>
       <Text style={S.barValue}>{formatPace(s)}</Text>
     </View>)}
+  </View>;
+}
+
+/** Numeri, record ed elenco delle corse: nella Home Corsa e in Progressi. */
+export function renderRunStats(ctx:any):any {
+  const {envHistory, setSheet, showAll, setShowAll} = ctx;
+  const st = runStats(envHistory);
+  return <View>
+    <View style={S.kpis}>
+      <View style={S.kpi}><Text style={S.kpiValue}>{String(st.monthKm).replace('.', ',')}</Text><Text style={S.kpiLabel}>km nel mese</Text></View>
+      <View style={S.kpi}><Text style={S.kpiValue}>{st.count}</Text><Text style={S.kpiLabel}>corse</Text></View>
+      <View style={S.kpi}><Text style={S.kpiValue}>{String(st.totalKm).replace('.', ',')}</Text><Text style={S.kpiLabel}>km totali</Text></View>
+    </View>
+    <Card title="Km per settimana"><ColumnChart data={st.weeks.map((w:any)=>({...w, display: w.value ? String(w.value).replace('.', ',') : ''}))} /></Card>
+    <Card title="Record" right={<Icon name="trophy-outline" color={C.gold} />}>
+      {!st.count && <Text style={S.muted}>I record compaiono dopo la prima corsa con GPS.</Text>}
+      {RUN_EFFORTS.map(e=>{ const b = st.best[e.m]; return b ? <TouchableOpacity key={e.m} onPress={()=>setSheet({type:'run', id:b.id})} style={[S.between,{paddingVertical:8,borderBottomWidth:1,borderBottomColor:C.border}]}>
+        <Text style={S.itemTitle}>{e.label}</Text>
+        <Text style={S.body}><Text style={S.accentText}>{formatDuration(b.sec)}</Text> · {formatPace(b.sec / (e.m/1000))}/km · {formatDate(b.date)}</Text>
+      </TouchableOpacity> : null; })}
+      {!!st.longest && <View style={[S.between,{paddingVertical:8}]}><Text style={S.itemTitle}>Corsa più lunga</Text><Text style={S.body}><Text style={S.accentText}>{km2(st.longest.km)} km</Text> · {formatDate(st.longest.date)}</Text></View>}
+    </Card>
+    <Card title="Le mie corse">
+      {!st.count && <Empty icon="footsteps-outline" text="Nessuna corsa salvata." />}
+      {(showAll.runs ? st.runs : st.runs.slice(0, 15)).map((r:any)=><TouchableOpacity key={r.id} onPress={()=>setSheet({type:'run', id:r.id})} style={S.listItem}>
+        <View style={S.between}>
+          <Text style={S.itemTitle}>{km2(r.run.distanceKm)} km · {formatDuration(r.run.durationSec)}</Text>
+          <Text style={S.accentText}>{formatPace(r.run.paceSecPerKm)}/km</Text>
+        </View>
+        <Text style={S.muted}>{formatDate(r.date)}{r.run.manual ? ' · manuale' : ''}{r.run.elevGainM ? ` · +${r.run.elevGainM} m` : ''}</Text>
+      </TouchableOpacity>)}
+      {st.count > 15 && !showAll.runs && <Btn small variant="secondary" text={`Mostra tutte (${st.count})`} onPress={()=>setShowAll({...showAll, runs:true})} />}
+    </Card>
   </View>;
 }
 
@@ -61,40 +94,17 @@ export function renderRun(ctx:any):any {
       <Text style={S.heroKicker}>Corsa all’aperto</Text>
       <Text style={S.heroTitle}>{st.weekKm ? `${String(st.weekKm).replace('.', ',')} km questa settimana` : 'Pronto a correre?'}</Text>
       <Text style={S.heroSub}>GPS, tempo, distanza, passo e km parziali. La voce ti dice tempo e passo a ogni km.</Text>
-      <TouchableOpacity style={S.heroBtn} onPress={()=>activeWorkout ? Alert.alert('Allenamento aperto', 'Chiudi o salva prima l’allenamento in palestra.') : startRun()}><Icon name="play" color={C.accent} size={20} /><Text style={S.heroBtnText}>Inizia corsa</Text></TouchableOpacity>
+      <TouchableOpacity style={S.heroBtn} onPress={()=>startRun()}><Icon name="play" color={C.accent} size={20} /><Text style={S.heroBtnText}>Inizia corsa</Text></TouchableOpacity>
     </View>
-    <View style={S.kpis}>
-      <View style={S.kpi}><Text style={S.kpiValue}>{String(st.monthKm).replace('.', ',')}</Text><Text style={S.kpiLabel}>km nel mese</Text></View>
-      <View style={S.kpi}><Text style={S.kpiValue}>{st.count}</Text><Text style={S.kpiLabel}>corse</Text></View>
-      <View style={S.kpi}><Text style={S.kpiValue}>{String(st.totalKm).replace('.', ',')}</Text><Text style={S.kpiLabel}>km totali</Text></View>
-    </View>
-    <Card title="Km per settimana"><ColumnChart data={st.weeks.map((w:any)=>({...w, display: w.value ? String(w.value).replace('.', ',') : ''}))} /></Card>
-    <Card title="Record" right={<Icon name="trophy-outline" color={C.gold} />}>
-      {!st.count && <Text style={S.muted}>I record compaiono dopo la prima corsa con GPS.</Text>}
-      {RUN_EFFORTS.map(e=>{ const b = st.best[e.m]; return b ? <TouchableOpacity key={e.m} onPress={()=>setSheet({type:'run', id:b.id})} style={[S.between,{paddingVertical:8,borderBottomWidth:1,borderBottomColor:C.border}]}>
-        <Text style={S.itemTitle}>{e.label}</Text>
-        <Text style={S.body}><Text style={S.accentText}>{formatDuration(b.sec)}</Text> · {formatPace(b.sec / (e.m/1000))}/km · {formatDate(b.date)}</Text>
-      </TouchableOpacity> : null; })}
-      {!!st.longest && <View style={[S.between,{paddingVertical:8}]}><Text style={S.itemTitle}>Corsa più lunga</Text><Text style={S.body}><Text style={S.accentText}>{km2(st.longest.km)} km</Text> · {formatDate(st.longest.date)}</Text></View>}
-    </Card>
-    <Card title="Le mie corse">
-      {!st.count && <Empty icon="footsteps-outline" text="Nessuna corsa salvata." />}
-      {st.runs.slice(0, 15).map((r:any)=><TouchableOpacity key={r.id} onPress={()=>setSheet({type:'run', id:r.id})} style={S.listItem}>
-        <View style={S.between}>
-          <Text style={S.itemTitle}>{km2(r.run.distanceKm)} km · {formatDuration(r.run.durationSec)}</Text>
-          <Text style={S.accentText}>{formatPace(r.run.paceSecPerKm)}/km</Text>
-        </View>
-        <Text style={S.muted}>{formatDate(r.date)}{r.run.manual ? ' · manuale' : ''}{r.run.elevGainM ? ` · +${r.run.elevGainM} m` : ''}</Text>
-      </TouchableOpacity>)}
-    </Card>
+    {renderRunStats(ctx)}
     <Card title="Aggiungi corsa senza GPS">
       <Text style={S.muted}>Tapis roulant o corsa registrata con un’altra app.</Text>
       <View style={{flexDirection:'row',gap:8}}>
         <Field style={{flex:1}} label="Km" numeric value={manualDraft.runKm || ''} onChange={(v:string)=>setManualDraft({...manualDraft, runKm:v})} placeholder="5,2" />
         <Field style={{flex:1}} label="Tempo" value={manualDraft.runTime || ''} onChange={(v:string)=>setManualDraft({...manualDraft, runTime:v})} placeholder="28:30" />
-        <Field style={{flex:1}} label="Data" value={manualDraft.runDate || todayKey()} onChange={(v:string)=>setManualDraft({...manualDraft, runDate:v})} />
       </View>
-      <View style={S.row}><Btn flex variant="secondary" icon="add" text="Aggiungi corsa" onPress={()=>{ addManualRun(manualDraft.runKm || '', manualDraft.runTime || '', manualDraft.runDate || todayKey()); setManualDraft({...manualDraft, runKm:'', runTime:''}); }} /></View>
+      <DateField label="Data" value={manualDraft.runDate} onChange={(v:string)=>setManualDraft({...manualDraft, runDate:v})} />
+      <View style={S.row}><Btn flex variant="secondary" icon="add" text="Aggiungi corsa" onPress={()=>{ if (addManualRun(manualDraft.runKm || '', manualDraft.runTime || '', manualDraft.runDate || todayKey())) setManualDraft({...manualDraft, runKm:'', runTime:'', runDate:''}); }} /></View>
     </Card>
   </View>;
 }

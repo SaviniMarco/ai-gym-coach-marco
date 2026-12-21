@@ -712,3 +712,71 @@ test('rematore con manubrio: animazione e foto del rematore a un braccio', () =>
   assert.equal(patternFor({exerciseName:'Rematore con manubrio (un braccio)'}), 'db_row');
   assert.equal(demoIdFor({exerciseName:'Rematore con manubrio'}), 'One-Arm_Dumbbell_Row');
 });
+
+// ---------- v0.22 ----------
+import { removableSetIndex, replaceBlock, allSetsDone, upNext, isPastDateKey, weekStreak, replaceProgramsSameEnv } from '../src/logic.ts';
+
+test('tempo: accetta anche ore:minuti:secondi', () => {
+  assert.equal(parseDurationInput('1:05:30'), 3930);
+  assert.equal(parseDurationInput('1.05.30'), 3930);
+  assert.equal(parseDurationInput('28:30'), 1710);
+  assert.equal(parseDurationInput('45'), 45);
+});
+
+test('− Serie toglie l’ultima non fatta, mai una già spuntata', () => {
+  assert.equal(removableSetIndex([{done:true}, {done:false}, {done:false}]), 2);
+  assert.equal(removableSetIndex([{done:false}, {done:true}]), 0);
+  assert.equal(removableSetIndex([{done:true}, {done:true}]), -1);
+  assert.equal(removableSetIndex([{done:false}]), -1);
+});
+
+test('sostituzione a metà esercizio: le serie fatte restano, il sostituto ha quelle mancanti', () => {
+  const s = (done:boolean, setType = 'work') => ({done, setType});
+  const old = {id:'a', supersetGroup:'A', log:[s(true,'warmup'), s(true), s(true), s(false), s(false)]};
+  const repl = {id:'b', log:[s(false), s(false), s(false), s(false)], sets:4};
+  const r = replaceBlock([old, {id:'z', log:[s(false)]}], 0, repl);
+  assert.deepEqual(r.blocks.map((b:any)=>b.id), ['a','b','z']);
+  assert.equal(r.index, 1);
+  assert.equal(r.blocks[0].log.length, 3); assert.equal(r.blocks[0].sets, 2);
+  assert.equal(r.blocks[1].log.length, 2); assert.equal(r.blocks[1].supersetGroup, 'A');
+  const plain = replaceBlock([{...old, log:[s(false)]}], 0, repl);
+  assert.equal(plain.blocks.length, 1); assert.equal(plain.blocks[0].id, 'b'); assert.equal(plain.blocks[0].supersetGroup, 'A');
+});
+
+test('fine allenamento e "cosa viene dopo"', () => {
+  const w = {blocks:[
+    {exerciseName:'Leg Press', tracking:{mode:'weight_reps'}, log:[{done:true}, {done:false, hintWeight:'110', hintReps:'8'}]},
+    {exerciseName:'Plank', tracking:{mode:'duration'}, log:[{done:false, hintDuration:'00:45'}]}]};
+  assert.equal(allSetsDone(w), false);
+  assert.equal(allSetsDone({blocks:[]}), false);
+  assert.equal(upNext(w.blocks, 0), 'Serie 2 di 2 · 110 kg × 8');
+  w.blocks[0].log[1].done = true;
+  assert.equal(upNext(w.blocks, 0), 'Plank · 00:45');
+  w.blocks[1].log[0].done = true;
+  assert.equal(allSetsDone(w), true);
+  assert.equal(upNext(w.blocks, 1), '');
+});
+
+test('date a mano: esistenti e non future', () => {
+  assert.equal(isPastDateKey('2026-12-20', '2026-12-21'), true);
+  assert.equal(isPastDateKey('2026-12-22', '2026-12-21'), false);
+  assert.equal(isPastDateKey('2026-02-31', '2026-12-21'), false);
+  assert.equal(isPastDateKey('20/12/2026', '2026-12-21'), false);
+});
+
+test('settimane di fila: la settimana in corso non interrompe la serie', () => {
+  const now = new Date(2026, 11, 21, 20); // lunedì
+  const d = (day:number) => ({date:new Date(2026, 11, day, 10).toISOString()});
+  assert.equal(weekStreak([d(14), d(16), d(7), d(9)], 2, now), 2);
+  assert.equal(weekStreak([d(14), d(7), d(9)], 2, now), 0);
+  assert.equal(weekStreak([], 3, now), 0);
+});
+
+test('import "Sostituisci": cambia solo le schede dello stesso ambiente', () => {
+  const cur = {programs:[{id:'p1', environment:'palestra', days:[]}, {id:'c1', environment:'crossfit', days:[]}]};
+  const r = replaceProgramsSameEnv(cur, {schema:'x', programs:[{id:'c1', environment:'palestra', days:[]}]});
+  assert.equal(r.bundle.programs.length, 2);
+  assert.equal(r.bundle.programs[0].id, 'c1'); assert.equal(r.bundle.programs[0].environment, 'crossfit');
+  assert.notEqual(r.bundle.programs[1].id, 'c1'); assert.equal(r.index, 1); assert.equal(r.removed, 1);
+  assert.equal(replaceProgramsSameEnv(null, {programs:[{id:'a', days:[]}]}).index, 0);
+});
