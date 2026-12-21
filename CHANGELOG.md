@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.23.0 — 2026-12-21
+**Comandi vocali con gli auricolari**
+- **Ascolto sempre attivo:** con gli auricolari collegati il microfono si accende da solo quando inizi l'allenamento e resta acceso, anche a schermo spento (notifica fissa "Allenamento in corso"). Dopo un errore o senza rete riparte da solo; prima si spegneva al primo problema.
+- **Usa davvero il microfono degli auricolari Bluetooth** (prima restava quello del telefono). In Altro → Impostazioni allenamento si sceglie quando ascoltare (con gli auricolari, sempre, solo a mano) e quale microfono usare. Con il microfono degli auricolari Bluetooth la musica può sentirsi peggio: in quel caso scegli quello del telefono.
+- **Si capisce se ha capito:** ripete a voce cosa ha fatto ("Serie 1 fatta: 60 chili per 8") o fa un suono, a scelta. Se non capisce fa un suono diverso. In Allenamento si vede la frase sentita con l'esito; toccandola, le ultime sei. "Mi senti?" risponde con il microfono in uso.
+- **Rimedi:** "annulla" toglie l'ultima serie segnata a voce, "correggi 62 chili per 8" la riscrive.
+- Nuovi: "60 per 8", "più 5 chili / meno 5 chili" (prima spostava il timer), "coach …" davanti a un comando per avere sempre risposta. Le conversazioni vengono ignorate.
+- Si può dare un comando mentre l'app parla: prima veniva scartato.
+- Corretti: la conferma copriva l'annuncio successivo (superset, fine allenamento); peso detto su un esercizio a tempo segnava la serie senza peso; durate lette male.
+
 ## v0.22.0 — 2026-12-21
 **Corretti**
 - **Alternativa a metà esercizio:** se avevi già fatto delle serie, sostituire l'esercizio le cancellava. Ora restano salvate e il sostituto ha solo le serie mancanti. In superset il sostituto resta nella coppia.

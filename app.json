@@ -2,7 +2,7 @@
   "expo": {
     "name": "Gym Coach Marco",
     "slug": "ai-gym-coach-marco",
-    "version": "0.22.0",
+    "version": "0.23.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0b0c0f",
@@ -14,7 +14,7 @@
     },
     "android": {
       "package": "com.marcosavini.aigymcoach",
-      "versionCode": 18,
+      "versionCode": 19,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0b0c0f"
@@ -33,7 +33,9 @@
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION",
         "FOREGROUND_SERVICE",
-        "FOREGROUND_SERVICE_LOCATION"
+        "FOREGROUND_SERVICE_LOCATION",
+        "FOREGROUND_SERVICE_MICROPHONE",
+        "MODIFY_AUDIO_SETTINGS"
       ]
     },
     "plugins": [
@@ -57,7 +59,8 @@
           "speechRecognitionPermission": "Serve il riconoscimento vocale per i comandi durante l'allenamento.",
           "androidSpeechServicePackages": [
             "com.google.android.googlequicksearchbox",
-            "com.google.android.as"
+            "com.google.android.as",
+            "com.google.android.tts"
           ]
         }
       ],

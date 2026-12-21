@@ -780,3 +780,64 @@ test('import "Sostituisci": cambia solo le schede dello stesso ambiente', () => 
   assert.notEqual(r.bundle.programs[1].id, 'c1'); assert.equal(r.index, 1); assert.equal(r.removed, 1);
   assert.equal(replaceProgramsSameEnv(null, {programs:[{id:'a', days:[]}]}).index, 0);
 });
+
+import { pickCommand, isEcho, retryPlan, shouldListen } from '../src/voicecontrol.ts';
+test('comandi vocali: annulla, correggi, peso e forme abbreviate', () => {
+  const p = (t:string) => parseVoiceCommand(t);
+  assert.deepEqual(p('annulla'), {type:'undo'});
+  assert.deepEqual(p('ho sbagliato'), {type:'undo'});
+  assert.deepEqual(p('annulla il timer'), {type:'timerStop'});
+  assert.deepEqual(p('correggi 62 chili per 8'), {type:'fix', weightKg:62, reps:8});
+  assert.deepEqual(p('correggi dieci'), {type:'fix', reps:10});
+  assert.deepEqual(p('sessanta per otto'), {type:'done', weightKg:60, reps:8});
+  assert.deepEqual(p('60x8'), {type:'done', weightKg:60, reps:8});
+  assert.deepEqual(p('fatto 60 kg x 8'), {type:'done', weightKg:60, reps:8});
+  assert.deepEqual(p('più 5 chili'), {type:'weightAdd', kg:5});
+  assert.deepEqual(p('togli 2,5 kg'), {type:'weightAdd', kg:-2.5});
+  assert.deepEqual(p('più 30 secondi'), {type:'timerAdd', seconds:30});
+  assert.equal(p('mi senti?').type, 'ping');
+});
+test('ascolto continuo: comandi, chiacchiere, frasi non capite', () => {
+  const always = (...t:string[]) => pickCommand(t, {always:true});
+  assert.equal(always('avanti').cmd.type, 'next');
+  assert.equal(always('fatto sessanta chili per otto ripetizioni').verdict, 'command');
+  // conversazione: contiene "vai" e "fatto" ma non è un comando
+  assert.equal(always('dai vai a prendere la macchina che poi usciamo a cena').verdict, 'chatter');
+  assert.equal(always('ieri ho fatto tardi al lavoro perché c’era traffico').verdict, 'chatter');
+  // corta e sconosciuta: probabilmente un comando detto male
+  assert.equal(always('pattume').verdict, 'unclear');
+  // vale la prima alternativa che è un comando
+  assert.equal(always('salda', 'salta').cmd.type, 'skip');
+  // "coach" davanti: sempre rivolta all'app
+  assert.deepEqual([always('coach avanti').cmd.type, always('coach avanti').called], ['next', true]);
+  assert.equal(always('ehi coach').cmd.type, 'ping');
+  const u = always('coach portami un caffè al tavolo grande in fondo alla sala');
+  assert.deepEqual([u.verdict, u.called], ['unclear', true]);
+  // microfono toccato a mano: si risponde sempre
+  assert.equal(pickCommand(['una frase lunga che non vuol dire niente di niente']).verdict, 'unclear');
+  assert.equal(pickCommand(['']).verdict, 'chatter');
+});
+test('ascolto continuo: la voce dell’app non è un comando', () => {
+  const spoken = 'Serie 1 fatta: 60 chili per 8. Ne mancano 2.';
+  assert.equal(isEcho('fatta 60 chili per 8', spoken), true);
+  assert.equal(pickCommand(['fatta 60 chili per 8'], {always:true, speaking:spoken}).verdict, 'echo');
+  assert.equal(pickCommand(['fatta 60 chili per 8'], {always:true, speaking:spoken, headset:true}).verdict, 'echo');
+  // mentre l'app parla si può comunque dare un comando diverso
+  assert.equal(pickCommand(['quanto manca'], {always:true, speaking:spoken}).cmd.type, 'timeLeft');
+  // con gli auricolari una parola sola è dell'utente anche se l'app la sta dicendo
+  assert.equal(pickCommand(['avanti'], {always:true, speaking:'Di’ avanti', headset:true}).cmd.type, 'next');
+  assert.equal(pickCommand(['avanti'], {always:true, speaking:'Di’ avanti'}).verdict, 'echo');
+});
+test('ascolto continuo: riparte dopo gli errori, si ferma solo senza permesso o lingua', () => {
+  assert.equal(retryPlan('no-speech', 0).giveUp, false);
+  assert.ok(retryPlan('network', 5).waitMs > retryPlan('network', 1).waitMs);
+  assert.equal(retryPlan('network', 50).giveUp, false);
+  assert.equal(retryPlan('network', 2).notice, 'network');
+  assert.equal(retryPlan('network', 3).notice, '', 'avvisa una volta sola');
+  assert.equal(retryPlan('not-allowed', 1).giveUp, true);
+  assert.equal(shouldListen('auricolari', true), true);
+  assert.equal(shouldListen('auricolari', false), false);
+  assert.equal(shouldListen('sempre', false), true);
+  assert.equal(shouldListen('mai', true), false);
+  assert.equal((migrateState({dataVersion:16, settings:{voiceHandsFree:true}}) as any).settings.voiceListen, 'sempre');
+});
