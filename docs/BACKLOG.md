@@ -136,9 +136,27 @@ Legenda: ✅ fatto · 🟡 parziale · ⬜ da fare · 📱 da verificare sul tel
 | Progressi e Altro a sezioni, cambio ambiente ovunque | ✅ 📱 | `Section`, `Segmented`, `DateField` in components |
 | Tasto indietro: ambiente → menu | ✅ 📱 | |
 
+## v0.23 — Voce con auricolari (21/12)
+
+| Voce | Stato | Note |
+|---|---|---|
+| Ascolto continuo automatico con auricolari, ripresa dagli errori | ✅ 📱 | `src/useVoiceControl.ts`, decisioni in `src/voicecontrol.ts` (puro, testato) |
+| Microfono Bluetooth, ascolto a schermo spento | 📱 | Modulo nativo `modules/headset-voice`: mai provato su un telefono |
+| Conferma a voce / suono / schermo, "annulla" e "correggi" | ✅ 📱 | `VoiceBanner`, `parseVoiceCommand` |
+
 ## Bug noti / da verificare sul telefono
 
 - 📱 Permesso notifiche al primo avvio del timer (Android 13+). Se negato, il timer funziona lo stesso ma senza notifica a schermo bloccato.
 - 📱 Corsa: GPS a schermo spento (risparmio batteria Samsung può fermarlo: togliere l'app dall'ottimizzazione batteria), annunci vocali con la musica.
 - 📱 Comandi vocali: riconoscimento con rete e senza; ascolto continuo con la musica in cuffia.
 - 📱 Tastiera sui campi in basso nella schermata Allenamento (edge-to-edge di Android 15+).
+
+## v0.25 — Corsa guidata e WOD senza scheda
+
+| Voce | Stato | Note |
+|---|---|---|
+| Allenamenti di corsa: pronti, creati, importati | ✅ 📱 | `src/runplan.ts`, editor in `src/screens/run.tsx`; salvati in `settings.runWorkouts` |
+| Voce e avanzamento della corsa a schermo spento | ✅ 📱 | `runTick()` guidato dal GPS |
+| Pausa automatica | ✅ 📱 | Spenta di default: da provare sul telefono |
+| WOD di riferimento e timer senza scheda | ✅ 📱 | `src/wod.ts`, `src/screens/wod.tsx` |
+| Mappa stradale sotto il percorso, battito da fascia o orologio | ⬜ | |

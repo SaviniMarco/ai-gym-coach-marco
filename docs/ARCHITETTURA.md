@@ -12,11 +12,16 @@ src/gym.ts           Inventario attrezzi + catalogo macchine di marca da spuntar
 src/imagecache.ts    Cache immagini nella memoria del telefono
 src/circuit.ts       Circuiti guidati: piano round×stazioni, timer a passi, stazioni su macchina, guida tecnica delle stazioni (puro, testato)
 src/run.ts           GPS della corsa (expo-location + expo-task-manager, servizio in primo piano)
+src/runplan.ts       Corsa guidata: allenamenti a blocchi, avanzamento dei tratti, passo obiettivo, pausa automatica, record (puro, testato)
+src/wod.ts           WOD di riferimento, timer, risultati e avvisi (puro, testato); src/screens/wod.tsx il pannello
 src/screens/run.tsx  Ambiente Corsa: dashboard, corsa in corso, dettaglio corsa
 src/progress.ts      Andamento esercizi, indice di forza, check del fisico (puro, testato)
 src/charts.tsx       Grafici a linea (react-native-svg)
 src/screens/trends.tsx, body.tsx  Progressi → Grafici e Corpo
-src/voice.ts         Indicazioni vocali (expo-speech); i comandi vocali usano expo-speech-recognition in App.tsx, il parser è parseVoiceCommand in logic.ts
+src/voice.ts         Indicazioni vocali; il parser dei comandi è parseVoiceCommand in logic.ts
+src/useVoiceControl.ts  Microfono in allenamento: accensione automatica, ripresa dagli errori
+src/voicecontrol.ts  Comando, chiacchiera o eco? Quando riprovare? (puro, testato)
+src/headset.ts       Ponte verso modules/headset-voice (Kotlin): auricolari, servizio microfono, voce
 src/data.ts          Costanti: versione, impostazioni di default, brief ChatGPT, libreria esercizi di base
 src/logic.ts         Logica pura (nessun import React): normalizzazione JSON, serie, record, date, migrazione dati
 src/storage.ts       Persistenza su file, snapshot, foto, backup esterno (SAF)
@@ -47,6 +52,10 @@ tests/               Test della logica (node:test): `npm test`
 - `duration`: tempo
 - `distance_time`: km + tempo
 - `rounds_time`: round + tempo
+
+## Corsa in corso
+
+Lo stato vero è `runRef` (App.tsx), non lo stato React: a schermo spento Android ferma i timer JS e i ridisegni, non il GPS. `runTick()` viene chiamato da ogni posizione (`onGps`) e dal timer da 1 s. Per cambiare la corsa usa sempre `putRun()`.
 
 ## Regole per chi modifica il codice (ChatGPT o Claude)
 

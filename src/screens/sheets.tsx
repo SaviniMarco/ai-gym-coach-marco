@@ -29,7 +29,7 @@ import { demoFrames } from '../demos';
 import { ACCENTS, BACKGROUNDS, C, S, applyTheme, isValidHex } from '../theme';
 import {
   BarList, Btn, Card, Chip, ChipRow, Collapsible, ColumnChart, Empty, HowTo, ExerciseCard, SetTable, TechSheet, VideoButtons, ExerciseImage, Field, Icon, Kpi, MuscleChips, RestBar,
-  DateField, Section, Segmented, SettingToggle, Sheet, TabBar, Warn, needsAlternatives
+  DateField, Section, Segmented, SettingToggle, Sheet, TabBar, Warn, needsAlternatives, VoiceBanner
 } from '../components';
 import { circuitPlan, isGuidedCircuit } from '../circuit';
 
@@ -40,7 +40,7 @@ const SET_TYPE_LABEL:any = {work:'Lavoro', warmup:'Risc.', drop:'Drop', failure:
 const clone = (x:any) => JSON.parse(JSON.stringify(x));
 
 export function renderSheets(ctx:any, ...args:any[]):any {
-  const {mutateLive, moveLive, removeLive, addWarmups, copyLastSession, startTimer, currentIndex, circuitRunOf, activeWorkout, addFromLibrary, addLive, addProfile, blocks, day, deleteProfile, editingWorkoutId, exerciseHistory, exportRegenRequest, finishWorkout, goTab, goToExercise, gym, live, profileDraft, profiles, records, renameProfile, renderLibraryList, replaceLive, restoreSnapshot, setProfileDraft, setSettings, exportRequest, voiceHelp, setSheet, setShowUnavailable, setWorkoutNote, settings, sheet, showUnavailable, snapshots, stats, switchProfile, tab, workoutNote} = ctx;
+  const {mutateLive, moveLive, removeLive, addWarmups, copyLastSession, startTimer, currentIndex, circuitRunOf, activeWorkout, addFromLibrary, addLive, addProfile, blocks, day, deleteProfile, editingWorkoutId, exerciseHistory, exportRegenRequest, finishWorkout, goTab, goToExercise, gym, live, profileDraft, profiles, records, renameProfile, renderLibraryList, replaceLive, restoreSnapshot, setProfileDraft, setSettings, exportRequest, voiceHelp, setSheet, setShowUnavailable, setWorkoutNote, settings, sheet, showUnavailable, snapshots, stats, switchProfile, tab, workoutNote, voice, voiceLog} = ctx;
   return ((function renderSheets() {
     if (!sheet) return null;
     if (sheet.type === 'picker') {
@@ -225,7 +225,13 @@ export function renderSheets(ctx:any, ...args:any[]):any {
     }
     if (sheet.type === 'voice') {
       return <Sheet visible title="Comandi vocali" onClose={()=>setSheet(null)}>
-        <Text style={S.muted}>Tocca il microfono nella schermata Allenamento e pronuncia il comando, oppure attiva l’ascolto continuo in Altro → Impostazioni allenamento.</Text>
+        {!!activeWorkout && <VoiceBanner voice={voice} last={voiceLog[0]} onPress={()=>null} />}
+        {!!activeWorkout && <Btn small variant={voice.listening ? 'secondary' : 'primary'} icon={voice.listening ? 'mic-off-outline' : 'mic-outline'} text={voice.listening ? 'Spegni il microfono' : 'Accendi il microfono'} onPress={voice.toggle} />}
+        {voiceLog.length > 1 && <View style={{marginTop:10}}>
+          <Text style={S.sectionSub}>Ultime frasi sentite</Text>
+          {voiceLog.slice(1).map((v:any)=><Text key={v.at} style={S.body}>{v.ok === true ? '✓' : v.ok === false ? '✗' : '–'} “{v.text}” <Text style={S.muted}>{v.outcome}</Text></Text>)}
+        </View>}
+        <Text style={[S.muted,{marginTop:10}]}>Con gli auricolari collegati l’ascolto parte da solo quando inizi l’allenamento. Frasi corte: le conversazioni vengono ignorate. Quando e come ascolta si sceglie in Altro → Impostazioni allenamento.</Text>
         {voiceHelp.map((g:any)=><View key={g.title} style={{marginTop:10}}>
           <Text style={S.sectionSub}>{g.title}</Text>
           {g.items.map((it:any)=><Text key={it[0]} style={S.body}>• <Text style={S.accentText}>“{it[0]}”</Text> {it[1]}</Text>)}

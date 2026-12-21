@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.25.0 — 2026-12-21
+Riunisce v0.23 (comandi vocali) e v0.24 (grafici, check del fisico) e aggiunge:
+
+**Corsa**
+- **Allenamenti specifici:** 8 pronti (ripetute 400 e 1000, fartlek, salite, piramide, medio, progressivo, lungo) e i tuoi, creati nell'app a blocchi: quante volte, a tempo o a distanza, passo da tenere. "Chiedi all'AI" esporta una richiesta con le corse recenti, "Importa" legge la risposta (`ai_gym_run_v1`).
+- **Guida durante la corsa:** tratto attuale, quanto manca, cosa viene dopo; voce e vibrazione a ogni cambio, "Salta" per passare avanti. Nel dettaglio i tempi di ogni tratto e il confronto con l'ultima volta.
+- Obiettivo in km o in minuti, passo obiettivo con avviso "accelera / rallenta", obiettivo di km settimanali.
+- Pausa automatica quando ti fermi (da attivare; non vale negli allenamenti a tratti, dove i recuperi si fanno anche da fermi).
+- Record battuti segnalati a fine corsa. Sforzo da 1 a 10 e nota su ogni corsa.
+- **Corretto: a schermo spento la voce dei km non partiva** (Android ferma i timer dell'app): ora dipende dal GPS. La corsa si salva ogni 15 secondi anche a schermo spento.
+- Corretti: da fermo restava il passo di prima; ogni pochi secondi si riscrivevano tutti i dati; segnale GPS perso non segnalato.
+
+**CrossFit**
+- **WOD e timer senza scheda:** 10 WOD di riferimento (Cindy, Fran, Helen, Annie, Grace, Karen, DT, Angie, Murph e uno a corpo libero) in versione RX o scalata, con record separati. Timer AMRAP, EMOM, For Time, Tabata e a intervalli da impostare al momento, anche dentro un allenamento già aperto.
+- Nel WOD: ultima volta e record, movimento successivo, tempo di ogni round, ripetizioni giuste nel 21-15-9, 3-2-1 prima di ogni cambio, notifiche a schermo spento.
+- **Corretti i record:** un AMRAP più lungo risultava "record di tempo" e più round non risultavano record; contano anche le ripetizioni extra. Un For Time fermato dal time cap non vale come tempo.
+- **Corretti:** "Ripeti" di un WOD ripartiva già finito; EMOM ogni 2 minuti contava il doppio degli intervalli; un For Time chiuso senza contare i round segnava "0 round".
+
 ## v0.24.0 — 2026-12-21
 **Memoria degli allenamenti**
 - **Un esercizio, un solo storico.** Prima la memoria era legata alla posizione nella scheda: lo stesso esercizio in due giorni, tra le alternative o in una scheda nuova ripartiva da zero, e due esercizi diversi nella stessa posizione di due schede potevano scambiarsi i kg. Ora conta il nome dell'esercizio. Vale anche per gli allenamenti già salvati. WOD e circuiti restano separati per scheda.
@@ -19,6 +37,16 @@
 - Promemoria nella Home ogni 7, 14 o 30 giorni, disattivabile.
 - L'export per ChatGPT contiene partenza, obiettivo, tutte le misure e il peso aggiornato.
 - Dati v17: misure e foto esistenti restano; migrazione con test.
+
+## v0.23.0 — 2026-12-21
+**Comandi vocali con gli auricolari**
+- **Ascolto sempre attivo:** con gli auricolari collegati il microfono si accende da solo quando inizi l'allenamento e resta acceso, anche a schermo spento (notifica fissa "Allenamento in corso"). Dopo un errore o senza rete riparte da solo; prima si spegneva al primo problema.
+- **Usa davvero il microfono degli auricolari Bluetooth** (prima restava quello del telefono). In Altro → Impostazioni allenamento si sceglie quando ascoltare (con gli auricolari, sempre, solo a mano) e quale microfono usare. Con il microfono degli auricolari Bluetooth la musica può sentirsi peggio: in quel caso scegli quello del telefono.
+- **Si capisce se ha capito:** ripete a voce cosa ha fatto ("Serie 1 fatta: 60 chili per 8") o fa un suono, a scelta. Se non capisce fa un suono diverso. In Allenamento si vede la frase sentita con l'esito; toccandola, le ultime sei. "Mi senti?" risponde con il microfono in uso.
+- **Rimedi:** "annulla" toglie l'ultima serie segnata a voce, "correggi 62 chili per 8" la riscrive.
+- Nuovi: "60 per 8", "più 5 chili / meno 5 chili" (prima spostava il timer), "coach …" davanti a un comando per avere sempre risposta. Le conversazioni vengono ignorate.
+- Si può dare un comando mentre l'app parla: prima veniva scartato.
+- Corretti: la conferma copriva l'annuncio successivo (superset, fine allenamento); peso detto su un esercizio a tempo segnava la serie senza peso; durate lette male.
 
 ## v0.22.0 — 2026-12-21
 **Corretti**

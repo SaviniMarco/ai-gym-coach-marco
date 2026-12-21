@@ -61,6 +61,25 @@ export function Warn({text, icon='alert-circle'}:any) {
   return <View style={S.warn}><Icon name={icon} size={16} color={C.warnText} /><Text style={S.warnText}>{text}</Text></View>;
 }
 
+/** Stato del microfono e ultima frase sentita, con l'esito: verde capita, rosso non capita. */
+export function VoiceBanner({voice, last, onPress}:any) {
+  const mic = voice.usingHeadset ? `dagli auricolari${voice.headset.name ? ` · ${voice.headset.name}` : ''}` : 'dal microfono del telefono';
+  const state = voice.status === 'on' ? (voice.always ? `Ti ascolto ${mic}` : `Parla ora, ti sento ${mic}`) : voice.status === 'starting' ? 'Accendo il microfono…' : voice.status === 'retry' ? 'Microfono interrotto, riprovo da solo…' : 'Microfono spento';
+  const color = voice.status === 'on' ? C.accent : voice.status === 'off' ? C.faint : C.warnText;
+  const outcome = last ? (last.ok === true ? C.accent : last.ok === false ? C.danger : C.faint) : C.faint;
+  return <TouchableOpacity onPress={onPress} accessibilityLabel="Stato del microfono e comandi vocali" style={[S.warn,{backgroundColor:voice.status === 'on' ? C.accentDim : C.surface,borderColor:color,marginTop:0}]}>
+    <Icon name={voice.status === 'off' ? 'mic-off' : 'mic'} size={18} color={color} />
+    <View style={{flex:1}}>
+      <Text style={[S.warnText,{color:C.text,flex:0}]}>{state} · <Text style={S.accentText}>comandi ›</Text></Text>
+      {voice.partial ? <Text style={[S.itemTitle,{marginTop:4}]}>“{voice.partial}…”</Text>
+        : last ? <View style={{flexDirection:'row',alignItems:'flex-start',gap:6,marginTop:4}}>
+          <Icon name={last.ok === true ? 'checkmark-circle' : last.ok === false ? 'close-circle' : 'remove-circle-outline'} size={18} color={outcome} />
+          <Text style={[S.body,{flex:1}]}>“{last.text}” <Text style={{color:outcome}}>{last.outcome}</Text></Text>
+        </View> : null}
+    </View>
+  </TouchableOpacity>;
+}
+
 export function Empty({icon='sparkles-outline', text}:any) {
   return <View style={{alignItems:'center',paddingVertical:18,gap:8}}><Icon name={icon} size={30} color={C.faint} /><Text style={[S.muted,{textAlign:'center'}]}>{text}</Text></View>;
 }

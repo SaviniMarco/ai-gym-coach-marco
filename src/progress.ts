@@ -1,6 +1,6 @@
 // Miglioramenti nel tempo (forza, volume) e check del fisico. Funzioni pure, testate in tests/progress.test.ts.
 import {
-  addDays, dateFromKey, isWorkSet, localDateKey, logVolume, memoryKey, mondayKey, mondayOf, parseWeight, sessionE1RM,
+  addDays, dateFromKey, isCapped, isWorkSet, localDateKey, logVolume, memoryKey, mondayKey, mondayOf, parseWeight, sessionE1RM,
   setDistanceValue, setDurationValue, setRepsValue, setRoundsValue, setWeightValue, toArray, todayKey, txt, workoutVolume
 } from './logic.ts';
 
@@ -40,7 +40,7 @@ function metricValue(key:string, log:any[]):number {
     case 'volume': return Math.round(logVolume(log));
     case 'reps': return top(work, setRepsValue);
     case 'duration': return top(work, setDurationValue);
-    case 'faster': return low(work, setDurationValue);
+    case 'faster': return low(work.filter((x:any)=>!isCapped(x)), setDurationValue);
     case 'distance': return top(work, setDistanceValue);
     case 'rounds': return top(work, setRoundsValue);
     default: return 0;

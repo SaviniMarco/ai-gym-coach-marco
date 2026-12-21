@@ -14,17 +14,19 @@ import {
   formatDate, isWorkSet, localDateKey, logVolume, mergeHistory, migrateState, mondayKey, mondayOf, normalizeBundle, normalizeExercise,
   num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, recordFor, previousLogOf, entriesFor, serializeSet, setDistanceValue, setDurationValue,
   setRepsValue, setRoundsValue, setWeightValue, suggestedWeightFor, toArray, todayKey, trackingLabel, txt, warmupList, weekdayShort,
-  workoutVolume, flattenBlocksAll, missingWeight, nextExerciseIndex, skippedBefore, newSetClock, setClockView, setClockElapsed, pauseSetClock, resumeSetClock, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, programEnv, historyForEnv, workoutEnv, parseVoiceCommand, VOICE_HELP, historyForAI, type Env, sessionMinutes, isStaleWorkout, doneSetsCount, runSummary, runStats, simplifyRoute, runWorkout, cleanTrack, cumulative, formatDuration, formatPace, toGPX, kmSplits, removableSetIndex, replaceBlock, allSetsDone, upNext, isPastDateKey, weekStreak, replaceProgramsSameEnv, currentPace, haversine, RUN_EFFORTS
+  workoutVolume, flattenBlocksAll, missingWeight, nextExerciseIndex, skippedBefore, newSetClock, setClockView, setClockElapsed, pauseSetClock, resumeSetClock, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, programEnv, historyForEnv, workoutEnv, VOICE_HELP, historyForAI, type Env, sessionMinutes, isStaleWorkout, doneSetsCount, runSummary, runStats, simplifyRoute, runWorkout, cleanTrack, cumulative, formatDuration, formatPace, toGPX, kmSplits, removableSetIndex, replaceBlock, allSetsDone, upNext, isPastDateKey, weekStreak, replaceProgramsSameEnv, currentPace, haversine, RUN_EFFORTS
 } from './src/logic';
 import { BODY_FIELDS, bodyEvolution, it, parseCheck, upsertCheck } from './src/progress';
 import * as Store from './src/storage';
 import * as Screens from './src/screens';
 import { cancelRestEnd, scheduleRestEnd, cancelWodCues, scheduleWodCues } from './src/notify';
-import { say, setVoiceEnabled, setVoiceRate, spokenSet, stopSpeaking, repeatLast, isSpeaking } from './src/voice';
+import { say, sayConfirm, setVoiceEnabled, setVoiceRate, spokenSet, stopSpeaking, repeatLast } from './src/voice';
 import { startGps, stopGps, drainPoints, gpsRunning, onGps } from './src/run';
 import { advanceRun, movedFrom, normalizeRunPlan, normalizeRunWorkout, paceAdvice, parseRunImport, runPlanLabel, runPrs, runStepView, runSteps, skipRunStep, spokenRunStep, stoppedSince } from './src/runplan';
 import { wodCues, wodResult } from './src/wod';
-import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
+import { useVoiceControl } from './src/useVoiceControl';
+import { pickCommand } from './src/voicecontrol';
+import { beep } from './src/headset';
 import { GYM_GROUPS, GYM_ITEMS, gymSummary, isAvailable } from './src/gym';
 import { prefetchAll, setImageCacheEnabled } from './src/imagecache';
 import { catalogImageFor } from './src/equipment';
@@ -344,93 +346,118 @@ function Main() {
   }, [setClock]);
 
   // ---- comandi vocali (riconoscimento vocale del telefono) ----
-  const [listening, setListening] = useState(false);
-  const [heard, setHeard] = useState('');
-  const wantListen = useRef(false);     // ascolto continuo richiesto
-  const voiceRef = useRef<(t:string)=>void>(()=>{});
-  const VOICE_WORDS = ['avanti','salta','indietro','fatto','chili','ripetizioni','timer','recupero','cronometro','ferma','quanto manca','peso','ripeti','silenzio','aiuto','termina allenamento'];
-  async function startListening(continuous = !!settingsRef.current.voiceHandsFree) {
-    try {
-      const perm = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
-      if (!perm.granted) { wantListen.current = false; return Alert.alert('Microfono non autorizzato', 'Per i comandi vocali consenti il microfono nelle impostazioni Android dell’app.'); }
-      wantListen.current = continuous;
-      ExpoSpeechRecognitionModule.start({lang:'it-IT', interimResults:false, continuous, maxAlternatives:1, contextualStrings:VOICE_WORDS,
-        androidIntentOptions:{EXTRA_LANGUAGE_MODEL:'web_search'}});
-      setListening(true);
-    } catch (e:any) { wantListen.current = false; setListening(false); Alert.alert('Comandi vocali non disponibili', String(e?.message || e)); }
-  }
-  function stopListening() { wantListen.current = false; setListening(false); try { ExpoSpeechRecognitionModule.abort(); } catch {} }
-  function toggleListening() { if (listening) stopListening(); else startListening(); }
-  useSpeechRecognitionEvent('result', (ev:any) => { if (ev?.isFinal !== false) voiceRef.current(txt(ev?.results?.[0]?.transcript)); });
-  useSpeechRecognitionEvent('end', () => {
-    setListening(false);
-    // ascolto continuo: riparte da solo finché l'allenamento è in corso
-    if (wantListen.current && liveRef.current.w) setTimeout(()=>{ if (wantListen.current) startListening(true); }, 400);
+  // ultime frasi sentite, con l'esito: così si vede se il comando è stato capito
+  const [voiceLog, setVoiceLog] = useState<{at:number, text:string, ok:boolean|null, outcome:string}[]>([]);
+  const lastVoiceSet = useRef<any>(null); // ultima serie segnata a voce, per "annulla" e "correggi"
+  const heardRef = useRef<(alternatives:string[], info:any)=>void>(()=>{});
+  const backgroundTickRef = useRef<()=>void>(()=>{});
+  backgroundTickRef.current = () => { syncRest(); clockCheckRef.current?.(); };
+  const voice = useVoiceControl({
+    active: !!activeWorkout && !activeWorkout.manualEntry && !editingWorkoutId,
+    mode: settings.voiceListen || 'auricolari', mic: settings.voiceMic || 'auricolari',
+    onHeard: (alternatives, info) => heardRef.current(alternatives, info),
+    onBackgroundTick: () => backgroundTickRef.current()
   });
-  useSpeechRecognitionEvent('error', (ev:any) => {
-    const code = txt(ev?.error);
-    if (code === 'no-speech' || code === 'speech-timeout' || code === 'aborted') return; // 'end' arriva comunque
-    wantListen.current = false; setListening(false);
-    if (code === 'network') say('Riconoscimento vocale non disponibile senza rete', true);
-    else if (code === 'not-allowed') Alert.alert('Microfono non autorizzato', 'Consenti il microfono nelle impostazioni Android dell’app.');
-  });
-  // fine allenamento: microfono spento
-  useEffect(() => { if (!activeWorkout && wantListen.current) stopListening(); }, [!!activeWorkout]);
+  useEffect(() => { if (!activeWorkout) { setVoiceLog([]); lastVoiceSet.current = null; } }, [!!activeWorkout]);
 
-  voiceRef.current = (text:string) => {
-    if (!text) return;
-    if (isSpeaking()) return; // è l'app che parla
-    setHeard(text);
-    const cmd = parseVoiceCommand(text);
+  heardRef.current = (alternatives, info) => {
+    const h = pickCommand(alternatives, info);
+    if (!h.text || h.verdict === 'echo') return;
+    const log = (ok:boolean|null, outcome:string) => setVoiceLog(l=>[{at:Date.now(), text:h.text, ok, outcome}, ...l].slice(0, 6));
+    if (h.verdict === 'chatter') return log(null, 'ignorata: non sembrava un comando');
+    if (h.verdict === 'unclear') {
+      log(false, 'non capito');
+      beep(false);
+      // ascolto continuo: a voce risponde solo se chiamata ("coach …"), altrimenti basta il suono
+      if (h.called || !info.always) sayConfirm('Non ho capito. Di’ aiuto per i comandi.');
+      return;
+    }
+    const cmd = h.cmd;
+    const soundOnly = settings.voiceReply === 'suono';
+    // domande: la risposta è sempre a voce. Azioni: conferma a voce o solo con un suono
+    const answer = (t:string) => { log(true, t); sayConfirm(t); };
+    const fail = (t:string) => { log(false, t); beep(false); sayConfirm(t); };
+    const reply = (t:string) => { log(true, t); if (soundOnly) beep(true); else sayConfirm(t); };
     const w = activeWorkout; const ex = live;
-    const reply = (t:string) => say(t, true);
     const pending = () => toArray(ex?.log).findIndex((x:any)=>!x.done);
     const mode = txt(ex?.tracking?.mode, 'weight_reps');
-    const needWorkout = !['help','silence','repeat','stopListening','unknown'].includes(cmd.type);
-    if (needWorkout && !w) return reply('Nessun allenamento in corso');
+    const needWorkout = !['help','silence','repeat','stopListening','ping'].includes(cmd.type);
+    if (needWorkout && !w) return fail('Nessun allenamento in corso');
+    const voiceGoTo = (k:number) => {
+      const b = w.blocks[k];
+      if (soundOnly || settings.voice === false) reply(b.exerciseName); else log(true, b.exerciseName);
+      goToExercise(k); // annuncia lui il nome e le serie
+    };
     switch (cmd.type) {
       case 'next': case 'skip': {
         const k = nextExerciseIndex(w.blocks, currentIndex);
         const t = cmd.type === 'skip' ? (w.blocks.findIndex((b:any,i:number)=>i > currentIndex && toArray(b.log).some((x:any)=>!x.done)) >= 0 ? w.blocks.findIndex((b:any,i:number)=>i > currentIndex && toArray(b.log).some((x:any)=>!x.done)) : k) : (k >= 0 ? k : currentIndex + 1);
-        if (t < 0 || t >= w.blocks.length || t === currentIndex) return reply('Non ci sono altri esercizi. Di’ termina allenamento per salvare.');
-        return goToExercise(t);
+        if (t < 0 || t >= w.blocks.length || t === currentIndex) return fail('Non ci sono altri esercizi. Di’ termina allenamento per salvare.');
+        return voiceGoTo(t);
       }
-      case 'prev': return currentIndex > 0 ? goToExercise(currentIndex - 1) : reply('Sei già al primo esercizio');
+      case 'prev': return currentIndex > 0 ? voiceGoTo(currentIndex - 1) : fail('Sei già al primo esercizio');
       case 'done': {
-        if (ex && isGuidedCircuit(ex) && circuitRunOf(ex).started && !circuitRunOf(ex).finished) return circuitDone();
-        const i = pending(); if (!ex || i < 0) return reply('Serie già tutte fatte. Di’ avanti.');
+        if (ex && isGuidedCircuit(ex) && circuitRunOf(ex).started && !circuitRunOf(ex).finished) { log(true, 'stazione fatta'); beep(true); lastVoiceSet.current = null; return circuitDone(); }
+        const i = pending(); if (!ex || i < 0) return fail('Serie già tutte fatte. Di’ avanti.');
+        if (cmd.weightKg != null && !['weight_reps','reps'].includes(mode)) return fail('Questo esercizio non ha il peso. Di’ fatto, oppure la durata.');
         const extra:any = {};
         if (cmd.weightKg != null) extra.weightKg = String(cmd.weightKg);
         if (cmd.reps != null) { if (mode === 'rounds_time') extra.rounds = String(cmd.reps); else extra.reps = String(cmd.reps); }
         if (cmd.durationSec) extra.durationSec = fmt(cmd.durationSec);
-        if (setClock && setClock.ex === currentIndex && setClock.set === i) { stopSetClock(true); return; }
+        if (setClock && setClock.ex === currentIndex && setClock.set === i) { lastVoiceSet.current = {id:ex.id, ex:currentIndex, set:i, before:ex.log[i]}; reply('Tempo registrato'); stopSetClock(true); return; }
         const shown = spokenSet({...ex.log[i], ...extra}, mode);
-        markSet(currentIndex, i, extra);
         const left = toArray(ex.log).length - i - 1;
-        return reply(`Serie ${i+1} fatta${shown ? ': ' + shown : ''}. ${left ? `Ne ${left === 1 ? 'manca una' : `mancano ${left}`}.` : 'Esercizio completato.'}`);
+        lastVoiceSet.current = {id:ex.id, ex:currentIndex, set:i, before:ex.log[i]};
+        reply(`Serie ${i+1} fatta${shown ? ': ' + shown : ''}. ${left ? `Ne ${left === 1 ? 'manca una' : `mancano ${left}`}.` : 'Esercizio completato.'}`);
+        return markSet(currentIndex, i, extra); // dopo la conferma: l'eventuale annuncio (superset, fine allenamento) si accoda
       }
+      case 'undo': case 'fix': {
+        if (cmd.type === 'undo' && ex && isGuidedCircuit(ex) && circuitRunOf(ex).started && !circuitRunOf(ex).finished) { reply('Torno alla stazione prima'); return circuitBackStep(); }
+        const last = lastVoiceSet.current; const b = last ? w.blocks[last.ex] : null;
+        if (!b || b.id !== last.id || !b.log?.[last.set]?.done) return fail('Nessuna serie da annullare');
+        const m = txt(b.tracking?.mode, 'weight_reps');
+        if (cmd.type === 'fix' && cmd.weightKg != null && !['weight_reps','reps'].includes(m)) return fail('Questo esercizio non ha il peso');
+        const copy = clone(w); const target = copy.blocks[last.ex];
+        if (cmd.type === 'undo') target.log[last.set] = {...last.before, done:false};
+        else {
+          const x = target.log[last.set];
+          if (cmd.weightKg != null) x.weightKg = String(cmd.weightKg);
+          if (cmd.reps != null) { if (m === 'rounds_time') x.rounds = String(cmd.reps); else x.reps = String(cmd.reps); }
+          if (cmd.durationSec) x.durationSec = fmt(cmd.durationSec);
+        }
+        setActiveWorkout(copy);
+        if (cmd.type === 'fix') return reply(`Corretta, serie ${last.set+1}: ${spokenSet(target.log[last.set], m)}`);
+        lastVoiceSet.current = null; clearRest(); setCurrentIndex(last.ex);
+        if (sheet?.type === 'finish') setSheet(null);
+        return reply(`Annullata: ${b.exerciseName}, serie ${last.set+1}`);
+      }
+      case 'weightAdd': {
+        if (!ex || mode !== 'weight_reps') return fail('Questo esercizio non ha il peso');
+        const i = pending(); if (i < 0) return fail('Serie già tutte fatte');
+        const x = ex.log[i]; const kg = Math.max(0, Math.round(((parseWeight(x.weightKg) || parseWeight(x.hintWeight) || 0) + cmd.kg)*100)/100);
+        adjustAll('weightKg', cmd.kg); return reply(`Peso ${String(kg).replace('.', ',')} chili`);
+      }
+      case 'ping': return answer(voice.usingHeadset ? `Ti sento dagli auricolari${voice.headset.name ? ' ' + voice.headset.name : ''}` : 'Ti sento dal microfono del telefono');
       case 'timerStart': { const sec = cmd.seconds || num(ex?.restSeconds, settings.defaultRestSeconds || 90); startTimer(sec); return reply(`Recupero ${sec >= 60 ? `${Math.floor(sec/60)} minut${Math.floor(sec/60) === 1 ? 'o' : 'i'}${sec%60 ? ` e ${sec%60}` : ''}` : `${sec} secondi`}`); }
-      case 'timerStop': clearRest(); return reply('Recupero chiuso');
+      case 'timerStop': if (!restEndAt) return fail('Nessun recupero in corso'); clearRest(); return reply('Recupero chiuso');
       case 'timerAdd': addRest(cmd.seconds); return reply(`${cmd.seconds > 0 ? 'Più' : 'Meno'} ${Math.abs(cmd.seconds)} secondi`);
-      case 'timeLeft': return reply(restEndAt ? `Mancano ${Math.max(0, Math.ceil((restEndAt - Date.now())/1000))} secondi` : setClock ? `Cronometro a ${Math.floor(Math.max(0, setClockElapsed(setClock)))} secondi` : 'Nessun recupero in corso');
-      case 'clockStart': { const i = pending(); if (!ex || i < 0) return reply('Nessuna serie da cronometrare'); if (setClock) return reply('Cronometro già in corso'); return startSetClock(i); }
-      case 'clockStop': return setClock ? stopSetClock(true) : reply('Nessun cronometro in corso');
+      case 'timeLeft': return answer(restEndAt ? `Mancano ${Math.max(0, Math.ceil((restEndAt - Date.now())/1000))} secondi` : setClock ? `Cronometro a ${Math.floor(Math.max(0, setClockElapsed(setClock)))} secondi` : 'Nessun recupero in corso');
+      case 'clockStart': { const i = pending(); if (!ex || i < 0) return fail('Nessuna serie da cronometrare'); if (setClock) return fail('Cronometro già in corso'); log(true, 'cronometro avviato'); return startSetClock(i); }
+      case 'clockStop': if (!setClock) return fail('Nessun cronometro in corso'); reply('Tempo registrato'); return stopSetClock(true);
       case 'addSet': adjustLiveSets(1); return reply('Serie aggiunta');
-      case 'removeSet': return reply(adjustLiveSets(-1) ? 'Serie tolta' : 'Nessuna serie da togliere');
-      case 'status': { const i = pending(); if (!ex) return reply('Nessun esercizio');
-        return reply(i < 0 ? `${ex.exerciseName}: completato.` : `${ex.exerciseName}, serie ${i+1} di ${toArray(ex.log).length}. ${spokenSet(ex.log[i], mode)}. Recupero ${num(ex.restSeconds, 90)} secondi.`); }
-      case 'weight': { if (!ex) return reply('Nessun esercizio');
+      case 'removeSet': return adjustLiveSets(-1) ? reply('Serie tolta') : fail('Nessuna serie da togliere');
+      case 'status': { const i = pending(); if (!ex) return fail('Nessun esercizio');
+        return answer(i < 0 ? `${ex.exerciseName}: completato.` : `${ex.exerciseName}, serie ${i+1} di ${toArray(ex.log).length}. ${spokenSet(ex.log[i], mode)}. Recupero ${num(ex.restSeconds, 90)} secondi.`); }
+      case 'weight': { if (!ex) return fail('Nessun esercizio');
         const sug = suggestedWeightFor(ex, records); const prev = toArray(previousLogFor(ex)).filter((x:any)=>x.setType !== 'warmup')[0];
-        return reply([sug ? `Peso suggerito ${String(sug).replace('.', ',')} chili.` : 'Nessun peso suggerito.', prev ? `Ultima volta ${spokenSet(prev, mode)}.` : ''].join(' ')); }
+        return answer([sug ? `Peso suggerito ${String(sug).replace('.', ',')} chili.` : 'Nessun peso suggerito.', prev ? `Ultima volta ${spokenSet(prev, mode)}.` : ''].join(' ')); }
       case 'remaining': { const exLeft = w.blocks.filter((b:any)=>toArray(b.log).some((x:any)=>!x.done)); const sets = w.blocks.reduce((a:number,b:any)=>a + toArray(b.log).filter((x:any)=>!x.done).length, 0);
-        return reply(exLeft.length ? `Mancano ${exLeft.length} esercizi e ${sets} serie. Prossimo: ${exLeft.find((b:any)=>b !== ex)?.exerciseName || ex?.exerciseName}.` : 'Hai finito tutto. Di’ termina allenamento.'); }
-      case 'finish': setTab('live'); return setSheet({type:'finish'});
-      case 'repeat': return repeatLast();
-      case 'silence': return stopSpeaking();
-      case 'help': setSheet({type:'voice'}); return reply('Puoi dire: avanti, salta, fatto, sessanta chili per otto, avvia timer, quanto manca, peso, cosa manca, termina allenamento.');
-      case 'stopListening': stopListening(); return reply('Microfono spento');
-      default: if (wantListen.current) return; // ascolto continuo: le frasi non riconosciute (chiacchiere) si ignorano
-        return reply('Non ho capito. Di’ aiuto per i comandi.');
+        return answer(exLeft.length ? `Mancano ${exLeft.length} esercizi e ${sets} serie. Prossimo: ${exLeft.find((b:any)=>b !== ex)?.exerciseName || ex?.exerciseName}.` : 'Hai finito tutto. Di’ termina allenamento.'); }
+      case 'finish': setTab('live'); reply('Riepilogo aperto: tocca salva per chiudere'); return setSheet({type:'finish'});
+      case 'repeat': log(true, 'ripeto'); return repeatLast();
+      case 'silence': log(true, 'zitto'); return stopSpeaking();
+      case 'help': setSheet({type:'voice'}); return answer('Puoi dire: avanti, salta, fatto, sessanta chili per otto, annulla, avvia timer, quanto manca, peso, cosa manca, termina allenamento.');
+      case 'stopListening': voice.turnOff(); return answer('Microfono spento');
     }
   };
 
@@ -1509,7 +1536,7 @@ function Main() {
   const navSucc = navNext >= 0 ? navNext : (activeWorkout && currentIndex < activeWorkout.blocks.length - 1 ? currentIndex + 1 : -1);
   const navCurDone = !!live && toArray(live.log).length > 0 && toArray(live.log).every((x:any)=>x.done);
 
-  const ctx:any = {applySuggested, progressTab, setProgressTab, openTool, setOpenTool, showLibrary, setShowLibrary, showDayPreview, setShowDayPreview, showAll, setShowAll, homeView, setHomeView, envCards, openEnv, quickStart, activeRun, runMoving, startRun, pauseRun, resumeRun, skipRun, finishRun, gpsSignal, updateRunInfo, runPlan, setRunPlan, saveRunWorkout, deleteRunWorkout, exportRunRequest, startQuickWod, addManualRun, exportGPX, requestEnv, exportHistoryForAI, listening, heard, toggleListening, voiceHelp:VOICE_HELP, setClock, startSetClock, pauseClock, resumeClock, addClock, cancelClock, stopSetClock, env, envHistory, envProgramIdx, selectEnv, wodStart, wodPause, wodReset, wodRound, wodExtra, wodFinish, showMove, wodRunOf, circuitRunOf, circuitStartRun, circuitDone, circuitBackStep, circuitPauseRun, circuitResumeRun, circuitSyncRun, circuitFinishRun, circuitReset, circuitStationRest, circuitSwap, selectProgram, historyFilter, setHistoryFilter, activeProfile, activeWorkout, addAlt, addCircuit, addDay, addExercise, addFromLibrary, addLive, addProfile, addProgressPhoto, addRest, addWarmups, adjustAll, adjustLiveSets, adjustSet, announceNextSet, applyBackup, applyState, autoPicked, backupDirectoryUri, backupPayload, barWeight, beginSession, blocks, bodyMetrics, bundle, bundleImageUrls, calSelected, calWeek, calendar, clearRest, confirmReplaceActive, connectFolder, copyFromAbove, copyLastSession, copyPrevSession, currentIndex, currentState, customHex, cycleSetType, day, dayBlocks, dayIndex, deleteAlt, deleteCircuit, deleteDay, deleteExercise, deleteProfile, deleteProgram, deleteWorkout, discardWorkout, downloadImages, duplicateDay, duplicateExercise, duplicateProgram, editMode, editWorkout, editingWorkoutId, exerciseHistory, expanded, exportFullBackup, exportHistory, exportRegenRequest, exportRequest, externalBackup, filter, finishWorkout, goTab, goToExercise, gym, headerSub, history, hydrated, importFile, insets, keyboardOpen, lastExternalBackupAt, library, libraryFiltered, live, liveRef, liveStats, manualDraft, mergeImport, metricDraft, moveExercise, moveLive, mutateBundle, mutateLive, newProgram, next, onRestFinished, openSnapshots, pickPhoto, planDay, prefetch, prepareBlock, previousLogFor, profileDraft, profiles, program, programIndex, progressPhotos, records, removeLive, removePlan, renameProfile, repeatWorkout, replaceLive, reportWeek, request, resetAll, rest, restDone, restEndAt, restNotified, restoreFromFolder, restoreSnapshot, saveMetric, saveStatus, scrollRef, scrollTop, search, sessionCopy, setActiveWorkout, setBackupDirectoryUri, setBarWeight, setBodyMetrics, setBundle, setCalSelected, setCalWeek, setCalendar, setCurrentIndex, setCustomHex, setDayIndex, setEditMode, setEditingWorkoutId, setExercisePhoto, setExpanded, setFilter, setHistory, setHydrated, setKeyboardOpen, setLastExternalBackupAt, setManualDraft, setMetricDraft, setPlanDone, setPrefetch, setProfileDraft, setProfiles, setProgramIndex, setProgressPhotos, setReportWeek, setReq, setRequest, setRest, setRestDone, setRestEndAt, setSaveStatus, setSearch, setSettings, setSheet, setShowUnavailable, setSnapshots, setTab, setWorkWeight, setWorkoutNote, settings, settingsRef, share, sheet, showRestBar, showUnavailable, snapshots, startFreeWorkout, startManualWorkout, startPlanned, startTimer, startWorkout, stateRef, stats, streak, switchProfile, syncRest, tab, toggleSet, updateAlt, updateCircuit, updateDayName, updateExercise, updateProgram, updateSet, warned10, weeklyCount, workWeight, workoutNote, workouts, openCheck, deleteCheck, deleteProgressPhoto};
+  const ctx:any = {applySuggested, progressTab, setProgressTab, openTool, setOpenTool, showLibrary, setShowLibrary, showDayPreview, setShowDayPreview, showAll, setShowAll, homeView, setHomeView, envCards, openEnv, quickStart, activeRun, runMoving, startRun, pauseRun, resumeRun, skipRun, finishRun, gpsSignal, updateRunInfo, runPlan, setRunPlan, saveRunWorkout, deleteRunWorkout, exportRunRequest, startQuickWod, addManualRun, exportGPX, requestEnv, exportHistoryForAI, voiceHelp:VOICE_HELP, setClock, startSetClock, pauseClock, resumeClock, addClock, cancelClock, stopSetClock, env, envHistory, envProgramIdx, selectEnv, wodStart, wodPause, wodReset, wodRound, wodExtra, wodFinish, showMove, wodRunOf, circuitRunOf, circuitStartRun, circuitDone, circuitBackStep, circuitPauseRun, circuitResumeRun, circuitSyncRun, circuitFinishRun, circuitReset, circuitStationRest, circuitSwap, selectProgram, historyFilter, setHistoryFilter, activeProfile, activeWorkout, addAlt, addCircuit, addDay, addExercise, addFromLibrary, addLive, addProfile, addProgressPhoto, addRest, addWarmups, adjustAll, adjustLiveSets, adjustSet, announceNextSet, applyBackup, applyState, autoPicked, backupDirectoryUri, backupPayload, barWeight, beginSession, blocks, bodyMetrics, bundle, bundleImageUrls, calSelected, calWeek, calendar, clearRest, confirmReplaceActive, connectFolder, copyFromAbove, copyLastSession, copyPrevSession, currentIndex, currentState, customHex, cycleSetType, day, dayBlocks, dayIndex, deleteAlt, deleteCircuit, deleteDay, deleteExercise, deleteProfile, deleteProgram, deleteWorkout, discardWorkout, downloadImages, duplicateDay, duplicateExercise, duplicateProgram, editMode, editWorkout, editingWorkoutId, exerciseHistory, expanded, exportFullBackup, exportHistory, exportRegenRequest, exportRequest, externalBackup, filter, finishWorkout, goTab, goToExercise, gym, headerSub, history, hydrated, importFile, insets, keyboardOpen, lastExternalBackupAt, library, libraryFiltered, live, liveRef, liveStats, manualDraft, mergeImport, metricDraft, moveExercise, moveLive, mutateBundle, mutateLive, newProgram, next, onRestFinished, openSnapshots, pickPhoto, planDay, prefetch, prepareBlock, previousLogFor, profileDraft, profiles, program, programIndex, progressPhotos, records, removeLive, removePlan, renameProfile, repeatWorkout, replaceLive, reportWeek, request, resetAll, rest, restDone, restEndAt, restNotified, restoreFromFolder, restoreSnapshot, saveMetric, saveStatus, scrollRef, scrollTop, search, sessionCopy, setActiveWorkout, setBackupDirectoryUri, setBarWeight, setBodyMetrics, setBundle, setCalSelected, setCalWeek, setCalendar, setCurrentIndex, setCustomHex, setDayIndex, setEditMode, setEditingWorkoutId, setExercisePhoto, setExpanded, setFilter, setHistory, setHydrated, setKeyboardOpen, setLastExternalBackupAt, setManualDraft, setMetricDraft, setPlanDone, setPrefetch, setProfileDraft, setProfiles, setProgramIndex, setProgressPhotos, setReportWeek, setReq, setRequest, setRest, setRestDone, setRestEndAt, setSaveStatus, setSearch, setSettings, setSheet, setShowUnavailable, setSnapshots, setTab, setWorkWeight, setWorkoutNote, settings, settingsRef, share, sheet, showRestBar, showUnavailable, snapshots, startFreeWorkout, startManualWorkout, startPlanned, startTimer, startWorkout, stateRef, stats, streak, switchProfile, syncRest, tab, toggleSet, updateAlt, updateCircuit, updateDayName, updateExercise, updateProgram, updateSet, warned10, weeklyCount, workWeight, workoutNote, workouts, openCheck, deleteCheck, deleteProgressPhoto, voice, voiceLog};
   ctx.renderHome = (...a:any[]) => Screens.renderHome(ctx, ...a);
   ctx.renderSchede = (...a:any[]) => Screens.renderSchede(ctx, ...a);
   ctx.renderLibraryList = (...a:any[]) => Screens.renderLibraryList(ctx, ...a);
@@ -1546,7 +1573,7 @@ function Main() {
       {showRestBar && <RestBar seconds={rest} finished={restDone && !restEndAt} onAdd={addRest} onSkip={clearRest} onOpen={()=>goTab('live')} next={upNext(activeWorkout?.blocks, currentIndex)} />}
       {showLiveNav && <View style={S.liveNav}>
         <Btn flex variant="secondary" icon="chevron-back" text="Prec." disabled={currentIndex===0} onPress={()=>goToExercise(currentIndex-1)} />
-        <Btn variant={listening ? 'primary' : 'secondary'} icon={listening ? 'mic' : 'mic-outline'} onPress={toggleListening} style={{paddingHorizontal:16}} />
+        <Btn variant={voice.listening ? 'primary' : 'secondary'} icon={voice.listening ? 'mic' : 'mic-outline'} onPress={voice.toggle} style={{paddingHorizontal:16}} />
         {navSucc < 0
           ? <Btn flex icon="flag" text="Termina" onPress={()=>setSheet({type:'finish'})} />
           : <Btn flex variant={navCurDone ? 'primary' : 'secondary'} icon={navSucc < currentIndex ? 'return-up-back' : 'chevron-forward'} text={navSucc < currentIndex ? `Saltato: ${activeWorkout.blocks[navSucc].exerciseName}` : navCurDone ? activeWorkout.blocks[navSucc].exerciseName : 'Succ.'} onPress={()=>goToExercise(navSucc)} />}
