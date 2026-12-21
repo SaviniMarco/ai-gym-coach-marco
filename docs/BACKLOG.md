@@ -52,6 +52,9 @@ Legenda: ✅ fatto · 🟡 parziale · ⬜ da fare · 📱 da verificare sul tel
 | PR e 1RM stimato | ✅ | Bug v10 corretto: "miglior peso" era quello dell'ultima sessione, non quello di sempre |
 | Grafico di progressione per esercizio | ✅ | Tocca un esercizio o un record |
 | Record cardio corretti | ✅ | Tempo, distanza e round gestiti separatamente |
+| Memoria per esercizio, non per posizione nella scheda | ✅ | v0.24: `memoryKey`, `recordFor`, `previousLogOf` in `src/logic.ts` |
+| Grafici di miglioramento | ✅ 📱 | v0.24: `src/progress.ts` + `src/charts.tsx` |
+| Check del fisico (partenza, evoluzione, foto a confronto) | ✅ 📱 | v0.24: `src/screens/body.tsx` |
 | Dashboard progressi | ✅ | Settimane, volume, serie per muscolo, peso corporeo |
 | Progressione intelligente | 🟡 | Doppia progressione sui carichi (aumenta solo al top del range). Da fare: progressione per ripetizioni e tempo |
 | Grafica, navigazione, layout Android | ✅ 📱 | Safe area reale, tab con icone, pannelli modali, tasto indietro gestito |

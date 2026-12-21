@@ -13,10 +13,12 @@ import { BUILTIN_EXERCISES, DEFAULT_SETTINGS, EMPTY_REQUEST, LIBRARY_FILTERS, VE
 import {
   addDays, bestSetSummary, computeRecord, dateFromKey, defaultLogFor, estimate1RM, exerciseEntry, exerciseKey, flattenBlocks, fmt,
   formatDate, isWorkSet, localDateKey, logVolume, mergeHistory, migrateState, mondayKey, mondayOf, normalizeBundle, normalizeExercise,
-  num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, serializeSet, setDistanceValue, setDurationValue,
+  num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, recordFor, memoryKey, serializeSet, setDistanceValue, setDurationValue,
   setRepsValue, setRoundsValue, setWeightValue, suggestedWeightFor, toArray, todayKey, trackingLabel, txt, warmupList, weekdayShort,
   workoutVolume, flattenBlocksAll, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock
 } from '../logic';
+import { CheckSheet } from './body';
+import { ExerciseTrend } from './trends';
 import * as Store from '../storage';
 import { cancelRestEnd, scheduleRestEnd } from '../notify';
 import { say, setVoiceEnabled, spokenSet } from '../voice';
@@ -38,7 +40,7 @@ const SET_TYPE_LABEL:any = {work:'Lavoro', warmup:'Risc.', drop:'Drop', failure:
 const clone = (x:any) => JSON.parse(JSON.stringify(x));
 
 export function renderSheets(ctx:any, ...args:any[]):any {
-  const {mutateLive, moveLive, removeLive, addWarmups, copyLastSession, startTimer, currentIndex, circuitRunOf, activeWorkout, addFromLibrary, addLive, addProfile, blocks, day, deleteProfile, editingWorkoutId, exerciseChart, exerciseHistory, exportRegenRequest, finishWorkout, goTab, goToExercise, gym, live, profileDraft, profiles, records, renameProfile, renderLibraryList, replaceLive, restoreSnapshot, setProfileDraft, setSettings, exportRequest, voiceHelp, setSheet, setShowUnavailable, setWorkoutNote, settings, sheet, showUnavailable, snapshots, stats, switchProfile, tab, workoutNote} = ctx;
+  const {mutateLive, moveLive, removeLive, addWarmups, copyLastSession, startTimer, currentIndex, circuitRunOf, activeWorkout, addFromLibrary, addLive, addProfile, blocks, day, deleteProfile, editingWorkoutId, exerciseHistory, exportRegenRequest, finishWorkout, goTab, goToExercise, gym, live, profileDraft, profiles, records, renameProfile, renderLibraryList, replaceLive, restoreSnapshot, setProfileDraft, setSettings, exportRequest, voiceHelp, setSheet, setShowUnavailable, setWorkoutNote, settings, sheet, showUnavailable, snapshots, stats, switchProfile, tab, workoutNote} = ctx;
   return ((function renderSheets() {
     if (!sheet) return null;
     if (sheet.type === 'picker') {
@@ -58,7 +60,7 @@ export function renderSheets(ctx:any, ...args:any[]):any {
                 <Text style={S.muted}>{a.equipmentName || 'Corpo libero'} · {a.sets}×{a.reps}</Text>
                 {!!a.reason && <Text style={S.tiny}>{a.reason}</Text>}
                 {!isAvailable(a, gym) && <Text style={[S.tiny,{color:C.warnText}]}>Attrezzo segnato come non disponibile</Text>}
-                {!!records[exerciseKey(a)]?.lastWeight && <Text style={S.tiny}>Ultima volta {records[exerciseKey(a)].lastWeight} kg × {records[exerciseKey(a)].lastReps}</Text>}
+                {!!recordFor(a, records)?.lastWeight && <Text style={S.tiny}>Ultima volta {recordFor(a, records).lastWeight} kg × {recordFor(a, records).lastReps}</Text>}
               </View>
               <Text style={S.accentText}>Usa</Text>
             </View>
@@ -116,11 +118,10 @@ export function renderSheets(ctx:any, ...args:any[]):any {
         <Field label="Nota allenamento" value={workoutNote} onChange={setWorkoutNote} multi placeholder="Come è andata? Energia, dolori, attrezzi occupati…" />
       </Sheet>;
     }
+    if (sheet.type === 'check') return <CheckSheet ctx={ctx} />;
     if (sheet.type === 'exercise') {
-      const b = sheet.block; const key = exerciseKey(b); const r = records[key]; const mode = txt(b?.tracking?.mode || r?.trackingMode, 'weight_reps');
-      const hist = exerciseHistory(key);
-      const chart = exerciseChart(key, mode);
-      const unit = mode==='weight_reps' ? 'Peso massimo (kg)' : mode==='reps' ? 'Ripetizioni massime' : mode==='duration' ? 'Tempo massimo' : mode==='distance_time' ? 'Distanza (km)' : 'Round';
+      const b = sheet.block; const r = recordFor(b, records); const mode = txt(b?.tracking?.mode || r?.trackingMode, 'weight_reps');
+      const hist = exerciseHistory(b);
       return <Sheet visible title={b.exerciseName} onClose={()=>setSheet(null)}>
         <ExerciseImage block={b} big />
         <Text style={S.muted}>{b.equipmentName || 'Corpo libero'} · {b.sets}×{b.reps} · rec. {b.restSeconds}s · {trackingLabel(b)}</Text>
@@ -134,8 +135,8 @@ export function renderSheets(ctx:any, ...args:any[]):any {
             {mode==='weight_reps' ? <><Kpi label="miglior peso" value={`${r.bestWeight}`} /><Kpi label="1RM stimato" value={r.estimated1RM} /><Kpi label="prossimo" value={r.nextSuggestedWeight || '-'} accent /></>
               : <><Kpi label="migliore" value={mode==='duration' ? fmt(r.bestDurationSec) : mode==='distance_time' ? `${r.bestDistanceKm} km` : mode==='reps' ? r.bestReps : r.bestRounds} /><Kpi label="sessioni" value={r.sessions} /></>}
           </View></>}
-        <Text style={S.sectionSub}>{unit}</Text>
-        {chart.length ? <ColumnChart data={chart} /> : <Text style={S.muted}>Nessuna sessione registrata.</Text>}
+        <Text style={S.sectionSub}>Andamento</Text>
+        <ExerciseTrend key={memoryKey(b)} entries={hist} />
         {hist.slice(0,8).map((h:any)=><View key={h.id} style={[S.between,{paddingVertical:7,borderBottomWidth:1,borderBottomColor:C.border}]}>
           <Text style={S.muted}>{formatDate(h.date)}</Text><Text style={S.body}>{bestSetSummary(h.log, mode)}</Text>
         </View>)}

@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.24.0 — 2026-12-21
+**Memoria degli allenamenti**
+- **Un esercizio, un solo storico.** Prima la memoria era legata alla posizione nella scheda: lo stesso esercizio in due giorni, tra le alternative o in una scheda nuova ripartiva da zero, e due esercizi diversi nella stessa posizione di due schede potevano scambiarsi i kg. Ora conta il nome dell'esercizio. Vale anche per gli allenamenti già salvati. WOD e circuiti restano separati per scheda.
+- Il peso suggerito e "prima" guardano l'ultima volta con lo stesso range di ripetizioni: il giorno pesante non suggerisce i kg a quello leggero.
+
+**Progressi → Grafici (nuovo)**
+- Forza complessiva: variazione media del massimale stimato, da 1 mese a tutto lo storico.
+- Andamento di ogni esercizio con mini-grafico, da → a e percentuale; filtro per muscolo. Riscaldamenti esclusi.
+- Volume a settimana. Nei grafici si tocca o si trascina per leggere un punto.
+- Nella scheda dell'esercizio: grafico su tutto lo storico con 1RM stimato, peso massimo o volume.
+
+**Progressi → Corpo: check del fisico**
+- Punto di partenza e controlli successivi: peso, vita, massa grassa, torace, spalle, braccio, fianchi, coscia, polpaccio. Si possono modificare, datare nel passato e scegliere un nuovo punto di partenza.
+- Tabella partenza / ultimo / differenza, grafico per misura, peso obiettivo con stima delle settimane, ritmo settimanale.
+- Lettura incrociata di peso, vita e forza (dopo almeno 14 giorni).
+- Foto per posa (fronte, lato, retro), prima e ultima affiancate, anche dalla fotocamera.
+- Promemoria nella Home ogni 7, 14 o 30 giorni, disattivabile.
+- L'export per ChatGPT contiene partenza, obiettivo, tutte le misure e il peso aggiornato.
+- Dati v17: misure e foto esistenti restano; migrazione con test.
+
 ## v0.22.0 — 2026-12-21
 **Corretti**
 - **Alternativa a metà esercizio:** se avevi già fatto delle serie, sostituire l'esercizio le cancellava. Ora restano salvate e il sostituto ha solo le serie mancanti. In superset il sostituto resta nella coppia.

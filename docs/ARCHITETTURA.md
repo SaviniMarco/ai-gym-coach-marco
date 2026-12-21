@@ -13,6 +13,9 @@ src/imagecache.ts    Cache immagini nella memoria del telefono
 src/circuit.ts       Circuiti guidati: piano round×stazioni, timer a passi, stazioni su macchina, guida tecnica delle stazioni (puro, testato)
 src/run.ts           GPS della corsa (expo-location + expo-task-manager, servizio in primo piano)
 src/screens/run.tsx  Ambiente Corsa: dashboard, corsa in corso, dettaglio corsa
+src/progress.ts      Andamento esercizi, indice di forza, check del fisico (puro, testato)
+src/charts.tsx       Grafici a linea (react-native-svg)
+src/screens/trends.tsx, body.tsx  Progressi → Grafici e Corpo
 src/voice.ts         Indicazioni vocali (expo-speech); i comandi vocali usano expo-speech-recognition in App.tsx, il parser è parseVoiceCommand in logic.ts
 src/data.ts          Costanti: versione, impostazioni di default, brief ChatGPT, libreria esercizi di base
 src/logic.ts         Logica pura (nessun import React): normalizzazione JSON, serie, record, date, migrazione dati

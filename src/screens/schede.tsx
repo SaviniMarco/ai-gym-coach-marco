@@ -13,7 +13,7 @@ import { BUILTIN_EXERCISES, DEFAULT_SETTINGS, EMPTY_REQUEST, LIBRARY_FILTERS, VE
 import {
   addDays, bestSetSummary, computeRecord, dateFromKey, defaultLogFor, estimate1RM, exerciseEntry, exerciseKey, flattenBlocks, fmt,
   formatDate, isWorkSet, localDateKey, logVolume, mergeHistory, migrateState, mondayKey, mondayOf, normalizeBundle, normalizeExercise,
-  num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, serializeSet, setDistanceValue, setDurationValue,
+  num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, recordFor, serializeSet, setDistanceValue, setDurationValue,
   setRepsValue, setRoundsValue, setWeightValue, suggestedWeightFor, toArray, todayKey, trackingLabel, txt, warmupList, weekdayShort,
   workoutVolume, flattenBlocksAll, missingWeight, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, programEnv
 } from '../logic';
@@ -96,7 +96,7 @@ export function renderSchede(ctx:any, ...args:any[]):any {
         </View>
         <View style={{marginTop:10}}>
           {!blocks.length && <Empty icon="barbell-outline" text="Giorno vuoto: aggiungi esercizi dalla Libreria esercizi in fondo." />}
-          {blocks.map((b:any,i:number)=><ExerciseCard key={b.id+'-'+i} block={b} index={i} edit={editMode} record={records[exerciseKey(b)]}
+          {blocks.map((b:any,i:number)=><ExerciseCard key={b.id+'-'+i} block={b} index={i} edit={editMode} record={recordFor(b, records)}
             onPress={()=>!editMode && setSheet({type:'exercise', block:b})}
             onUpdate={updateExercise} onDelete={deleteExercise} onDuplicate={duplicateExercise} onMove={moveExercise}
             onGallery={()=>setExercisePhoto(i,false)} onCamera={()=>setExercisePhoto(i,true)}
@@ -125,7 +125,7 @@ export function renderLibraryList(ctx:any, ...args:any[]):any {
         <View style={{flex:1}}>
           <Text style={S.itemTitle}>{b.exerciseName}</Text>
           <Text style={S.muted} numberOfLines={1}>{b.equipmentName || 'Corpo libero'} · {toArray(b.targetMuscles).join(', ') || '—'}</Text>
-          {!!records[exerciseKey(b)]?.bestWeight && <Text style={S.tiny}>Record {records[exerciseKey(b)].bestWeight} kg</Text>}
+          {!!recordFor(b, records)?.bestWeight && <Text style={S.tiny}>Record {recordFor(b, records).bestWeight} kg</Text>}
         </View>
         {rightLabel ? <Text style={S.accentText}>{rightLabel}</Text> : <Icon name="chevron-forward" color={C.muted} />}
       </TouchableOpacity>)}

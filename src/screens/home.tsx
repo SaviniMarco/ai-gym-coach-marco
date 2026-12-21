@@ -17,6 +17,7 @@ import {
   setRepsValue, setRoundsValue, setWeightValue, suggestedWeightFor, toArray, todayKey, trackingLabel, txt, warmupList, weekdayShort, formatDuration,
   workoutVolume, flattenBlocksAll, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, programEnv, estimateDayMinutes
 } from '../logic';
+import { CheckReminder } from './body';
 import * as Store from '../storage';
 import { cancelRestEnd, scheduleRestEnd } from '../notify';
 import { say, setVoiceEnabled, spokenSet } from '../voice';
@@ -92,6 +93,7 @@ export function renderHome(ctx:any, ...args:any[]):any {
               <Text style={{fontSize:10,fontWeight:'900',color:ink,marginTop:-2}}>{c.cta}</Text>
             </TouchableOpacity>
           </TouchableOpacity>; })}
+        <CheckReminder ctx={ctx} />
         <Card title="Questa settimana" right={<Text style={S.accentText}>{total} {total === 1 ? 'sessione' : 'sessioni'}</Text>}>
           <View style={S.week}>
             {week.map((d:any)=>{ const k = localDateKey(d); const envs = Array.from(envCards.weekDays?.[k] || []) as string[]; const today = k === localDateKey(new Date());
