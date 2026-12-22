@@ -89,8 +89,9 @@ export function renderHome(ctx:any, ...args:any[]):any {
               </View>
               <Text style={[S.body,{fontWeight:'800',color:C.text}]} numberOfLines={2}>{c.line1}</Text>
               <Text style={S.muted} numberOfLines={2}>{c.line2}</Text>
+              <Text style={[S.tiny,{color:C.voice}]}>“inizia {envName[c.k]}” · “apri {envName[c.k]}”</Text>
             </View>
-            <TouchableOpacity onPress={()=>quickStart(c.k)} accessibilityLabel={`${c.cta} ${envName[c.k]}`} style={{alignSelf:'center',marginRight:14,width:64,height:64,borderRadius:32,backgroundColor:c.color,alignItems:'center',justifyContent:'center'}}>
+            <TouchableOpacity onPress={()=>quickStart(c.k)} accessibilityLabel={`${c.cta} ${envName[c.k]}`} style={{alignSelf:'center',marginRight:14,width:64,height:64,borderRadius:32,backgroundColor:c.color,borderWidth:4,borderColor:C.voice,alignItems:'center',justifyContent:'center'}}>
               <Icon name={c.cta === 'Apri' ? 'chevron-forward' : 'play'} size={26} color={ink} />
               <Text style={{fontSize:10,fontWeight:'900',color:ink,marginTop:-2}}>{c.cta}</Text>
             </TouchableOpacity>
@@ -124,7 +125,7 @@ export function renderHome(ctx:any, ...args:any[]):any {
           <Text style={S.heroKicker}>{editingWorkoutId ? 'Modifica in corso' : 'Allenamento in corso'}</Text>
           <Text style={S.heroTitle}>{activeWorkout.dayName}</Text>
           <Text style={S.heroSub}>{stats.doneEx}/{stats.totalEx} esercizi · {stats.doneSets}/{stats.totalSets} serie · {stats.minutes} min</Text>
-          <TouchableOpacity style={S.heroBtn} onPress={()=>goTab('live')}><Icon name="play" color={C.accent} size={20} /><Text style={S.heroBtnText}>Riprendi</Text></TouchableOpacity>
+          <TouchableOpacity style={S.heroBtn} onPress={()=>goTab('live')}><Icon name="play" color={C.voice} size={20} /><Text style={S.heroBtnText}>Riprendi</Text></TouchableOpacity>
         </View>
       ) : bundle && day && programEnv(program) === env ? (
         <View style={S.heroCard}>
@@ -132,7 +133,7 @@ export function renderHome(ctx:any, ...args:any[]):any {
           <Text style={S.heroTitle}>{day.name}</Text>
           <Text style={S.heroSub}>{program.title} · {blocks.length} esercizi · ~{estimateDayMinutes(blocks)} min</Text>
           {!!next?.last && <Text style={S.heroSub}>Ultimo fatto: {next.last.dayName} · {formatDate(next.last.date)}</Text>}
-          <TouchableOpacity style={S.heroBtn} onPress={()=>startWorkout()}><Icon name="play" color={C.accent} size={20} /><Text style={S.heroBtnText}>Inizia</Text></TouchableOpacity>
+          <TouchableOpacity style={S.heroBtn} onPress={()=>startWorkout()}><Icon name="play" color={C.voice} size={20} /><Text style={S.heroBtnText}>Inizia</Text></TouchableOpacity>
           <TouchableOpacity onPress={()=>setShowDayPreview(!showDayPreview)} accessibilityRole="button" accessibilityState={{expanded:!!showDayPreview}} style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,minHeight:44}}>
             <Text style={{fontWeight:'900',fontSize:14,color:C.accentInk}}>{showDayPreview ? 'Nascondi esercizi' : 'Vedi esercizi'}</Text><Icon name={showDayPreview ? 'chevron-up' : 'chevron-down'} color={C.accentInk} />
           </TouchableOpacity>
@@ -156,15 +157,15 @@ export function renderHome(ctx:any, ...args:any[]):any {
           <Text style={S.body}>{envProgramIdx.length ? `Hai ${envProgramIdx.length} schede ${envLabel}: sceglila da Schede.` : env === 'crossfit' ? 'Importa una scheda con WOD (AMRAP, EMOM, For Time…) oppure parti con un allenamento libero. Lo storico CrossFit resta separato da quello della palestra.' : 'Importa una scheda generata con ChatGPT oppure parti con un allenamento libero.'}</Text>
           <View style={S.row}>
             <Btn flex icon="download-outline" text="Importa" onPress={importFile} />
-            <Btn flex variant="secondary" icon="flash-outline" text="Libero" onPress={startFreeWorkout} />
+            <Btn flex variant="secondary" voice="inizia libero" icon="flash-outline" text="Libero" onPress={startFreeWorkout} />
           </View>
         </Card>
       )}
       {env === 'crossfit' && !activeWorkout && <Card title="WOD e timer" right={<Icon name="timer-outline" color={C.accent} />}>
         <Text style={S.muted}>Senza scheda: Cindy, Fran, Helen e altri WOD di riferimento, oppure un timer AMRAP, EMOM, For Time, Tabata o a intervalli.</Text>
-        <View style={S.row}><Btn flex icon="play" text="Scegli un WOD" onPress={()=>setSheet({type:'wod'})} /></View>
+        <View style={S.row}><Btn flex voice="apri WOD" icon="play" text="Scegli un WOD" onPress={()=>setSheet({type:'wod'})} /></View>
       </Card>}
-      {!activeWorkout && bundle && <View style={[S.row,{marginTop:0,marginBottom:12}]}><Btn flex variant="secondary" icon="flash-outline" text="Allenamento libero" onPress={startFreeWorkout} /></View>}
+      {!activeWorkout && bundle && <View style={[S.row,{marginTop:0,marginBottom:12}]}><Btn flex variant="secondary" voice="inizia libero" icon="flash-outline" text="Allenamento libero" onPress={startFreeWorkout} /></View>}
   
       {(()=>{ const r = weeklyReport(history, records, addDays(new Date(), -7), settings.weeklyGoal); const dow = new Date().getDay();
         return workouts.length > 0 && [1,2,3].includes(dow) && settings.lastReportSeen !== r.weekKey ? <Card title="La tua settimana scorsa" right={<TouchableOpacity onPress={()=>setSettings({...settings, lastReportSeen:r.weekKey})} hitSlop={10}><Icon name="close" color={C.muted} /></TouchableOpacity>}>
@@ -217,7 +218,7 @@ export function renderHome(ctx:any, ...args:any[]):any {
           {!!last.note && <Text style={S.note}>“{last.note}”</Text>}
           <View style={S.row}>
             <Btn small variant="secondary" icon="repeat" text="Ripeti" onPress={()=>repeatWorkout(last)} />
-            <Btn small variant="secondary" icon="stats-chart-outline" text="Progressi" onPress={()=>goTab('progress')} />
+            <Btn small variant="secondary" voice="apri progressi" icon="stats-chart-outline" text="Progressi" onPress={()=>goTab('progress')} />
           </View>
         </View>}
       </Card>

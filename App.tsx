@@ -14,7 +14,7 @@ import {
   formatDate, isWorkSet, localDateKey, logVolume, mergeHistory, migrateState, mondayKey, mondayOf, normalizeBundle, normalizeExercise,
   num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, recordFor, previousLogOf, entriesFor, serializeSet, setDistanceValue, setDurationValue,
   setRepsValue, setRoundsValue, setWeightValue, suggestedWeightFor, toArray, todayKey, trackingLabel, txt, warmupList, weekdayShort,
-  workoutVolume, flattenBlocksAll, missingWeight, nextExerciseIndex, skippedBefore, newSetClock, setClockView, setClockElapsed, pauseSetClock, resumeSetClock, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, programEnv, historyForEnv, workoutEnv, VOICE_HELP, historyForAI, type Env, sessionMinutes, isStaleWorkout, doneSetsCount, runSummary, runStats, simplifyRoute, runWorkout, cleanTrack, cumulative, formatDuration, formatPace, toGPX, kmSplits, removableSetIndex, replaceBlock, allSetsDone, upNext, isPastDateKey, weekStreak, replaceProgramsSameEnv, currentPace, haversine, RUN_EFFORTS
+  workoutVolume, flattenBlocksAll, missingWeight, nextExerciseIndex, skippedBefore, newSetClock, setClockView, setClockElapsed, pauseSetClock, resumeSetClock, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, programEnv, historyForEnv, workoutEnv, VOICE_HELP, historyForAI, type Env, sessionMinutes, isStaleWorkout, doneSetsCount, runSummary, runStats, simplifyRoute, runWorkout, cleanTrack, cumulative, formatDuration, formatPace, toGPX, kmSplits, removableSetIndex, replaceBlock, allSetsDone, upNext, isPastDateKey, weekStreak, replaceProgramsSameEnv, currentPace, haversine, RUN_EFFORTS, normalizeSpoken
 } from './src/logic';
 import { BODY_FIELDS, bodyEvolution, it, parseCheck, upsertCheck } from './src/progress';
 import * as Store from './src/storage';
@@ -25,17 +25,17 @@ import { startGps, stopGps, drainPoints, gpsRunning, onGps } from './src/run';
 import { advanceRun, movedFrom, normalizeRunPlan, normalizeRunWorkout, paceAdvice, parseRunImport, runPlanLabel, runPrs, runStepView, runSteps, skipRunStep, spokenRunStep, stoppedSince } from './src/runplan';
 import { wodCues, wodResult } from './src/wod';
 import { useVoiceControl } from './src/useVoiceControl';
-import { pickCommand } from './src/voicecontrol';
+import { pickCommand, resolveCommand, type Scene } from './src/voicecontrol';
 import { beep } from './src/headset';
 import { GYM_GROUPS, GYM_ITEMS, gymSummary, isAvailable } from './src/gym';
 import { prefetchAll, setImageCacheEnabled } from './src/imagecache';
 import { catalogImageFor } from './src/equipment';
 import { demoFrames } from './src/demos';
 import { CIRCUIT_IDLE, circuitAdvance, circuitBack, circuitPause, circuitPlan, circuitResume, circuitStart, circuitSteps, circuitSync, circuitView, isGuidedCircuit, nextWorkStep, planStructure, planWarnings, stationGuide } from './src/circuit';
-import { ACCENTS, BACKGROUNDS, C, S, applyTheme, isValidHex } from './src/theme';
+import { ACCENTS, BACKGROUNDS, C, S, applyTheme, isValidHex, voiceColorFor } from './src/theme';
 import {
   wodElapsed, WodPanel, BarList, Btn, Card, Chip, ChipRow, Collapsible, ColumnChart, Empty, HowTo, ExerciseCard, SetTable, TechSheet, VideoButtons, ExerciseImage, Field, Icon, Kpi, MuscleChips, RestBar,
-  SettingToggle, Sheet, TabBar, Warn, needsAlternatives
+  SettingToggle, Sheet, TabBar, Warn, needsAlternatives, MicButton, VoiceCtx, VoiceStrip
 } from './src/components';
 
 type Tab = 'home' | 'schede' | 'live' | 'progress' | 'tools';
@@ -113,7 +113,8 @@ function Main() {
   // tema scelto dall'utente: va applicato prima di disegnare
   // ambiente attivo: Palestra o CrossFit (colore principale diverso per riconoscerlo a colpo d'occhio)
   const env:Env = settings.environment === 'crossfit' ? 'crossfit' : settings.environment === 'corsa' ? 'corsa' : 'palestra';
-  applyTheme(env === 'crossfit' ? (settings.themeAccentCrossfit || 'arancio') : env === 'corsa' ? (settings.themeAccentCorsa || 'blu') : settings.themeAccent, settings.themeBg, settings.textSize || 'normale');
+  applyTheme(env === 'crossfit' ? (settings.themeAccentCrossfit || 'arancio') : env === 'corsa' ? (settings.themeAccentCorsa || 'blu') : settings.themeAccent, settings.themeBg, settings.textSize || 'normale',
+    voiceColorFor([settings.themeAccent || 'lime', settings.themeAccentCrossfit || 'arancio', settings.themeAccentCorsa || 'blu']));
   const [customHex, setCustomHex] = useState('');
   const scrollRef = useRef<any>(null);
   const settingsRef = useRef(settings); settingsRef.current = settings;
@@ -352,8 +353,11 @@ function Main() {
   const heardRef = useRef<(alternatives:string[], info:any)=>void>(()=>{});
   const backgroundTickRef = useRef<()=>void>(()=>{});
   backgroundTickRef.current = () => { syncRest(); clockCheckRef.current?.(); };
+  const voiceScreen = useRef<any>(null); // azioni della finestra aperta (WOD, editor corsa): {type, start?, save?}
+  const [voiceFresh, setVoiceFresh] = useState(false); // esito dell'ultimo comando ancora da mostrare
+  useEffect(() => { if (!voiceLog.length) return; setVoiceFresh(true); const t = setTimeout(()=>setVoiceFresh(false), 6000); return () => clearTimeout(t); }, [voiceLog[0]?.at]);
   const voice = useVoiceControl({
-    active: !!activeWorkout && !activeWorkout.manualEntry && !editingWorkoutId,
+    active: (!!activeWorkout && !activeWorkout.manualEntry && !editingWorkoutId) || (!!activeRun && !activeWorkout),
     mode: settings.voiceListen || 'auricolari', mic: settings.voiceMic || 'auricolari',
     onHeard: (alternatives, info) => heardRef.current(alternatives, info),
     onBackgroundTick: () => backgroundTickRef.current()
@@ -372,7 +376,7 @@ function Main() {
       if (h.called || !info.always) sayConfirm('Non ho capito. Di’ aiuto per i comandi.');
       return;
     }
-    const cmd = h.cmd;
+    let cmd = h.cmd;
     const soundOnly = settings.voiceReply === 'suono';
     // domande: la risposta è sempre a voce. Azioni: conferma a voce o solo con un suono
     const answer = (t:string) => { log(true, t); sayConfirm(t); };
@@ -381,14 +385,106 @@ function Main() {
     const w = activeWorkout; const ex = live;
     const pending = () => toArray(ex?.log).findIndex((x:any)=>!x.done);
     const mode = txt(ex?.tracking?.mode, 'weight_reps');
-    const needWorkout = !['help','silence','repeat','stopListening','ping'].includes(cmd.type);
-    if (needWorkout && !w) return fail('Nessun allenamento in corso');
+    // stesso comando, effetto diverso secondo cosa c'è sullo schermo
+    const cr = ex && isGuidedCircuit(ex) ? circuitRunOf(ex) : null; const wr = ex?.wod && !cr ? wodRunOf(ex) : null; const run = runRef.current;
+    const screen = sheet && voiceScreen.current?.type === sheet.type ? voiceScreen.current : null;
+    const inRest = () => { try { const st = circuitSteps(circuitPlan(ex)); return circuitView(st, circuitSync(st, cr, Date.now()), Date.now()).phase === 'rest'; } catch { return false; } };
+    const scene:Scene = {
+      workout: !!w, run: !run ? '' : run.pausedAt ? 'paused' : 'running',
+      clock: !setClock ? '' : setClock.pausedAt ? 'paused' : 'running', rest: restEndAt ? 'running' : restDone ? 'done' : '',
+      circuit: !cr || cr.finished ? '' : !cr.started ? 'ready' : cr.pausedAt ? 'paused' : inRest() ? 'rest' : 'running',
+      wod: !wr || wr.finished ? '' : wr.startAt ? 'running' : wr.elapsedBefore ? 'paused' : 'ready', wodScored: ['amrap','rounds','for_time'].includes(ex?.wod?.format),
+      timed: !!ex && !ex.wod && !cr && ['duration','distance_time','rounds_time'].includes(mode) && pending() >= 0,
+      sheet: sheet?.type || '', sheetStart: !!screen?.start, sheetSave: !!screen?.save
+    };
+    const res = resolveCommand(cmd, scene);
+    if ('act' in res) {
+      const c:any = cmd; const back = tab !== 'live' && !sheet && (w || run);
+      if (back && (c.type === 'resume' || (c.type === 'start' && !c.what)) && ['', 'already'].includes(res.act)) { goTab('live'); return reply('Eccoti'); }
+      switch (res.act) {
+        case 'already': return log(true, 'già fatto');
+        case 'sheetClose': setSheet(null); return reply('Chiuso');
+        case 'sheetStart': return screen.start(normalizeSpoken(h.text)) ? log(true, 'avviato') : fail('Apri un WOD, oppure di’ inizia e il suo nome');
+        case 'sheetSave': return screen.save() ? reply('Salvato') : fail('Non è ancora completo');
+        case 'sayFinish': return answer('Di’ salva per registrare, continua per tornare all’allenamento.');
+        case 'workoutSave': {
+          if (!doneSetsCount(w)) return fail('Nessuna serie completata: non c’è niente da salvare');
+          reply('Allenamento salvato'); return finishWorkout();
+        }
+        case 'noWorkout': return fail('Nessun allenamento in corso. Di’ inizia palestra, inizia CrossFit o inizia corsa.');
+        case 'notInRun': return fail('In corsa puoi dire pausa, riprendi, salta, quanto manca, fine corsa.');
+        case 'runPause': log(true, 'pausa'); return pauseRun();
+        case 'runResume': log(true, 'si riparte'); return resumeRun();
+        case 'runSkip': if (!runSteps(run.plan)[run.progress?.i || 0] || run.plan?.kind !== 'workout') return fail('Nessun tratto da saltare'); log(true, 'tratto successivo'); return skipRun();
+        case 'runStatus': {
+          runTick(); const r = runRef.current; if (!r) return; const mov = runMoving(r); const m = r.distM || 0; const steps = runSteps(r.plan); const v = steps.length ? runStepView(steps, r.progress, mov, m) : null;
+          return answer(`${(m/1000).toFixed(2).replace('.', ',')} chilometri in ${Math.floor(mov/60)} minuti${m > 50 ? `, passo ${formatPace(mov/(m/1000)).replace(':', ' e ')}` : ''}.${v && !v.done ? ` Mancano ${v.step?.m ? (v.left >= 1000 ? `${(v.left/1000).toFixed(1).replace('.', ',')} chilometri` : `${Math.round(v.left)} metri`) : `${Math.floor(v.left/60) ? `${Math.floor(v.left/60)} minuti e ` : ''}${Math.round(v.left%60)} secondi`} alla fine del ${r.plan?.kind === 'workout' ? 'tratto' : 'percorso'}.` : ''}`);
+        }
+        case 'runEnd': case 'runSave': {
+          if (res.act === 'runEnd' || !run.pausedAt || run.autoPaused) { if (run.autoPaused) putRun({...run, autoPaused:false}); else if (!run.pausedAt) pauseRun(); return answer('Corsa in pausa. Di’ salva corsa per registrarla, oppure riprendi.'); }
+          const sum = runSummary(run.points, runMoving(run)); if (sum.distanceKm < 0.05) return fail('Nessuna distanza registrata: chiudila dallo schermo');
+          log(true, 'corsa salvata'); return saveRun(run); // la conferma a voce la dà il salvataggio
+        }
+        case 'clockPause': pauseClock(); return reply('Pausa');
+        case 'clockResume': resumeClock(); return log(true, 'cronometro ripreso');
+        case 'clockAdd': addClock(c.seconds); return reply(`${c.seconds > 0 ? 'Più' : 'Meno'} ${Math.abs(c.seconds)} secondi`);
+        case 'clockCancel': cancelClock(); return reply('Cronometro annullato');
+        case 'circuitStart': log(true, 'circuito avviato'); return circuitStartRun();
+        case 'circuitPause': circuitPauseRun(); return reply('Pausa');
+        case 'circuitResume': circuitResumeRun(); return reply('Si riparte');
+        case 'circuitBack': circuitBackStep(); return reply('Torno alla stazione prima');
+        case 'circuitEnd': circuitFinishRun(); return reply('Circuito chiuso');
+        case 'wodStart': log(true, 'WOD avviato'); return wodStart();
+        case 'wodPause': wodPause(); return reply('Pausa');
+        case 'wodEnd': log(true, 'WOD finito'); return wodFinish(false);
+        case 'wodRound': wodRound(1); return reply(`Round ${(wr?.rounds || 0) + 1}`);
+        case 'wodRoundLess': if (!wr?.rounds) return fail('Nessun round da togliere'); wodRound(-1); return reply(`Round ${wr.rounds - 1}`);
+        case 'wodExtra': { const n = c.n ?? c.seconds; wodExtra(n); return reply(`${Math.max(0, (wr?.extra || 0) + n)} ripetizioni extra`); };
+        case 'restSkip': clearRest(); return reply('Recupero chiuso');
+        default: return fail('Qui questo comando non serve. Di’ aiuto per l’elenco.');
+      }
+    }
+    cmd = res.cmd;
     const voiceGoTo = (k:number) => {
       const b = w.blocks[k];
       if (soundOnly || settings.voice === false) reply(b.exerciseName); else log(true, b.exerciseName);
       goToExercise(k); // annuncia lui il nome e le serie
     };
     switch (cmd.type) {
+      case 'open': {
+        const to = cmd.what; const go = (t:Tab, name:string) => { goTab(t); return reply(name); };
+        if (to === 'home') { goTab('home'); setHomeView('menu'); return reply('Menu'); }
+        if (to === 'schede') return go('schede', 'Schede');
+        if (to === 'altro') return go('tools', 'Altro');
+        if (to === 'allenamento') return go('live', 'Allenamento');
+        if (['progressi','grafici','record','storico','corpo'].includes(to)) { if (env === 'corsa' && !['progressi','corpo'].includes(to)) return fail('In corsa trovi tutto in progressi'); setProgressTab(to === 'progressi' ? 'riepilogo' : to); return go('progress', to); }
+        if (['palestra','crossfit','corsa'].includes(to)) {
+          if (to !== env && activeWorkout) return fail('Hai un allenamento aperto: prima di’ termina allenamento');
+          goTab('home'); openEnv(to); return reply(to);
+        }
+        if (to === 'wod') { if (env !== 'crossfit') { if (activeWorkout || activeRun) return fail('I WOD sono in CrossFit'); selectEnv('crossfit'); } setSheet({type:'wod'}); return reply('Scegli il WOD: di’ inizia e il suo nome'); }
+        if (!live) return fail('Nessun esercizio in corso');
+        setTab('live');
+        if (to === 'comesifa') { setSheet(null); setExpanded('howto-'+live.id); return reply('Come si fa'); }
+        setSheet(to === 'opzioni' ? {type:'exopts'} : {type:'picker', action:'replace'}); return reply(to);
+      }
+      case 'start': {
+        if (w) return fail('Hai già un allenamento aperto');
+        if (activeRun) return fail('Hai già una corsa in corso');
+        const onRun = env === 'corsa' && ((tab === 'home' && homeView === 'env') || tab === 'live');
+        const onDay = env !== 'corsa' && !!bundle && !!day && programEnv(program) === env && ((tab === 'home' && homeView === 'env') || tab === 'schede');
+        const what = cmd.what === 'allenamento' ? '' : cmd.what;
+        if (what === 'libero') { log(true, 'allenamento libero'); return startFreeWorkout(); }
+        if (what === 'wod') { if (env !== 'crossfit') selectEnv('crossfit'); setSheet({type:'wod'}); return reply('Scegli il WOD: di’ inizia e il suo nome'); }
+        if (what === 'corsa' || (!what && onRun)) { log(true, 'corsa avviata'); setSheet(null); startRun(onRun ? runPlan : undefined); return; }
+        if (!what || what === env) { if (onDay) { log(true, 'allenamento avviato'); return startWorkout(); } }
+        const e = what === 'palestra' || what === 'crossfit' ? what : cmd.what === 'allenamento' && env !== 'corsa' ? env : '';
+        if (!e) return fail('Di’ inizia palestra, inizia CrossFit o inizia corsa');
+        if (!envCards[e]?.next) { quickStart(e); return fail('Qui non c’è una scheda pronta: sceglila o di’ inizia libero'); }
+        log(true, 'allenamento avviato'); setSheet(null); return quickStart(e);
+      }
+      case 'goto': { if (cmd.n < 1 || cmd.n > w.blocks.length) return fail(`Gli esercizi sono ${w.blocks.length}`); setSheet(null); setTab('live'); return voiceGoTo(cmd.n - 1); }
+      case 'suggested': { const kg = ex && mode === 'weight_reps' ? recordFor(ex, records)?.nextSuggestedWeight : 0; if (!kg) return fail('Nessun peso suggerito'); applySuggested(kg); return reply(`${String(kg).replace('.', ',')} chili in tutte le serie`); }
       case 'next': case 'skip': {
         const k = nextExerciseIndex(w.blocks, currentIndex);
         const t = cmd.type === 'skip' ? (w.blocks.findIndex((b:any,i:number)=>i > currentIndex && toArray(b.log).some((x:any)=>!x.done)) >= 0 ? w.blocks.findIndex((b:any,i:number)=>i > currentIndex && toArray(b.log).some((x:any)=>!x.done)) : k) : (k >= 0 ? k : currentIndex + 1);
@@ -453,10 +549,10 @@ function Main() {
         return answer([sug ? `Peso suggerito ${String(sug).replace('.', ',')} chili.` : 'Nessun peso suggerito.', prev ? `Ultima volta ${spokenSet(prev, mode)}.` : ''].join(' ')); }
       case 'remaining': { const exLeft = w.blocks.filter((b:any)=>toArray(b.log).some((x:any)=>!x.done)); const sets = w.blocks.reduce((a:number,b:any)=>a + toArray(b.log).filter((x:any)=>!x.done).length, 0);
         return answer(exLeft.length ? `Mancano ${exLeft.length} esercizi e ${sets} serie. Prossimo: ${exLeft.find((b:any)=>b !== ex)?.exerciseName || ex?.exerciseName}.` : 'Hai finito tutto. Di’ termina allenamento.'); }
-      case 'finish': setTab('live'); reply('Riepilogo aperto: tocca salva per chiudere'); return setSheet({type:'finish'});
+      case 'finish': setTab('live'); reply('Riepilogo aperto: di’ salva per chiudere'); return setSheet({type:'finish'});
       case 'repeat': log(true, 'ripeto'); return repeatLast();
       case 'silence': log(true, 'zitto'); return stopSpeaking();
-      case 'help': setSheet({type:'voice'}); return answer('Puoi dire: avanti, salta, fatto, sessanta chili per otto, annulla, avvia timer, quanto manca, peso, cosa manca, termina allenamento.');
+      case 'help': setSheet({type:'voice'}); return answer(!w && !activeRun ? 'Puoi dire: inizia palestra, inizia corsa, apri progressi, apri schede.' : activeRun && !w ? 'Puoi dire: pausa, riprendi, salta, quanto manca, fine corsa.' : 'Puoi dire: avanti, salta, fatto, sessanta chili per otto, annulla, avvia timer, quanto manca, peso, cosa manca, termina allenamento.');
       case 'stopListening': voice.turnOff(); return answer('Microfono spento');
     }
   };
@@ -766,19 +862,23 @@ function Main() {
     Alert.alert('Fine corsa?', `${sum.distanceKm.toFixed(2).replace('.', ',')} km in ${formatDuration(sum.durationSec)}`, [
       {text:'Continua', style:'cancel'},
       {text:'Scarta', style:'destructive', onPress:()=>Alert.alert('Scartare la corsa?', 'Il percorso non viene salvato.', [{text:'No', style:'cancel'}, {text:'Scarta', style:'destructive', onPress:()=>{ stopGps(); putRun(null); }}])},
-      {text:'Salva', onPress:()=>{
-        const plan = normalizeRunPlan(r.plan); const steps = runSteps(plan);
-        // il tratto lasciato a metà resta nell'elenco ma non conta nel passo medio dei tratti veloci
-        const cur = r.progress || {i:0, t0:0, d0:0, laps:[]}; const laps = plan.kind !== 'workout' ? [] : (steps[cur.i] && movSec - cur.t0 > 10 ? skipRunStep(steps, cur, movSec, r.distM || 0) : cur).laps;
-        const prs = runPrs(sum, runStats(history), RUN_EFFORTS);
-        const [w, e] = runWorkout({...sum, id:r.id, startedAt:r.startedAt, route:simplifyRoute(r.points), laps, prs,
-          ...(plan.kind === 'workout' ? {title:plan.workout!.name, planId:plan.workout!.id} : {}), ...(plan.kind !== 'free' || plan.paceSec ? {planLabel:runPlanLabel(plan)} : {})});
-        setHistory(h=>mergeHistory([w, e], h));
-        stopGps(); putRun(null);
-        say(`Corsa salvata. ${sum.distanceKm.toFixed(1).replace('.', ' virgola ')} chilometri.${prs.length ? ` Nuovo record: ${prs.map((p:any)=>p.type).join(', ')}.` : ''}`);
-        goTab('home'); setSheet({type:'run', id:w.id});
-      }}
+      {text:'Salva', onPress:()=>saveRun(r, movSec)}
     ]);
+  }
+  /** Registra la corsa: dal pulsante Fine oppure a voce ("salva corsa"). */
+  function saveRun(r:any, movSec = runMoving(r)) {
+    if (runRef.current?.id !== r.id) return; // già salvata a voce con la richiesta ancora aperta
+    const sum = runSummary(r.points, movSec);
+    const plan = normalizeRunPlan(r.plan); const steps = runSteps(plan);
+    // il tratto lasciato a metà resta nell'elenco ma non conta nel passo medio dei tratti veloci
+    const cur = r.progress || {i:0, t0:0, d0:0, laps:[]}; const laps = plan.kind !== 'workout' ? [] : (steps[cur.i] && movSec - cur.t0 > 10 ? skipRunStep(steps, cur, movSec, r.distM || 0) : cur).laps;
+    const prs = runPrs(sum, runStats(history), RUN_EFFORTS);
+    const [w, e] = runWorkout({...sum, id:r.id, startedAt:r.startedAt, route:simplifyRoute(r.points), laps, prs,
+      ...(plan.kind === 'workout' ? {title:plan.workout!.name, planId:plan.workout!.id} : {}), ...(plan.kind !== 'free' || plan.paceSec ? {planLabel:runPlanLabel(plan)} : {})});
+    setHistory(h=>mergeHistory([w, e], h));
+    stopGps(); putRun(null);
+    say(`Corsa salvata. ${sum.distanceKm.toFixed(1).replace('.', ' virgola ')} chilometri.${prs.length ? ` Nuovo record: ${prs.map((p:any)=>p.type).join(', ')}.` : ''}`);
+    goTab('home'); setSheet({type:'run', id:w.id});
   }
   /** Sforzo e nota di una corsa salvata. */
   function updateRunInfo(id:string, patch:any) { setHistory(h=>h.map((x:any)=>x.id === id ? {...x, ...patch} : x)); }
@@ -1192,7 +1292,7 @@ function Main() {
       return;
     }
     const restSec = step ? Math.max(...copy.blocks.filter((b:any)=>txt(b.supersetGroup).trim() === step.group).map((b:any)=>num(b.restSeconds, 60))) : num(ex.restSeconds, settings.defaultRestSeconds || 90);
-    if (step && step.rest) { setCurrentIndex(step.next); liveRef.current = {w:copy, i:step.next}; scrollTop(); }
+    if (step && step.rest && step.next !== exIdx) { setCurrentIndex(step.next); liveRef.current = {w:copy, i:step.next}; scrollTop(); }
     if (settings.autoRest && !activeWorkout.manualEntry) startTimer(restSec);
   }
   function scrollTop() { requestAnimationFrame(()=>scrollRef.current?.scrollTo({y:0, animated:true})); }
@@ -1536,7 +1636,7 @@ function Main() {
   const navSucc = navNext >= 0 ? navNext : (activeWorkout && currentIndex < activeWorkout.blocks.length - 1 ? currentIndex + 1 : -1);
   const navCurDone = !!live && toArray(live.log).length > 0 && toArray(live.log).every((x:any)=>x.done);
 
-  const ctx:any = {applySuggested, progressTab, setProgressTab, openTool, setOpenTool, showLibrary, setShowLibrary, showDayPreview, setShowDayPreview, showAll, setShowAll, homeView, setHomeView, envCards, openEnv, quickStart, activeRun, runMoving, startRun, pauseRun, resumeRun, skipRun, finishRun, gpsSignal, updateRunInfo, runPlan, setRunPlan, saveRunWorkout, deleteRunWorkout, exportRunRequest, startQuickWod, addManualRun, exportGPX, requestEnv, exportHistoryForAI, voiceHelp:VOICE_HELP, setClock, startSetClock, pauseClock, resumeClock, addClock, cancelClock, stopSetClock, env, envHistory, envProgramIdx, selectEnv, wodStart, wodPause, wodReset, wodRound, wodExtra, wodFinish, showMove, wodRunOf, circuitRunOf, circuitStartRun, circuitDone, circuitBackStep, circuitPauseRun, circuitResumeRun, circuitSyncRun, circuitFinishRun, circuitReset, circuitStationRest, circuitSwap, selectProgram, historyFilter, setHistoryFilter, activeProfile, activeWorkout, addAlt, addCircuit, addDay, addExercise, addFromLibrary, addLive, addProfile, addProgressPhoto, addRest, addWarmups, adjustAll, adjustLiveSets, adjustSet, announceNextSet, applyBackup, applyState, autoPicked, backupDirectoryUri, backupPayload, barWeight, beginSession, blocks, bodyMetrics, bundle, bundleImageUrls, calSelected, calWeek, calendar, clearRest, confirmReplaceActive, connectFolder, copyFromAbove, copyLastSession, copyPrevSession, currentIndex, currentState, customHex, cycleSetType, day, dayBlocks, dayIndex, deleteAlt, deleteCircuit, deleteDay, deleteExercise, deleteProfile, deleteProgram, deleteWorkout, discardWorkout, downloadImages, duplicateDay, duplicateExercise, duplicateProgram, editMode, editWorkout, editingWorkoutId, exerciseHistory, expanded, exportFullBackup, exportHistory, exportRegenRequest, exportRequest, externalBackup, filter, finishWorkout, goTab, goToExercise, gym, headerSub, history, hydrated, importFile, insets, keyboardOpen, lastExternalBackupAt, library, libraryFiltered, live, liveRef, liveStats, manualDraft, mergeImport, metricDraft, moveExercise, moveLive, mutateBundle, mutateLive, newProgram, next, onRestFinished, openSnapshots, pickPhoto, planDay, prefetch, prepareBlock, previousLogFor, profileDraft, profiles, program, programIndex, progressPhotos, records, removeLive, removePlan, renameProfile, repeatWorkout, replaceLive, reportWeek, request, resetAll, rest, restDone, restEndAt, restNotified, restoreFromFolder, restoreSnapshot, saveMetric, saveStatus, scrollRef, scrollTop, search, sessionCopy, setActiveWorkout, setBackupDirectoryUri, setBarWeight, setBodyMetrics, setBundle, setCalSelected, setCalWeek, setCalendar, setCurrentIndex, setCustomHex, setDayIndex, setEditMode, setEditingWorkoutId, setExercisePhoto, setExpanded, setFilter, setHistory, setHydrated, setKeyboardOpen, setLastExternalBackupAt, setManualDraft, setMetricDraft, setPlanDone, setPrefetch, setProfileDraft, setProfiles, setProgramIndex, setProgressPhotos, setReportWeek, setReq, setRequest, setRest, setRestDone, setRestEndAt, setSaveStatus, setSearch, setSettings, setSheet, setShowUnavailable, setSnapshots, setTab, setWorkWeight, setWorkoutNote, settings, settingsRef, share, sheet, showRestBar, showUnavailable, snapshots, startFreeWorkout, startManualWorkout, startPlanned, startTimer, startWorkout, stateRef, stats, streak, switchProfile, syncRest, tab, toggleSet, updateAlt, updateCircuit, updateDayName, updateExercise, updateProgram, updateSet, warned10, weeklyCount, workWeight, workoutNote, workouts, openCheck, deleteCheck, deleteProgressPhoto, voice, voiceLog};
+  const ctx:any = {voiceScreen, applySuggested, progressTab, setProgressTab, openTool, setOpenTool, showLibrary, setShowLibrary, showDayPreview, setShowDayPreview, showAll, setShowAll, homeView, setHomeView, envCards, openEnv, quickStart, activeRun, runMoving, startRun, pauseRun, resumeRun, skipRun, finishRun, gpsSignal, updateRunInfo, runPlan, setRunPlan, saveRunWorkout, deleteRunWorkout, exportRunRequest, startQuickWod, addManualRun, exportGPX, requestEnv, exportHistoryForAI, voiceHelp:VOICE_HELP, setClock, startSetClock, pauseClock, resumeClock, addClock, cancelClock, stopSetClock, env, envHistory, envProgramIdx, selectEnv, wodStart, wodPause, wodReset, wodRound, wodExtra, wodFinish, showMove, wodRunOf, circuitRunOf, circuitStartRun, circuitDone, circuitBackStep, circuitPauseRun, circuitResumeRun, circuitSyncRun, circuitFinishRun, circuitReset, circuitStationRest, circuitSwap, selectProgram, historyFilter, setHistoryFilter, activeProfile, activeWorkout, addAlt, addCircuit, addDay, addExercise, addFromLibrary, addLive, addProfile, addProgressPhoto, addRest, addWarmups, adjustAll, adjustLiveSets, adjustSet, announceNextSet, applyBackup, applyState, autoPicked, backupDirectoryUri, backupPayload, barWeight, beginSession, blocks, bodyMetrics, bundle, bundleImageUrls, calSelected, calWeek, calendar, clearRest, confirmReplaceActive, connectFolder, copyFromAbove, copyLastSession, copyPrevSession, currentIndex, currentState, customHex, cycleSetType, day, dayBlocks, dayIndex, deleteAlt, deleteCircuit, deleteDay, deleteExercise, deleteProfile, deleteProgram, deleteWorkout, discardWorkout, downloadImages, duplicateDay, duplicateExercise, duplicateProgram, editMode, editWorkout, editingWorkoutId, exerciseHistory, expanded, exportFullBackup, exportHistory, exportRegenRequest, exportRequest, externalBackup, filter, finishWorkout, goTab, goToExercise, gym, headerSub, history, hydrated, importFile, insets, keyboardOpen, lastExternalBackupAt, library, libraryFiltered, live, liveRef, liveStats, manualDraft, mergeImport, metricDraft, moveExercise, moveLive, mutateBundle, mutateLive, newProgram, next, onRestFinished, openSnapshots, pickPhoto, planDay, prefetch, prepareBlock, previousLogFor, profileDraft, profiles, program, programIndex, progressPhotos, records, removeLive, removePlan, renameProfile, repeatWorkout, replaceLive, reportWeek, request, resetAll, rest, restDone, restEndAt, restNotified, restoreFromFolder, restoreSnapshot, saveMetric, saveStatus, scrollRef, scrollTop, search, sessionCopy, setActiveWorkout, setBackupDirectoryUri, setBarWeight, setBodyMetrics, setBundle, setCalSelected, setCalWeek, setCalendar, setCurrentIndex, setCustomHex, setDayIndex, setEditMode, setEditingWorkoutId, setExercisePhoto, setExpanded, setFilter, setHistory, setHydrated, setKeyboardOpen, setLastExternalBackupAt, setManualDraft, setMetricDraft, setPlanDone, setPrefetch, setProfileDraft, setProfiles, setProgramIndex, setProgressPhotos, setReportWeek, setReq, setRequest, setRest, setRestDone, setRestEndAt, setSaveStatus, setSearch, setSettings, setSheet, setShowUnavailable, setSnapshots, setTab, setWorkWeight, setWorkoutNote, settings, settingsRef, share, sheet, showRestBar, showUnavailable, snapshots, startFreeWorkout, startManualWorkout, startPlanned, startTimer, startWorkout, stateRef, stats, streak, switchProfile, syncRest, tab, toggleSet, updateAlt, updateCircuit, updateDayName, updateExercise, updateProgram, updateSet, warned10, weeklyCount, workWeight, workoutNote, workouts, openCheck, deleteCheck, deleteProgressPhoto, voice, voiceLog};
   ctx.renderHome = (...a:any[]) => Screens.renderHome(ctx, ...a);
   ctx.renderSchede = (...a:any[]) => Screens.renderSchede(ctx, ...a);
   ctx.renderLibraryList = (...a:any[]) => Screens.renderLibraryList(ctx, ...a);
@@ -1547,7 +1647,9 @@ function Main() {
   ctx.renderSheets = (...a:any[]) => Screens.renderSheets(ctx, ...a);
   ctx.renderRun = () => Screens.renderRun(ctx);
   ctx.renderRunSheet = () => Screens.renderRunSheet(ctx);
+  const voiceView = {voice, last:voiceLog[0], fresh:voiceFresh};
   return (
+    <VoiceCtx.Provider value={voiceView}>
     <View style={[S.root,{paddingTop:insets.top}]}>
       <StatusBar style="light" />
       <View style={[S.header,{paddingTop:8}]}>
@@ -1557,10 +1659,12 @@ function Main() {
           <Text style={[S.sub, activeWorkout && {color:C.accent}]} numberOfLines={1}>{headerSub}</Text>
         </View>
         {!!saveStatus.error && <TouchableOpacity onPress={()=>Alert.alert('Salvataggio non riuscito', `${saveStatus.error}\n\nEsporta subito un backup da Altro → Dati.`)}><Icon name="warning" color={C.danger} size={24} /></TouchableOpacity>}
+        {!showLiveNav && <MicButton size={42} />}
       </View>
+      {!(tab === 'live' && activeWorkout) && !sheet && <VoiceStrip onPress={()=>setSheet({type:'voice'})} style={{paddingHorizontal:14,paddingTop:8}} />}
 
       <KeyboardAvoidingView style={{flex:1}} behavior="padding">
-        <ScrollView ref={scrollRef} style={{flex:1}} contentContainerStyle={[S.content,{paddingBottom: (showRestBar ? 130 : 40) + (showLiveNav ? 64 : 0)}]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+        <ScrollView ref={scrollRef} style={{flex:1}} contentContainerStyle={[S.content,{paddingBottom: (showRestBar ? 150 : 40) + (showLiveNav ? 64 : 0)}]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
           {!hydrated && <Empty icon="hourglass-outline" text="Caricamento dati…" />}
           {hydrated && tab === 'home' && ctx.renderHome()}
           {hydrated && tab === 'schede' && ctx.renderSchede()}
@@ -1572,16 +1676,17 @@ function Main() {
 
       {showRestBar && <RestBar seconds={rest} finished={restDone && !restEndAt} onAdd={addRest} onSkip={clearRest} onOpen={()=>goTab('live')} next={upNext(activeWorkout?.blocks, currentIndex)} />}
       {showLiveNav && <View style={S.liveNav}>
-        <Btn flex variant="secondary" icon="chevron-back" text="Prec." disabled={currentIndex===0} onPress={()=>goToExercise(currentIndex-1)} />
-        <Btn variant={voice.listening ? 'primary' : 'secondary'} icon={voice.listening ? 'mic' : 'mic-outline'} onPress={voice.toggle} style={{paddingHorizontal:16}} />
+        <Btn flex variant="secondary" voice="indietro" icon="chevron-back" text="Prec." disabled={currentIndex===0} onPress={()=>goToExercise(currentIndex-1)} />
+        <MicButton size={48} />
         {navSucc < 0
-          ? <Btn flex icon="flag" text="Termina" onPress={()=>setSheet({type:'finish'})} />
-          : <Btn flex variant={navCurDone ? 'primary' : 'secondary'} icon={navSucc < currentIndex ? 'return-up-back' : 'chevron-forward'} text={navSucc < currentIndex ? `Saltato: ${activeWorkout.blocks[navSucc].exerciseName}` : navCurDone ? activeWorkout.blocks[navSucc].exerciseName : 'Succ.'} onPress={()=>goToExercise(navSucc)} />}
+          ? <Btn flex voice="termina allenamento" icon="flag" text="Termina" onPress={()=>setSheet({type:'finish'})} />
+          : <Btn flex voice="avanti" variant={navCurDone ? 'primary' : 'secondary'} icon={navSucc < currentIndex ? 'return-up-back' : 'chevron-forward'} text={navSucc < currentIndex ? `Saltato: ${activeWorkout.blocks[navSucc].exerciseName}` : navCurDone ? activeWorkout.blocks[navSucc].exerciseName : 'Succ.'} onPress={()=>goToExercise(navSucc)} />}
       </View>}
       {!keyboardOpen && <TabBar tab={tab} onChange={goTab} liveActive={!!activeWorkout || !!activeRun} bottomInset={insets.bottom} />}
 
       {sheet?.type === 'run' ? ctx.renderRunSheet() : sheet?.type === 'runedit' ? <Screens.RunEditor ctx={ctx} /> : sheet?.type === 'wod' ? <Screens.WodSheet ctx={ctx} /> : ctx.renderSheets()}
     </View>
+    </VoiceCtx.Provider>
   );
 
 }

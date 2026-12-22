@@ -84,6 +84,7 @@ export function renderProgress(ctx:any, ...args:any[]):any {
     const histList = histProgram ? workoutsOfProgram(histProgram, history) : workouts;
     return <View>
       <Segmented options={[{value:'palestra', label:'Palestra'}, {value:'crossfit', label:'CrossFit'}, {value:'corsa', label:'Corsa'}]} value={env} onChange={requestEnv} />
+      <Text style={[S.tiny,{color:C.voice,marginBottom:8}]}>A voce: {isRun ? '“apri corpo”' : '“apri grafici”, “apri record”, “apri storico”, “apri corpo”'}</Text>
       <ChipRow options={sections} value={sec} onChange={setProgressTab} style={{marginTop:0,marginBottom:12}} />
       {isRun && sec === 'riepilogo' && <>
         {renderRunStats(ctx)}

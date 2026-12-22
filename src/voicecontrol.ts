@@ -60,3 +60,76 @@ export function retryPlan(code:string, fails:number):Retry {
 export function shouldListen(mode:string, headsetConnected:boolean) {
   return mode === 'sempre' || (mode === 'auricolari' && headsetConnected);
 }
+
+// ---------- Stesso comando, effetto diverso: decide in base a cosa c'è sullo schermo ----------
+export type Scene = {
+  workout:boolean, run:'' | 'running' | 'paused',
+  clock:'' | 'running' | 'paused', rest:'' | 'running' | 'done',
+  circuit:'' | 'ready' | 'running' | 'rest' | 'paused', wod:'' | 'ready' | 'running' | 'paused', wodScored?:boolean,
+  timed?:boolean,                          // serie a tempo da cronometrare
+  sheet:string, sheetStart?:boolean, sheetSave?:boolean
+};
+/** act: pulsante da premere. cmd: comando normale. '' : qui non vuol dire niente. */
+export type Resolved = {act:string} | {cmd:VoiceCommand};
+const ANYWHERE = ['help','silence','repeat','stopListening','ping','open','unknown'];
+
+export function resolveCommand(cmd:VoiceCommand, s:Scene):Resolved {
+  const act = (a:string):Resolved => ({act:a}); const t = cmd.type; const same:Resolved = {cmd};
+  if (ANYWHERE.includes(t)) return same;
+  // finestra aperta
+  if (t === 'close') return act(s.sheet ? 'sheetClose' : '');
+  if (s.sheet && s.sheetStart && t === 'start') return act('sheetStart');
+  if (s.sheet && s.sheetSave && t === 'save') return act('sheetSave');
+  if (s.sheet === 'finish') { if (t === 'save') return act('workoutSave'); if (t === 'resume') return act('sheetClose'); if (t === 'finish' || t === 'end') return act('sayFinish'); }
+  if (t === 'start' && cmd.what && !(s.workout && cmd.what === 'wod')) return same; // "inizia corsa": non dipende dalla schermata
+  if (s.run && !s.workout) {
+    if (t === 'pause') return act(s.run === 'paused' ? 'already' : 'runPause');
+    if (t === 'start' || t === 'resume') return act(s.run === 'paused' ? 'runResume' : 'already');
+    if (t === 'end' || t === 'finish') return act('runEnd');
+    if (t === 'save') return act('runSave');
+    if (t === 'skip' || t === 'next') return act('runSkip');
+    if (t === 'timeLeft' || t === 'status' || t === 'remaining') return act('runStatus');
+    return act('notInRun');
+  }
+  if (!s.workout) return t === 'start' ? same : act('noWorkout');
+  if (t === 'finish') return same;
+  if (t === 'save') return {cmd:{type:'finish'}};
+  if (s.clock) {
+    if (t === 'pause' && cmd.stop) return {cmd:{type:'clockStop'}};
+    if (t === 'pause') return act(s.clock === 'paused' ? 'already' : 'clockPause');
+    if (t === 'start' || t === 'resume') return act(s.clock === 'paused' ? 'clockResume' : 'already');
+    if (t === 'timerAdd') return act('clockAdd');
+    if (t === 'undo') return act('clockCancel');
+    if (t === 'end') return {cmd:{type:'clockStop'}};
+  }
+  const other = (t === 'next' || t === 'skip' || t === 'prev') && cmd.exercise; // "prossimo esercizio" esce sempre dal circuito
+  if (s.circuit === 'ready' && t === 'start') return act('circuitStart');
+  if (s.circuit && s.circuit !== 'ready' && !other) {
+    if (t === 'pause') return act(s.circuit === 'paused' ? 'already' : 'circuitPause');
+    if (t === 'start' || t === 'resume') return act(s.circuit === 'paused' ? 'circuitResume' : 'already');
+    if (t === 'next' || t === 'skip' || (t === 'end' && cmd.soft)) return {cmd:{type:'done'}};
+    if (t === 'timerStop') return s.circuit === 'rest' ? {cmd:{type:'done'}} : same;
+    if (t === 'prev') return act('circuitBack');
+    if (t === 'end') return act('circuitEnd');
+  }
+  if (s.wod) {
+    if (t === 'start' || t === 'resume') return act(s.wod === 'running' ? 'already' : 'wodStart');
+    if (s.wod !== 'ready') {
+      if (t === 'pause') return act(s.wod === 'paused' ? 'already' : 'wodPause');
+      if (t === 'end') return act('wodEnd');
+      // "fatto" nel WOD è un round; con "finito" si ferma il tempo
+      if (t === 'done' && s.wodScored && cmd.weightKg == null && cmd.reps == null) return act('wodRound');
+    }
+    if (t === 'round') return act(!s.wodScored ? '' : cmd.d > 0 ? 'wodRound' : 'wodRoundLess');
+    if (t === 'extra' || (t === 'timerAdd' && s.wodScored && !s.rest)) return act(s.wodScored ? 'wodExtra' : ''); // "più 5" nel WOD sono ripetizioni
+  }
+  if (s.rest) {
+    if (t === 'ok' && s.rest === 'done') return act('restSkip');
+    if ((t === 'skip' && !cmd.exercise) || (t === 'pause' && cmd.stop)) return act('restSkip');
+  }
+  if (t === 'start' && s.timed) return {cmd:{type:'clockStart'}};
+  if (t === 'pause' && !cmd.stop) return {cmd:{type:'timerStart'}};
+  if (t === 'end') return cmd.soft ? {cmd:{type:'done'}} : {cmd:{type:'finish'}};
+  if (['start','pause','resume','ok','round','extra'].includes(t)) return act('');
+  return same;
+}

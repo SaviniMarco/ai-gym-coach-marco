@@ -91,7 +91,7 @@ export function renderSchede(ctx:any, ...args:any[]):any {
         {missingKg.length > 0 && <><Warn icon="barbell-outline" text={`${missingKg.length} esercizi senza kg di esempio e mai fatti (${missingKg.slice(0,3).join(', ')}${missingKg.length>3?'…':''}): la prima volta il peso non può essere suggerito. Aggiungilo in Modifica → Peso target o rigenera la scheda.`} />
           <Btn small variant="secondary" icon="paper-plane-outline" text="Rigenera scheda con i kg" onPress={()=>exportRegenRequest('mancano i kg di esempio')} /></>}
         <View style={S.row}>
-          <Btn flex icon="play" text="Inizia" onPress={()=>startWorkout()} />
+          <Btn flex voice="inizia" icon="play" text="Inizia" onPress={()=>startWorkout()} />
           <Btn flex variant="secondary" icon="calendar-outline" text="Pianifica oggi" onPress={()=>{ const ok = planDay(todayKey(), programIndex, dayIndex); Alert.alert(ok ? 'Pianificato' : 'Già in programma', `${day?.name} · oggi`); }} />
         </View>
         <View style={{marginTop:10}}>

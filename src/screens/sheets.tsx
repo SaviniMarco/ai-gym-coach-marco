@@ -105,7 +105,7 @@ export function renderSheets(ctx:any, ...args:any[]):any {
         ? Alert.alert(editingWorkoutId ? 'Aggiornare allenamento?' : 'Salvare allenamento?', 'La sessione viene chiusa e registrata nello storico.', [{text:'Annulla', style:'cancel'}, {text:'Salva', onPress:finishWorkout}])
         : finishWorkout();
       return <Sheet visible title={editingWorkoutId ? 'Riepilogo modifica' : 'Riepilogo allenamento'} onClose={()=>setSheet(null)}
-        footer={<View style={S.rowNoWrap}><Btn flex variant="secondary" text="Continua" onPress={()=>setSheet(null)} /><Btn flex icon="checkmark" text={editingWorkoutId ? 'Aggiorna' : 'Salva'} onPress={save} /></View>}>
+        footer={<View style={S.rowNoWrap}><Btn flex variant="secondary" voice="continua" text="Continua" onPress={()=>setSheet(null)} /><Btn flex voice="salva" icon="checkmark" text={editingWorkoutId ? 'Aggiorna' : 'Salva'} onPress={save} /></View>}>
         <View style={S.kpis}>
           <Kpi label="minuti" value={stats.minutes} /><Kpi label="serie" value={`${stats.doneSets}/${stats.totalSets}`} /><Kpi label="kg volume" value={stats.volume} />
         </View>
@@ -225,13 +225,13 @@ export function renderSheets(ctx:any, ...args:any[]):any {
     }
     if (sheet.type === 'voice') {
       return <Sheet visible title="Comandi vocali" onClose={()=>setSheet(null)}>
-        {!!activeWorkout && <VoiceBanner voice={voice} last={voiceLog[0]} onPress={()=>null} />}
-        {!!activeWorkout && <Btn small variant={voice.listening ? 'secondary' : 'primary'} icon={voice.listening ? 'mic-off-outline' : 'mic-outline'} text={voice.listening ? 'Spegni il microfono' : 'Accendi il microfono'} onPress={voice.toggle} />}
+        <View style={[S.warn,{marginTop:0,marginBottom:10,backgroundColor:C.voiceDim,borderColor:C.voice}]}><Icon name="mic" color={C.voice} /><Text style={[S.warnText,{color:C.voice}]}>Tutto quello che ha questo colore si comanda anche a voce. Sotto al pulsante c’è la frase, se è diversa dal testo.</Text></View>
+        <Btn small variant={voice.listening ? 'secondary' : 'primary'} icon={voice.listening ? 'mic-off-outline' : 'mic-outline'} text={voice.listening ? 'Spegni il microfono' : 'Accendi il microfono'} onPress={voice.toggle} />
         {voiceLog.length > 1 && <View style={{marginTop:10}}>
           <Text style={S.sectionSub}>Ultime frasi sentite</Text>
           {voiceLog.slice(1).map((v:any)=><Text key={v.at} style={S.body}>{v.ok === true ? '✓' : v.ok === false ? '✗' : '–'} “{v.text}” <Text style={S.muted}>{v.outcome}</Text></Text>)}
         </View>}
-        <Text style={[S.muted,{marginTop:10}]}>Con gli auricolari collegati l’ascolto parte da solo quando inizi l’allenamento. Frasi corte: le conversazioni vengono ignorate. Quando e come ascolta si sceglie in Altro → Impostazioni allenamento.</Text>
+        <Text style={[S.muted,{marginTop:10}]}>Con gli auricolari collegati l’ascolto parte da solo quando inizi un allenamento o una corsa e resta acceso; nelle altre schermate tocca il microfono e di’ una frase. Frasi corte: le conversazioni vengono ignorate. Quando e come ascolta si sceglie in Altro → Impostazioni allenamento.</Text>
         {voiceHelp.map((g:any)=><View key={g.title} style={{marginTop:10}}>
           <Text style={S.sectionSub}>{g.title}</Text>
           {g.items.map((it:any)=><Text key={it[0]} style={S.body}>• <Text style={S.accentText}>“{it[0]}”</Text> {it[1]}</Text>)}

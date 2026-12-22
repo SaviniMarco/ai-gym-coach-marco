@@ -677,7 +677,9 @@ export function supersetStep(blocks:any[], i:number) {
   if (!g) return null;
   const members = toArray(blocks).map((b:any, k:number)=>({b, k})).filter(({b})=>txt(b?.supersetGroup).trim() === g).map(({k})=>k);
   if (members.length < 2) return null;
-  const pending = (k:number) => toArray(blocks[k]?.log).some((x:any)=>!x.done);
+  const doneN = (k:number) => toArray(blocks[k]?.log).filter((x:any)=>x.done).length;
+  // chi è rimasto indietro di un giro è stato saltato apposta: non ci si torna da soli
+  const pending = (k:number) => toArray(blocks[k]?.log).some((x:any)=>!x.done) && (k === i || doneN(k) >= doneN(i) - (k > i ? 1 : 0));
   const pos = members.indexOf(i);
   const after = members.slice(pos+1).find(pending);
   if (after !== undefined) return {group:g, next:after, rest:false};
@@ -1103,11 +1105,22 @@ export function spokenSeconds(t:string):number {
 }
 
 export type VoiceCommand =
-  | {type:'next'} | {type:'skip'} | {type:'prev'} | {type:'done', weightKg?:number, reps?:number, durationSec?:number}
+  | {type:'next', exercise?:boolean} | {type:'skip', exercise?:boolean} | {type:'prev', exercise?:boolean} | {type:'done', weightKg?:number, reps?:number, durationSec?:number}
   | {type:'timerStart', seconds?:number} | {type:'timerStop'} | {type:'timerAdd', seconds:number} | {type:'timeLeft'}
   | {type:'clockStart'} | {type:'clockStop'} | {type:'status'} | {type:'weight'} | {type:'remaining'} | {type:'repeat'}
   | {type:'addSet'} | {type:'removeSet'} | {type:'finish'} | {type:'silence'} | {type:'help'} | {type:'stopListening'}
-  | {type:'ping'} | {type:'weightAdd', kg:number} | {type:'undo'} | {type:'fix', weightKg?:number, reps?:number, durationSec?:number} | {type:'unknown', text:string};
+  | {type:'ping'} | {type:'weightAdd', kg:number} | {type:'undo'} | {type:'fix', weightKg?:number, reps?:number, durationSec?:number}
+  // comandi il cui effetto dipende dalla schermata: li traduce resolveCommand (voicecontrol.ts)
+  | {type:'start', what:string} | {type:'pause', stop?:boolean} | {type:'resume'} | {type:'end', soft?:boolean} | {type:'save'} | {type:'close'} | {type:'ok'}
+  | {type:'open', what:string} | {type:'goto', n:number} | {type:'round', d:number} | {type:'extra', n:number} | {type:'suggested'} | {type:'unknown', text:string};
+
+/** Sezioni e finestre che si aprono a voce, e ambienti da avviare. */
+const VOICE_PLACES:[RegExp, string][] = [
+  [/\b(home|menu)\b/, 'home'], [/\b(wod)\b/, 'wod'], [/\balternativ[ae]\b/, 'alternative'], [/\bopzioni\b/, 'opzioni'], [/\bcome si fa\b/, 'comesifa'],
+  [/\bgrafic[io]\b/, 'grafici'], [/\brecord\b/, 'record'], [/\bstorico\b/, 'storico'], [/\bcorpo\b/, 'corpo'], [/\bprogressi\b/, 'progressi'],
+  [/\bsched[ae]\b/, 'schede'], [/\b(altro|impostazioni)\b/, 'altro'], [/\bcross ?fit\b/, 'crossfit'], [/\bcorsa\b/, 'corsa'], [/\bpalestra\b/, 'palestra'], [/\b(allenamento|allenati)\b/, 'allenamento']
+];
+const voicePlace = (t:string) => VOICE_PLACES.find(([re])=>re.test(t))?.[1] || '';
 
 /** Peso, ripetizioni o durata detti in una frase già normalizzata. */
 function spokenValues(t:string):{weightKg?:number, reps?:number, durationSec?:number} {
@@ -1131,7 +1144,26 @@ export function parseVoiceCommand(raw:string):VoiceCommand {
   if (has(/\b(smetti di ascoltare|stop ascolto|basta comandi|fine comandi|spegni (il )?microfono)\b/)) return {type:'stopListening'};
   if (has(/\b(silenzio|zitto|zitta|stai zitt|basta parlare|stop voce)\b/)) return {type:'silence'};
   if (has(/\b(aiuto|comandi|cosa posso dire|che cosa posso dire)\b/)) return {type:'help'};
-  if (has(/\b(termina|finisci|chiudi|concludi|salva) (l )?allenamento\b/)) return {type:'finish'};
+  if (has(/\b(termina|finisci|chiudi|concludi) (l )?allenamento\b/)) return {type:'finish'};
+  // comandi validi in tutte le schermate
+  if (has(/^(salva|registra)( (l |la |il )?(allenamento|corsa|tutto))?$/)) return {type:'save'};
+  if (has(/^chiudi( tutto| (la |il )?(finestra|pagina|riepilogo))?$/)) return {type:'close'};
+  if (has(/^(ok|okay)$/)) return {type:'ok'};
+  if (has(/^(apri|mostra|mostrami|vai (a|in|al|alla|alle|allo|all|ai|su|nella|nelle|nei))\b/) || has(/^(alternative|opzioni|come si fa)$/)) {
+    const n = t.match(/\besercizio (?:numero )?(\d+)$/); if (n) return {type:'goto', n:Number(n[1])};
+    const what = voicePlace(t); if (what) return {type:'open', what};
+  }
+  const nEx = t.match(/^esercizio (?:numero )?(\d+)$/); if (nEx) return {type:'goto', n:Number(nEx[1])};
+  if (has(/^(inizia|iniziamo|comincia|cominciamo|avvia|via|parti|partiamo|start)\b/) && !has(/\b(timer|cronometro|recupero|pausa)\b/)) return {type:'start', what: has(/\bliber[oa]\b/) && !has(/\bcorsa\b/) ? 'libero' : voicePlace(t)};
+  if (has(/^(metti in )?pausa( (la )?corsa| (il )?(circuito|wod|cronometro))?$/)) return {type:'pause'};
+  if (has(/^(stop|ferma|fermati|fermo)$/)) return {type:'pause', stop:true};
+  if (has(/^(riprendi|riprendiamo|riparti|ripartiamo|continua)\b/)) return {type:'resume'};
+  if (has(/^(finito|finita)$/)) return {type:'end', soft:true};
+  if (has(/^(fine|termina|finisci)( (la |il )?(corsa|circuito|wod))?$/)) return {type:'end'};
+  if (has(/\b(usa|metti)\b.*\bsuggerito\b/)) return {type:'suggested'};
+  if (has(/^(un |1 )?(round|raund)$/) || has(/\b(piu|aggiungi|altro|fatto|finito|completato)\b.*\b(round|raund)\b/) || has(/\b(round|raund) (fatto|finito|completato)\b/)) return {type:'round', d:1};
+  if (has(/\b(togli|meno|rimuovi)\b.*\b(round|raund)\b/)) return {type:'round', d:-1};
+  const extra = t.match(/\b(?:piu|aggiungi) (\d+) (?:ripetizioni|ripetizione|rip|reps)\b/); if (extra) return {type:'extra', n:Number(extra[1])};
   if (has(/\b(mi senti|mi ascolti|ci sei|sei in ascolto|prova microfono)\b/)) return {type:'ping'};
   // timer di recupero
   if (has(/\b(ferma|stop|stoppa|annulla|salta|togli|basta)\b.*\b(timer|recupero|pausa)\b/)) return {type:'timerStop'};
@@ -1156,9 +1188,9 @@ export function parseVoiceCommand(raw:string):VoiceCommand {
     return {type:'done', ...spokenValues(t)};
   }
   // navigazione
-  if (has(/\bsalta\b/)) return {type:'skip'};
-  if (has(/\b(indietro|precedente|torna)\b/)) return {type:'prev'};
-  if (has(/\b(avanti|prossimo|prossima|successivo|successiva|next|vai)\b/)) return {type:'next'};
+  if (has(/\bsalta\b/)) return has(/\besercizio\b/) ? {type:'skip', exercise:true} : {type:'skip'};
+  if (has(/\b(indietro|precedente|torna)\b/)) return has(/\besercizio\b/) ? {type:'prev', exercise:true} : {type:'prev'};
+  if (has(/\b(avanti|prossimo|prossima|successivo|successiva|next|vai)\b/)) return has(/\besercizio\b/) ? {type:'next', exercise:true} : {type:'next'};
   // informazioni a richiesta
   if (has(/\b(peso|chili|carico|suggerimento|ultima volta)\b/)) return {type:'weight'};
   if (has(/\b(quanti esercizi|cosa manca|che manca|riepilogo)\b/)) return {type:'remaining'};
@@ -1168,11 +1200,14 @@ export function parseVoiceCommand(raw:string):VoiceCommand {
 }
 
 export const VOICE_HELP = [
-  {title:'Esercizi', items:[['avanti / prossimo', 'esercizio successivo (torna ai saltati)'], ['salta', 'salta questo esercizio'], ['indietro', 'esercizio precedente']]},
-  {title:'Serie', items:[['fatto', 'segna la serie con i valori proposti'], ['60 chili per 8', 'segna la serie con peso e ripetizioni'], ['fatto 10', 'segna la serie con 10 ripetizioni'], ['più 5 chili / meno 5 chili', 'cambia il peso delle serie da fare'], ['annulla', 'toglie l’ultima serie segnata'], ['correggi 62 chili per 8', 'riscrive l’ultima serie segnata'], ['aggiungi serie / togli serie', 'cambia il numero di serie']]},
-  {title:'Timer', items:[['avvia timer / recupero', 'recupero previsto dalla scheda'], ['recupero 2 minuti', 'recupero di durata a scelta'], ['più 30 / meno 15', 'allunga o accorcia il recupero'], ['ferma timer', 'chiude il recupero'], ['quanto manca', 'secondi rimasti'], ['cronometro / ferma cronometro', 'serie a tempo']]},
+  {title:'In ogni schermata', items:[['apri schede / progressi / corsa / WOD…', 'va a quella sezione'], ['inizia palestra / CrossFit / corsa', 'fa partire l’allenamento'], ['inizia', 'fa partire quello che è pronto sullo schermo'], ['pausa / riprendi', 'corsa, WOD, circuito, cronometro'], ['chiudi', 'chiude la finestra aperta']]},
+  {title:'Esercizi', items:[['avanti / prossimo', 'esercizio successivo (torna ai saltati)'], ['salta esercizio', 'passa oltre'], ['indietro', 'esercizio precedente'], ['esercizio 3', 'va al numero 3'], ['alternative / opzioni / come si fa', 'apre quella parte']]},
+  {title:'Serie', items:[['fatto', 'segna la serie con i valori proposti'], ['60 chili per 8', 'segna la serie con peso e ripetizioni'], ['fatto 10', 'segna la serie con 10 ripetizioni'], ['più 5 chili / meno 5 chili', 'cambia il peso delle serie da fare'], ['usa suggerito', 'mette il peso suggerito'], ['annulla', 'toglie l’ultima serie segnata'], ['correggi 62 chili per 8', 'riscrive l’ultima serie segnata'], ['aggiungi serie / togli serie', 'cambia il numero di serie']]},
+  {title:'Timer', items:[['avvia timer / recupero', 'recupero previsto dalla scheda'], ['recupero 2 minuti', 'recupero di durata a scelta'], ['più 30 / meno 15', 'allunga o accorcia il recupero'], ['salta', 'durante il recupero: lo chiude'], ['ferma timer', 'chiude il recupero'], ['quanto manca', 'secondi rimasti'], ['cronometro / ferma cronometro', 'serie a tempo']]},
+  {title:'WOD e circuiti', items:[['via', 'fa partire WOD o circuito'], ['round', 'segna un round (togli round per correggere)'], ['più 5', 'ripetizioni extra'], ['finito', 'ferma il WOD e salva il punteggio'], ['avanti / fatto', 'circuito: stazione successiva'], ['indietro', 'circuito: stazione precedente'], ['termina circuito', 'lo chiude con i round fatti']]},
+  {title:'Corsa', items:[['pausa / riprendi', ''], ['salta', 'tratto successivo'], ['quanto manca', 'distanza, tempo, passo e fine del tratto'], ['fine corsa', 'mette in pausa e chiede conferma'], ['salva corsa', 'dopo “fine corsa”: la registra']]},
   {title:'Audio a richiesta', items:[['dove sono', 'esercizio, serie e obiettivo'], ['peso', 'peso suggerito e ultima volta'], ['cosa manca', 'esercizi e serie rimasti'], ['ripeti', 'ripete l’ultimo messaggio'], ['silenzio', 'interrompe la voce']]},
-  {title:'Altro', items:[['mi senti?', 'risponde e dice quale microfono sta usando'], ['coach …', 'davanti a un comando: l’app ti risponde sempre, anche se non ha capito'], ['termina allenamento', 'apre il riepilogo per salvare'], ['aiuto', 'elenco dei comandi'], ['smetti di ascoltare', 'spegne il microfono']]}
+  {title:'Altro', items:[['mi senti?', 'risponde e dice quale microfono sta usando'], ['coach …', 'davanti a un comando: l’app ti risponde sempre, anche se non ha capito'], ['termina allenamento', 'apre il riepilogo'], ['salva', 'nel riepilogo: registra l’allenamento'], ['aiuto', 'elenco dei comandi'], ['smetti di ascoltare', 'spegne il microfono']]}
 ];
 
 // =====================================================================

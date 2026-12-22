@@ -25,7 +25,10 @@ export const C:any = {
   gold:'#ffc83d',
   goldBg:'#3a2c08',
   violet:'#a9a1ff',
-  violetBg:'#25224d'
+  violetBg:'#25224d',
+  voice:'#ff6fd0',      // pulsanti che si comandano anche a voce
+  voiceInk:'#2b0a20',
+  voiceDim:'#33182b'
 };
 
 // ---------- Temi personalizzabili (Altro → Aspetto) ----------
@@ -55,12 +58,22 @@ function luminance(h:string) { const c = hexToRgb(h)!.map(v=>{ v/=255; return v 
 export function isValidHex(h:string) { return !!hexToRgb(txtHex(h)); }
 function txtHex(h:string) { const t = String(h||'').trim(); return t.startsWith('#') ? t : '#'+t; }
 
+/** Tinta in gradi, -1 per i grigi. */
+function hue(h:string) { const [r,g,b] = hexToRgb(h)!.map(v=>v/255); const max = Math.max(r,g,b), d = max - Math.min(r,g,b); if (d < 0.1) return -1; const x = max === r ? ((g-b)/d + 6) % 6 : max === g ? (b-r)/d + 2 : (r-g)/d + 4; return x * 60; }
+const VOICE_COLORS = ['#ff6fd0', '#35d6f5', '#b79bff', '#ffd23f'];
+/** Colore dei pulsanti vocali: uno solo per tutta l'app, lontano dai colori principali scelti per i tre ambienti. */
+export function voiceColorFor(accents:string[]) {
+  const hs = accents.map(a=>ACCENTS.find(x=>x.key === a)?.accent || (isValidHex(a) ? txtHex(a) : '')).filter(Boolean).map(hue).filter(h=>h >= 0);
+  const gap = (c:string) => Math.min(180, ...hs.map(h=>{ const d = Math.abs(h - hue(c)); return Math.min(d, 360 - d); }));
+  return VOICE_COLORS.find(c=>gap(c) >= 35) || VOICE_COLORS.reduce((a,b)=>gap(b) > gap(a) ? b : a);
+}
+
 export const S:any = {};
 let current = '';
 
 /** Applica colore principale + sfondo. accent può essere una chiave di ACCENTS o un colore #rrggbb. */
-export function applyTheme(accent:string = 'lime', background:string = 'grafite', size:string = 'normale') {
-  const sig = `${accent}|${background}|${size}`;
+export function applyTheme(accent:string = 'lime', background:string = 'grafite', size:string = 'normale', voice:string = VOICE_COLORS[0]) {
+  const sig = `${accent}|${background}|${size}|${voice}`;
   if (sig === current) return;
   current = sig;
   const acc = ACCENTS.find(a=>a.key === accent)?.accent || (isValidHex(accent) ? txtHex(accent) : ACCENTS[0].accent);
@@ -71,7 +84,8 @@ export function applyTheme(accent:string = 'lime', background:string = 'grafite'
     accent:acc,
     accentInk: lightAccent ? mix(acc, '#000000', 0.88) : '#ffffff',
     accentDim: mix(bg.bg, acc, 0.18),
-    done: mix(bg.surface, acc, 0.12)
+    done: mix(bg.surface, acc, 0.12),
+    voice, voiceInk: mix(voice, '#000000', 0.85), voiceDim: mix(bg.surface, voice, 0.16)
   });
   Object.keys(S).forEach(k=>delete S[k]);
   Object.assign(S, build(TEXT_SIZES.find(t=>t.key === size)?.scale || 1));
@@ -273,7 +287,7 @@ function raw():any { return ({
   heroTitle:{fontSize:28,fontWeight:'900',color:C.accentInk,marginTop:4},
   heroSub:{fontSize:13,color:C.accentInk,opacity:0.75,marginTop:2,fontWeight:'700'},
   heroBtn:{marginTop:14,backgroundColor:C.accentInk,borderRadius:16,minHeight:52,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:8},
-  heroBtnText:{color:C.accent,fontSize:16,fontWeight:'900'},
+  heroBtnText:{color:C.voice,fontSize:16,fontWeight:'900'},
   linkText:{color:C.accent,fontWeight:'800',fontSize:13,marginTop:4},
   // barra fissa in allenamento (Prec. / Succ.)
   liveNav:{flexDirection:'row',gap:8,paddingHorizontal:10,paddingBottom:8,paddingTop:8,backgroundColor:C.bg,borderTopWidth:1,borderTopColor:C.border}

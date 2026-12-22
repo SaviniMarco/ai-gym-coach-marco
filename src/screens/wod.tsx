@@ -18,7 +18,13 @@ export function WodSheet({ctx}:any) {
   const step = (key:string, label:string, text:string, d:number, min:number, max:number) => <NumStep label={label} text={text} onMinus={()=>set({[key]:Math.max(min, o[key] - d)})} onPlus={()=>set({[key]:Math.min(max, o[key] + d)})} />;
   const go = activeWorkout ? 'Aggiungi all’allenamento' : 'Inizia';
   const timer = tab === 'timer' ? timerBlock(format, o, moves) : null;
-  return <Sheet visible title="WOD e timer" onClose={()=>setSheet(null)} footer={timer ? <Btn icon="play" text={go} onPress={()=>startQuickWod(timer)} /> : undefined}>
+  // a voce: "inizia" avvia quello aperto, "inizia Cindy" uno per nome
+  ctx.voiceScreen.current = {type:'wod', start:(said:string)=>{
+    const named = tab === 'wod' ? BENCHMARKS.find(b=>said.includes(b.name.toLowerCase())) || BENCHMARKS.find(b=>b.id === open) : null;
+    if (timer) startQuickWod(timer); else if (named) startQuickWod(benchmarkBlock(named, level)); else return false;
+    return true;
+  }};
+  return <Sheet visible title="WOD e timer" onClose={()=>setSheet(null)} footer={timer ? <Btn voice="inizia" icon="play" text={go} onPress={()=>startQuickWod(timer)} /> : undefined}>
     <Segmented options={[{value:'wod', label:'WOD pronti'}, {value:'timer', label:'Timer'}]} value={tab} onChange={setTab} />
     {tab === 'wod' && <>
       <Segmented options={[{value:'scalato', label:'Scalato'}, {value:'rx', label:'RX'}]} value={level} onChange={setLevel} />
@@ -36,7 +42,7 @@ export function WodSheet({ctx}:any) {
           {on && <View style={{marginTop:8}}>
             <Text style={S.body}>{b.info}</Text>
             {block.circuit.map((m:any,i:number)=><Text key={i} style={[S.body,{marginTop:4}]}><Text style={S.accentText}>{m.reps}</Text> {m.exerciseName}{m.weight ? ` · ${m.weight}` : ''}</Text>)}
-            <Btn icon="play" text={go} onPress={()=>startQuickWod(block)} style={{marginTop:10}} />
+            <Btn voice="inizia" icon="play" text={go} onPress={()=>startQuickWod(block)} style={{marginTop:10}} />
           </View>}
         </View>; })}
     </>}

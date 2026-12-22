@@ -27,7 +27,31 @@ export function Card({title, right, children, style}:any) {
   </View>;
 }
 
-export function Btn({text, icon, onPress, variant='primary', small, flex, disabled, style}:any) {
+/** Microfono e ultima frase sentita, per tutte le schermate e le finestre (valore dato da App). */
+export const VoiceCtx = React.createContext<any>(null);
+
+/** Microfono sempre a portata di mano: barra in alto, finestre, recupero. */
+export function MicButton({size=40}:any) {
+  const v = React.useContext(VoiceCtx); if (!v) return null; const on = v.voice.listening;
+  return <TouchableOpacity onPress={v.voice.toggle} hitSlop={8} accessibilityRole="button" accessibilityState={{selected:on}} accessibilityLabel={on ? 'Spegni il microfono' : 'Parla: comandi vocali'}
+    style={{width:size,height:size,borderRadius:size/2,alignItems:'center',justifyContent:'center',borderWidth:1.5,borderColor:C.voice,backgroundColor:on ? C.voice : C.voiceDim}}>
+    <Icon name={on ? 'mic' : 'mic-outline'} size={Math.round(size * 0.5)} color={on ? C.voiceInk : C.voice} />
+  </TouchableOpacity>;
+}
+
+/** voice: frase che preme questo pulsante. Gli dà il colore dei comandi vocali e, se diversa dal testo, la scrive sotto. */
+export function Btn({text, icon, onPress, variant='primary', small, flex, disabled, style, voice}:any) {
+  if (voice) {
+    const full = variant === 'primary'; const color = full ? C.voiceInk : C.voice; const hint = txt(text).toLowerCase() !== voice;
+    return <TouchableOpacity disabled={disabled} onPress={onPress} activeOpacity={0.75} accessibilityRole="button" accessibilityLabel={text || voice} accessibilityHint={`A voce: ${voice}`}
+      style={[S.btn, {backgroundColor:full ? C.voice : C.voiceDim, borderWidth:1.5, borderColor:C.voice}, small && S.btnSmall, flex && {flex:1}, disabled && S.btnDisabled, style]}>
+      {!!icon && <Icon name={icon} size={small ? 15 : 18} color={color} />}
+      {(!!text || hint) && <View style={{flexShrink:1,alignItems:'center'}}>
+        {!!text && <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[S.btnText, {color}, small && {fontSize:12}]}>{text}</Text>}
+        {hint && <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{fontSize:10,fontWeight:'700',color,opacity:0.85}}>“{voice}”</Text>}
+      </View>}
+    </TouchableOpacity>;
+  }
   const v = variant === 'secondary' ? S.btnSecondary : variant === 'danger' ? S.btnDanger : variant === 'ghost' ? S.btnGhost : null;
   const tc = variant === 'primary' ? C.accentInk : variant === 'danger' ? '#fecaca' : C.text;
   return <TouchableOpacity disabled={disabled} onPress={onPress} activeOpacity={0.75}
@@ -65,9 +89,9 @@ export function Warn({text, icon='alert-circle'}:any) {
 export function VoiceBanner({voice, last, onPress}:any) {
   const mic = voice.usingHeadset ? `dagli auricolari${voice.headset.name ? ` · ${voice.headset.name}` : ''}` : 'dal microfono del telefono';
   const state = voice.status === 'on' ? (voice.always ? `Ti ascolto ${mic}` : `Parla ora, ti sento ${mic}`) : voice.status === 'starting' ? 'Accendo il microfono…' : voice.status === 'retry' ? 'Microfono interrotto, riprovo da solo…' : 'Microfono spento';
-  const color = voice.status === 'on' ? C.accent : voice.status === 'off' ? C.faint : C.warnText;
+  const color = voice.status === 'on' ? C.voice : voice.status === 'off' ? C.faint : C.warnText;
   const outcome = last ? (last.ok === true ? C.accent : last.ok === false ? C.danger : C.faint) : C.faint;
-  return <TouchableOpacity onPress={onPress} accessibilityLabel="Stato del microfono e comandi vocali" style={[S.warn,{backgroundColor:voice.status === 'on' ? C.accentDim : C.surface,borderColor:color,marginTop:0}]}>
+  return <TouchableOpacity onPress={onPress} accessibilityLabel="Stato del microfono e comandi vocali" style={[S.warn,{backgroundColor:voice.status === 'on' ? C.voiceDim : C.surface,borderColor:color,marginTop:0}]}>
     <Icon name={voice.status === 'off' ? 'mic-off' : 'mic'} size={18} color={color} />
     <View style={{flex:1}}>
       <Text style={[S.warnText,{color:C.text,flex:0}]}>{state} · <Text style={S.accentText}>comandi ›</Text></Text>
@@ -78,6 +102,12 @@ export function VoiceBanner({voice, last, onPress}:any) {
         </View> : null}
     </View>
   </TouchableOpacity>;
+}
+
+/** Riga del microfono fuori dalla schermata Allenati: solo mentre ascolta o per qualche secondo dopo un comando. */
+export function VoiceStrip({onPress, style}:any) {
+  const v = React.useContext(VoiceCtx); if (!v || !(v.voice.listening || v.fresh)) return null;
+  return <View style={style}><VoiceBanner voice={v.voice} last={v.last} onPress={onPress || (()=>null)} /></View>;
 }
 
 export function Empty({icon='sparkles-outline', text}:any) {
@@ -164,8 +194,10 @@ export function Sheet({visible, title, onClose, children, footer}:any) {
           <View style={S.sheetHandle} />
           <View style={S.sheetHead}>
             <Text style={[S.cardTitle,{flex:1}]} numberOfLines={2}>{title}</Text>
-            <TouchableOpacity onPress={onClose} hitSlop={12}><Icon name="close" size={24} /></TouchableOpacity>
+            <MicButton size={36} />
+            <TouchableOpacity onPress={onClose} hitSlop={12} accessibilityLabel="Chiudi" accessibilityHint="A voce: chiudi"><Icon name="close" size={26} color={C.voice} /></TouchableOpacity>
           </View>
+          <VoiceStrip style={{paddingHorizontal:16}} />
           <ScrollView contentContainerStyle={{padding:16,paddingBottom:24}} keyboardShouldPersistTaps="handled">{children}</ScrollView>
           {footer && <View style={{padding:12,paddingBottom:28,borderTopWidth:1,borderTopColor:C.border}}>{footer}</View>}
         </View>
@@ -352,7 +384,7 @@ export function TabBar({tab, onChange, liveActive, bottomInset}:any) {
       const on = tab === t.key;
       return <TouchableOpacity key={t.key} style={S.tab} onPress={()=>onChange(t.key)} accessibilityRole="tab" accessibilityState={{selected:on}}>
         <Icon name={on ? t.iconOn : t.icon} size={23} color={on ? C.accent : C.muted} />
-        <Text style={[S.tabText, on && S.tabTextActive]} numberOfLines={1}>{t.label}</Text>
+        <Text style={[S.tabText, {color:C.voice}, on && S.tabTextActive]} numberOfLines={1}>{t.label}</Text>
         {t.key === 'live' && liveActive && <View style={S.tabDot} />}
       </TouchableOpacity>;
     })}
@@ -360,7 +392,8 @@ export function TabBar({tab, onChange, liveActive, bottomInset}:any) {
 }
 
 export function RestBar({seconds, finished, onAdd, onSkip, onOpen, next}:any) {
-  const tight = {minWidth:46, paddingHorizontal:8}; // con il testo grande la barra deve restare su una riga
+  const spoken = {backgroundColor:C.voiceDim, borderWidth:1.5, borderColor:C.voice};
+  const tight = {minWidth:44, paddingHorizontal:6}; // con il testo grande la barra deve restare su una riga
   return <TouchableOpacity activeOpacity={0.9} onPress={onOpen} style={[S.restBar, {flexDirection:'column', alignItems:'stretch', gap:4}, finished && S.restBarDone]}>
     <View style={{flexDirection:'row', alignItems:'center', gap:8}}>
       {finished && <Icon name="flash" size={22} color={C.accentInk} />}
@@ -368,12 +401,14 @@ export function RestBar({seconds, finished, onAdd, onSkip, onOpen, next}:any) {
         ? <Text style={[S.restTime,{color:C.accentInk,fontSize:18,flex:1}]}>Recupero finito: vai!</Text>
         : <Text style={[S.restTime,{flex:1,minWidth:0}]} numberOfLines={1} adjustsFontSizeToFit>{fmt(seconds)}</Text>}
       {!finished && <>
-        <TouchableOpacity style={[S.restBtn, tight]} onPress={()=>onAdd(-15)}><Text style={S.restBtnText}>−15</Text></TouchableOpacity>
-        <TouchableOpacity style={[S.restBtn, tight]} onPress={()=>onAdd(15)}><Text style={S.restBtnText}>+15</Text></TouchableOpacity>
+        <TouchableOpacity style={[S.restBtn, tight, spoken]} onPress={()=>onAdd(-15)} accessibilityLabel="Meno 15 secondi"><Text style={[S.restBtnText,{color:C.voice}]}>−15</Text></TouchableOpacity>
+        <TouchableOpacity style={[S.restBtn, tight, spoken]} onPress={()=>onAdd(15)} accessibilityLabel="Più 15 secondi"><Text style={[S.restBtnText,{color:C.voice}]}>+15</Text></TouchableOpacity>
       </>}
-      <TouchableOpacity style={[S.restBtn, tight, finished && {backgroundColor:C.accentInk}]} onPress={onSkip}><Text style={S.restBtnText}>{finished ? 'OK' : 'Salta'}</Text></TouchableOpacity>
+      <TouchableOpacity style={[S.restBtn, tight, {backgroundColor:C.voice}]} onPress={onSkip}><Text style={[S.restBtnText,{color:C.voiceInk}]}>{finished ? 'OK' : 'Salta'}</Text></TouchableOpacity>
+      <View style={finished && {backgroundColor:C.bg, borderRadius:22}}><MicButton size={44} /></View>
     </View>
     {!!next && <Text style={[S.restLabel, {fontSize:13}, finished && {color:C.accentInk}]} numberOfLines={1}>Poi: {next}</Text>}
+    <Text style={[S.restLabel, {color:finished ? C.accentInk : C.voice}]} numberOfLines={1}>{finished ? 'Di’ “ok” oppure “fatto”' : 'Di’ “salta”, “più 15”, “meno 15”, “quanto manca”'}</Text>
   </TouchableOpacity>;
 }
 
@@ -393,13 +428,13 @@ export function SetClockPanel({clock, view, onPause, onResume, onAdd, onStop, on
       <View style={{height:8, width:`${Math.round(view.progress*100)}%`, backgroundColor:C.accent}} />
     </View>}
     <View style={[S.rowNoWrap,{marginTop:12}]}>
-      <Btn flex small variant="secondary" icon={paused ? 'play' : 'pause'} text={paused ? 'Riprendi' : 'Pausa'} onPress={paused ? onResume : onPause} />
-      <Btn flex small variant="secondary" text="−10″" onPress={()=>onAdd(-10)} />
-      <Btn flex small variant="secondary" text="+10″" onPress={()=>onAdd(10)} />
+      <Btn flex small variant="secondary" voice={paused ? 'riprendi' : 'pausa'} icon={paused ? 'play' : 'pause'} text={paused ? 'Riprendi' : 'Pausa'} onPress={paused ? onResume : onPause} />
+      <Btn flex small variant="secondary" voice="meno 10" text="−10″" onPress={()=>onAdd(-10)} />
+      <Btn flex small variant="secondary" voice="più 10" text="+10″" onPress={()=>onAdd(10)} />
     </View>
     <View style={S.rowNoWrap}>
-      <Btn flex small icon="checkmark" text={prep ? 'Stop' : `Stop e salva ${fmt(view.elapsed)}`} onPress={onStop} />
-      <Btn flex small variant="ghost" icon="close" text="Annulla" onPress={onCancel} />
+      <Btn flex small voice="fine" icon="checkmark" text={prep ? 'Stop' : `Stop e salva ${fmt(view.elapsed)}`} onPress={onStop} />
+      <Btn flex small variant="ghost" voice="annulla" icon="close" text="Annulla" onPress={onCancel} />
     </View>
   </View>;
 }
@@ -427,7 +462,8 @@ export function setColumns(mode:string) {
 export function SetTable({mode, log, prevText, showRpe, onUpdate, onToggle, onCycle, onCopyPrev, onTimer, timerSet = -1}:any) {
   const cols = setColumns(mode);
   const timed = !!onTimer && cols.some((c:any)=>c.duration);
-  let n = 0;
+  let n = 0; const pending = toArray(log).findIndex((x:any)=>!x.done); // quella che “fatto” e “cronometro” segnano a voce
+  const spoken = {backgroundColor:C.voiceDim, borderWidth:1.5, borderColor:C.voice};
   return <View>
     <View style={S.setHead}>
       <Text style={[S.setHeadText,{width:30}]}>#</Text>
@@ -451,11 +487,11 @@ export function SetTable({mode, log, prevText, showRpe, onUpdate, onToggle, onCy
           onChange={(v:string)=>onUpdate(i, c.key, v)}
           onBlur={c.duration ? ()=>{ const s = parseDurationInput(x[c.key]); if (txt(x[c.key]).trim()) onUpdate(i, c.key, s ? fmt(s) : ''); } : undefined} />)}
         {showRpe && <TextInput selectTextOnFocus keyboardType="number-pad" maxLength={3} value={txt(x.rpe)} placeholder="–" placeholderTextColor={C.faint} onChangeText={(v:string)=>onUpdate(i,'rpe',v)} style={[S.cellInput,{flex:0,width:44,fontSize:15}]} />}
-        {timed && <TouchableOpacity onPress={()=>onTimer(i)} disabled={x.done} style={[S.checkBtn, {marginRight:4}, timerSet===i && {backgroundColor:C.accent}, x.done && {opacity:0.3}]} accessibilityLabel="Avvia cronometro">
-          <Icon name={timerSet===i ? 'stop' : 'play'} size={22} color={timerSet===i ? C.accentInk : C.accent} />
+        {timed && <TouchableOpacity onPress={()=>onTimer(i)} disabled={x.done} style={[S.checkBtn, {marginRight:4}, i === pending && spoken, timerSet===i && {backgroundColor:C.accent}, x.done && {opacity:0.3}]} accessibilityLabel="Avvia cronometro">
+          <Icon name={timerSet===i ? 'stop' : 'play'} size={22} color={timerSet===i ? C.accentInk : i === pending ? C.voice : C.accent} />
         </TouchableOpacity>}
-        <TouchableOpacity onPress={()=>onToggle(i)} style={[S.checkBtn, x.done && S.checkBtnDone]} accessibilityLabel="Serie fatta">
-          <Icon name="checkmark" size={24} color={x.done ? C.accentInk : C.muted} />
+        <TouchableOpacity onPress={()=>onToggle(i)} style={[S.checkBtn, i === pending && spoken, x.done && S.checkBtnDone]} accessibilityLabel="Serie fatta">
+          <Icon name="checkmark" size={24} color={x.done ? C.accentInk : i === pending ? C.voice : C.muted} />
         </TouchableOpacity>
       </View>;
     })}
@@ -629,21 +665,21 @@ export function WodPanel({lastText, bestText, block, run, onStart, onPause, onRe
     </View>
     {next && <Text style={[S.muted,{textAlign:'center',marginBottom:8}]}>Poi: {next.reps ? `${next.reps} ` : ''}{next.exerciseName}</Text>}
     {!!score && <View style={[S.between,{marginBottom:6}]}>
-      <TouchableOpacity onPress={()=>onRound(-1)} style={S.metricStep}><Text style={S.metricStepText}>−</Text></TouchableOpacity>
-      <View style={{alignItems:'center'}}><Text style={{fontSize:28, fontWeight:'900', color:C.text}}>{run?.rounds || 0}</Text><Text style={S.tiny}>round completati{wod.format === 'for_time' && wod.rounds ? ` su ${wod.rounds}` : ''}</Text></View>
-      <TouchableOpacity onPress={()=>{ onRound(1); Vibration.vibrate(40); }} style={[S.metricStep,{backgroundColor:C.accent, width:64}]}><Text style={[S.metricStepText,{color:C.accentInk}]}>+1</Text></TouchableOpacity>
+      <TouchableOpacity onPress={()=>onRound(-1)} accessibilityLabel="Togli round" style={[S.metricStep,{backgroundColor:C.voiceDim,borderWidth:1.5,borderColor:C.voice}]}><Text style={[S.metricStepText,{color:C.voice}]}>−</Text></TouchableOpacity>
+      <View style={{alignItems:'center'}}><Text style={{fontSize:28, fontWeight:'900', color:C.text}}>{run?.rounds || 0}</Text><Text style={S.tiny}>round completati{wod.format === 'for_time' && wod.rounds ? ` su ${wod.rounds}` : ''}</Text><Text style={[S.tiny,{color:C.voice}]}>“round” · “togli round”</Text></View>
+      <TouchableOpacity onPress={()=>{ onRound(1); Vibration.vibrate(40); }} accessibilityLabel="Round fatto" style={[S.metricStep,{backgroundColor:C.voice, width:64}]}><Text style={[S.metricStepText,{color:C.voiceInk}]}>+1</Text></TouchableOpacity>
     </View>}
     {times.length > 0 && <Text style={[S.tiny,{textAlign:'center',marginBottom:6}]}>Tempi dei round: {times.map(t=>fmt(t)).join(' · ')}</Text>}
     {allRounds && !run?.finished && <Text style={[S.body,{textAlign:'center',color:C.accent,marginBottom:6}]}>Round completati: premi “Finito!” per fermare il tempo.</Text>}
     {!!score && <View style={[S.row,{marginTop:0, justifyContent:'center'}]}>
       <Text style={S.muted}>Ripetizioni extra: {run?.extra || 0}</Text>
-      <Btn small variant="secondary" text="+1" onPress={()=>onExtra(1)} /><Btn small variant="secondary" text="+5" onPress={()=>onExtra(5)} /><Btn small variant="ghost" text="0" onPress={()=>onExtra(-(run?.extra || 0))} />
+      <Btn small variant="secondary" voice="più 1" text="+1" onPress={()=>onExtra(1)} /><Btn small variant="secondary" voice="più 5" text="+5" onPress={()=>onExtra(5)} /><Btn small variant="ghost" text="0" onPress={()=>onExtra(-(run?.extra || 0))} />
     </View>}
     <View style={S.rowNoWrap}>
       {!run?.finished && (running
-        ? <Btn flex variant="secondary" icon="pause" text="Pausa" onPress={onPause} />
-        : <Btn flex icon="play" text={e > 0 ? 'Riprendi' : 'Via!'} onPress={onStart} />)}
-      {e > 0 && !run?.finished && <Btn flex icon="flag" text={wod.format === 'for_time' || wod.format === 'rounds' ? 'Finito!' : 'Termina'} onPress={()=>onFinish(false)} />}
+        ? <Btn flex variant="secondary" voice="pausa" icon="pause" text="Pausa" onPress={onPause} />
+        : <Btn flex voice={e > 0 ? 'riprendi' : 'via'} icon="play" text={e > 0 ? 'Riprendi' : 'Via!'} onPress={onStart} />)}
+      {e > 0 && !run?.finished && <Btn flex voice="finito" icon="flag" text={wod.format === 'for_time' || wod.format === 'rounds' ? 'Finito!' : 'Termina'} onPress={()=>onFinish(false)} />}
       {(e > 0 || run?.finished) && <Btn variant="ghost" icon="refresh" onPress={onReset} />}
     </View>
     {!!score && run?.finished && <Text style={[S.body,{marginTop:8,textAlign:'center'}]}>Punteggio salvato: <Text style={S.accentText}>{txt(block.log?.[0]?.note) || score}</Text></Text>}
@@ -764,13 +800,13 @@ export function CircuitPanel({lastText, block, run, onStart, onDone, onBack, onP
     {v.phase === 'work' && st && nxSt && <Text style={[S.tiny,{textAlign:'center', marginBottom:4}]}>Poi: {nx?.station === 0 ? `recupero e round ${nx.round+1} · ` : ''}{nxSt.name}</Text>}
 
     {/* comandi */}
-    {v.phase === 'ready' && <Btn icon="play" text="Via! Avvia il circuito" onPress={onStart} />}
+    {v.phase === 'ready' && <Btn voice="via" icon="play" text="Via! Avvia il circuito" onPress={onStart} />}
     {(v.phase === 'pre' || v.phase === 'work' || v.phase === 'rest') && <View style={S.rowNoWrap}>
-      <Btn variant="secondary" icon="play-back" onPress={onBack} />
-      {v.paused ? <Btn variant="secondary" icon="play" onPress={onResume} /> : <Btn variant="secondary" icon="pause" onPress={onPause} />}
-      <Btn flex icon={v.phase === 'rest' || v.phase === 'pre' ? 'play-skip-forward' : 'checkmark'} text={v.phase === 'rest' ? 'Salta recupero' : v.phase === 'pre' ? 'Parti ora' : st?.kind === 'time' ? 'Avanti' : 'Fatto'} onPress={onDone} />
+      <Btn variant="secondary" voice="indietro" icon="play-back" onPress={onBack} />
+      {v.paused ? <Btn variant="secondary" voice="riprendi" icon="play" onPress={onResume} /> : <Btn variant="secondary" voice="pausa" icon="pause" onPress={onPause} />}
+      <Btn flex voice={v.phase === 'rest' ? 'salta' : v.phase === 'pre' || st?.kind === 'time' ? 'avanti' : 'fatto'} icon={v.phase === 'rest' || v.phase === 'pre' ? 'play-skip-forward' : 'checkmark'} text={v.phase === 'rest' ? 'Salta recupero' : v.phase === 'pre' ? 'Parti ora' : st?.kind === 'time' ? 'Avanti' : 'Fatto'} onPress={onDone} />
     </View>}
-    {(v.phase === 'work' || v.phase === 'rest') && <TouchableOpacity onPress={onFinish} hitSlop={8}><Text style={[S.tiny,{textAlign:'center', marginTop:8, color:C.accent}]}>Termina il circuito qui e registra {v.roundsDone} round</Text></TouchableOpacity>}
+    {(v.phase === 'work' || v.phase === 'rest') && <TouchableOpacity onPress={onFinish} hitSlop={8}><Text style={[S.tiny,{textAlign:'center', marginTop:10, color:C.voice}]}>“Termina circuito”: chiudi qui e registra {v.roundsDone} round</Text></TouchableOpacity>}
     {v.phase === 'done' && <Btn variant="ghost" icon="refresh" text="Rifai il circuito" onPress={onReset} />}
 
     {/* pausa tra stazioni */}

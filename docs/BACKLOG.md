@@ -160,3 +160,11 @@ Legenda: ✅ fatto · 🟡 parziale · ⬜ da fare · 📱 da verificare sul tel
 | Pausa automatica | ✅ 📱 | Spenta di default: da provare sul telefono |
 | WOD di riferimento e timer senza scheda | ✅ 📱 | `src/wod.ts`, `src/screens/wod.tsx` |
 | Mappa stradale sotto il percorso, battito da fascia o orologio | ⬜ | |
+
+## v0.26 — Comandi vocali in ogni schermata (22/12)
+
+| Voce | Stato | Note |
+|---|---|---|
+| Colore unico dei pulsanti vocali | ✅ | `C.voice`, `voiceColorFor` (theme.ts), `Btn voice="frase"` |
+| Microfono in ogni schermata, finestra e recupero | ✅ 📱 | `VoiceCtx`, `MicButton`, `VoiceStrip` |
+| Comandi per corsa, WOD, circuiti, cronometro, navigazione | ✅ 📱 | `resolveCommand` (voicecontrol.ts, testato) |

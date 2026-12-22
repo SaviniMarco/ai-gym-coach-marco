@@ -50,8 +50,8 @@ export function renderLive(ctx:any, ...args:any[]):any {
           <View style={S.between}><View style={{flex:1}}>{isNext && <Text style={[S.tiny,{color:C.accent}]}>PROSSIMO{next?.last ? ` · ultimo fatto: ${next.last.dayName}` : ''}</Text>}<Text style={S.itemTitle}>{d.name}</Text><Text style={S.muted}>{toArray(d.blocks).length} esercizi</Text></View><Icon name="play-circle" size={30} color={C.accent} /></View>
         </TouchableOpacity>; })}
       </>}
-      {env === 'crossfit' && <View style={S.row}><Btn flex icon="timer-outline" text="WOD e timer" onPress={()=>setSheet({type:'wod'})} /></View>}
-      <View style={S.row}><Btn flex variant="secondary" icon="flash-outline" text="Allenamento libero" onPress={startFreeWorkout} /></View>
+      {env === 'crossfit' && <View style={S.row}><Btn flex voice="apri WOD" icon="timer-outline" text="WOD e timer" onPress={()=>setSheet({type:'wod'})} /></View>}
+      <View style={S.row}><Btn flex variant="secondary" voice="inizia libero" icon="flash-outline" text="Allenamento libero" onPress={startFreeWorkout} /></View>
     </Card></View>;
   
     const ex = live;
@@ -94,7 +94,7 @@ export function renderLive(ctx:any, ...args:any[]):any {
       {(voice.listening || voiceLog.length > 0) && <VoiceBanner voice={voice} last={voiceLog[0]} onPress={()=>setSheet({type:'voice'})} />}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginBottom:10}} keyboardShouldPersistTaps="handled">
         {activeWorkout.blocks.map((b:any,i:number)=>{ const all = toArray(b.log).length && toArray(b.log).every((x:any)=>x.done);
-          return <TouchableOpacity key={b.id+'-'+i} onPress={()=>goToExercise(i)} style={[S.jump, all && S.jumpDone, i===currentIndex && S.jumpActive]}>
+          return <TouchableOpacity key={b.id+'-'+i} onPress={()=>goToExercise(i)} style={[S.jump, {borderColor:C.voice}, i===currentIndex && S.jumpActive]}>
             {all ? <Icon name="checkmark-circle" size={14} color={i===currentIndex ? C.accentInk : C.accent} /> : skipped.includes(i) ? <Icon name="return-up-back" size={14} color={C.warnText} /> : null}
             <Text style={[S.jumpText, i===currentIndex && S.jumpTextActive]} numberOfLines={1}>{i+1}. {b.exerciseName}</Text>
           </TouchableOpacity>; })}
@@ -128,7 +128,7 @@ export function renderLive(ctx:any, ...args:any[]):any {
         ex.wod ? null : <View style={[S.targetBox,{flexDirection:'row',flexWrap:'wrap',gap:14}]}>
           <View><Text style={S.tiny}>OBIETTIVO</Text><Text style={S.itemTitle}>{ex.sets} × {ex.reps || '—'}</Text></View>
           {num(ex.restSeconds, 0) > 0 && <View><Text style={S.tiny}>RECUPERO</Text><Text style={S.itemTitle}>{ex.restSeconds}s</Text></View>}
-          {mode==='weight_reps' && !!rec?.nextSuggestedWeight && <TouchableOpacity onPress={()=>applySuggested(rec.nextSuggestedWeight)} hitSlop={10} accessibilityLabel={`Usa ${rec.nextSuggestedWeight} kg in tutte le serie`}><Text style={S.tiny}>SUGGERITO</Text><Text style={[S.itemTitle,{color:C.accent,textDecorationLine:'underline'}]}>{rec.nextSuggestedWeight} kg</Text></TouchableOpacity>}
+          {mode==='weight_reps' && !!rec?.nextSuggestedWeight && <TouchableOpacity onPress={()=>applySuggested(rec.nextSuggestedWeight)} hitSlop={10} accessibilityLabel={`Usa ${rec.nextSuggestedWeight} kg in tutte le serie`}><Text style={S.tiny}>SUGGERITO</Text><Text style={[S.itemTitle,{color:C.voice,textDecorationLine:'underline'}]}>{rec.nextSuggestedWeight} kg</Text><Text style={[S.tiny,{color:C.voice}]}>“usa suggerito”</Text></TouchableOpacity>}
           {mode==='weight_reps' && !!rec?.bestWeight && <View><Text style={S.tiny}>RECORD</Text><Text style={S.itemTitle}>{rec.bestWeight} kg</Text></View>}
           {mode!=='weight_reps' && !!rec && !ex.wod && <View><Text style={S.tiny}>MIGLIORE</Text><Text style={S.itemTitle}>{mode==='duration' ? fmt(rec.bestDurationSec) : mode==='distance_time' ? `${rec.bestDistanceKm} km` : mode==='reps' ? rec.bestReps : rec.bestRounds}</Text></View>}
         </View>}
@@ -140,7 +140,7 @@ export function renderLive(ctx:any, ...args:any[]):any {
         {!!ex.wod && !guided && <WodPanel lastText={txt(prevWork[0]?.note) || (prevWork[0] ? `${setRoundsValue(prevWork[0])} round in ${fmt(setDurationValue(prevWork[0]))}` : '')} bestText={wodBestText(rec, ex.wod.format)} block={ex} run={wodRunOf(ex)} onStart={wodStart} onPause={wodPause} onReset={wodReset} onRound={wodRound} onExtra={wodExtra} onFinish={wodFinish} onShowMove={showMove} />}
         {!!ex.wod && !guided && <Text style={[S.tiny,{marginTop:10}]}>Punteggio registrato (modificabile):</Text>}
         {timedMode && clockHere && <SetClockPanel clock={setClock} view={clockView} onPause={pauseClock} onResume={resumeClock} onAdd={addClock} onStop={()=>stopSetClock(true)} onCancel={cancelClock} />}
-        {timedMode && !setClock && nextTimed >= 0 && <Btn icon="stopwatch-outline" style={{marginTop:12}} text={`Avvia timer · serie ${nextTimed+1}${nextTarget ? ` · ${fmt(nextTarget)}` : ' (cronometro)'}`} onPress={()=>startSetClock(nextTimed)} />}
+        {timedMode && !setClock && nextTimed >= 0 && <Btn voice="cronometro" icon="stopwatch-outline" style={{marginTop:12}} text={`Avvia timer · serie ${nextTimed+1}${nextTarget ? ` · ${fmt(nextTarget)}` : ' (cronometro)'}`} onPress={()=>startSetClock(nextTimed)} />}
         {!guided && <><SetTable mode={mode} log={ex.log} prevText={prevText} showRpe={settings.showRpe}
           onUpdate={updateSet} onToggle={toggleSet} onCycle={cycleSetType} onCopyPrev={copyPrevSession}
           onTimer={timedMode ? startSetClock : undefined} timerSet={clockHere ? setClock.set : -1} />
@@ -148,21 +148,21 @@ export function renderLive(ctx:any, ...args:any[]):any {
         {!!settings.liveTips && <Text style={[S.tiny,{marginTop:4}]}>{timedMode ? 'Tempo: scrivi solo i secondi (45) oppure minuti e secondi (1.30 o 1:30). ▶ avvia il cronometro della serie: a fine tempo vibra, segna la serie e parte il recupero. ' : ''}Il grigio è il valore suggerito: tocca ✓ per usarlo, oppure scrivi il tuo. Tocca il numero per riscaldamento/drop/cedimento, tocca “prima” per copiare l’ultima volta, tocca il peso SUGGERITO per metterlo in tutte le serie.</Text>}
   
         <View style={S.row}>
-          <Btn small variant="secondary" icon="add" text="Serie" onPress={()=>adjustLiveSets(1)} />
-          <Btn small variant="secondary" icon="remove" text="Serie" onPress={()=>adjustLiveSets(-1)} />
-          {mode==='weight_reps' && <Btn small variant="secondary" text="−2,5 kg" onPress={()=>adjustAll('weightKg',-2.5)} />}
-          {mode==='weight_reps' && <Btn small variant="secondary" text="+2,5 kg" onPress={()=>adjustAll('weightKg',2.5)} />}
+          <Btn small variant="secondary" voice="aggiungi serie" icon="add" text="Serie" onPress={()=>adjustLiveSets(1)} />
+          <Btn small variant="secondary" voice="togli serie" icon="remove" text="Serie" onPress={()=>adjustLiveSets(-1)} />
+          {mode==='weight_reps' && <Btn small variant="secondary" voice="meno 2,5 chili" text="−2,5 kg" onPress={()=>adjustAll('weightKg',-2.5)} />}
+          {mode==='weight_reps' && <Btn small variant="secondary" voice="più 2,5 chili" text="+2,5 kg" onPress={()=>adjustAll('weightKg',2.5)} />}
         </View></>}
   
         <View style={[S.row,{marginTop:12}]}>
-          <Btn small variant="secondary" icon="swap-horizontal" text={`Alternative (${toArray(ex.alternatives).length})`} onPress={()=>setSheet({type:'picker', action:'replace'})} />
-          <Btn small variant="secondary" icon="ellipsis-horizontal" text="Opzioni" onPress={()=>setSheet({type:'exopts'})} />
+          <Btn small variant="secondary" voice="alternative" icon="swap-horizontal" text={`Alternative (${toArray(ex.alternatives).length})`} onPress={()=>setSheet({type:'picker', action:'replace'})} />
+          <Btn small variant="secondary" voice="opzioni" icon="ellipsis-horizontal" text="Opzioni" onPress={()=>setSheet({type:'exopts'})} />
         </View>
   
         {(()=>{ const open = expanded === 'howto-'+ex.id; return <View style={[S.targetBox,{marginTop:12}]}>
           <TouchableOpacity onPress={()=>setExpanded(open ? null : 'howto-'+ex.id)} style={[S.between,{minHeight:36}]}>
-            <Text style={[S.itemTitle,{flex:1}]}>{guided ? 'Note del circuito' : 'Come si fa'}{ex.model || ex.brand ? ` · ${[ex.brand, ex.line, ex.model].filter(Boolean).join(' ')}` : ''}</Text>
-            <Icon name={open ? 'chevron-up' : 'chevron-down'} color={C.accent} />
+            <Text style={[S.itemTitle,{flex:1,color:C.voice}]}>{guided ? 'Note del circuito' : 'Come si fa'}{ex.model || ex.brand ? ` · ${[ex.brand, ex.line, ex.model].filter(Boolean).join(' ')}` : ''}</Text>
+            <Icon name={open ? 'chevron-up' : 'chevron-down'} color={C.voice} />
           </TouchableOpacity>
           {open && <>
             {!ex.wod && !guided && <HowTo block={ex} />}
@@ -180,7 +180,7 @@ export function renderLive(ctx:any, ...args:any[]):any {
       </Card>}
   
       <View style={S.rowNoWrap}>
-        <Btn flex variant={succIdx < 0 ? 'primary' : 'ghost'} icon="flag-outline" text="Termina" onPress={()=>setSheet({type:'finish'})} />
+        <Btn flex voice="termina allenamento" variant={succIdx < 0 ? 'primary' : 'ghost'} icon="flag-outline" text="Termina" onPress={()=>setSheet({type:'finish'})} />
         <Btn flex variant="danger" icon="close" text={editingWorkoutId ? 'Annulla modifica' : 'Abbandona'} onPress={discardWorkout} />
       </View>
     </View>;

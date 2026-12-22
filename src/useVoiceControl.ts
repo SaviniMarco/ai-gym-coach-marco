@@ -6,7 +6,7 @@ import { getHeadset, isRouted, onHeadsetChange, onTick, setHeadsetRoute, startSe
 import { retryPlan, shouldListen } from './voicecontrol';
 import { say, speakingText } from './voice';
 
-const WORDS = ['coach','avanti','salta','indietro','fatto','chili','ripetizioni','timer','recupero','cronometro','ferma','quanto manca','peso','ripeti','silenzio','aiuto','annulla','correggi','mi senti','termina allenamento'];
+const WORDS = ['coach','avanti','salta','indietro','fatto','chili','ripetizioni','timer','recupero','cronometro','ferma','quanto manca','peso','ripeti','silenzio','aiuto','annulla','correggi','inizia','apri','pausa','riprendi','round','chiudi','salva','fine corsa','mi senti','termina allenamento'];
 // Da Android 13 l'app passa lei l'audio del microfono al riconoscimento: ascolto senza pause, senza bip e dagli auricolari.
 const CAN_STREAM = Platform.OS === 'android' && Number(Platform.Version) >= 33;
 const START_TIMEOUT = 10000;
@@ -18,7 +18,7 @@ const SOFT = ['no-speech','speech-timeout','aborted']; // interruzioni normali, 
 export type VoiceStatus = 'off' | 'starting' | 'on' | 'retry';
 
 type Options = {
-  active:boolean;                 // allenamento in corso
+  active:boolean;                 // allenamento o corsa in corso
   mode:string;                    // 'auricolari' | 'sempre' | 'mai'
   mic:string;                     // 'auricolari' | 'telefono'
   onHeard:(alternatives:string[], info:{always:boolean, speaking:string, headset:boolean})=>void;
@@ -132,7 +132,8 @@ export function useVoiceControl(options:Options) {
   function turnOff() { mutedByUser.current = true; release(); endSession(); }
   function toggle() {
     if (wanted.current) return turnOff();
-    mutedByUser.current = false; turnOn(opt.current.mode !== 'mai');
+    // fuori dall'allenamento il microfono sente una frase e si spegne
+    mutedByUser.current = false; turnOn(opt.current.active && opt.current.mode !== 'mai');
   }
 
   useSpeechRecognitionEvent('start', () => {
@@ -190,7 +191,8 @@ export function useVoiceControl(options:Options) {
   }, [options.active, options.mode, auto, headset.connected, headset.name, options.mic]);
 
   // con l'app aperta il controllo usa un timer normale, a schermo spento il servizio nativo
-  useEffect(() => { if (!options.active) return; const id = setInterval(check, 2000); return () => clearInterval(id); }, [options.active]);
+  const watching = options.active || status !== 'off'; // anche una frase sola, fuori dall'allenamento, ha un tempo massimo
+  useEffect(() => { if (!watching) return; const id = setInterval(check, 2000); return () => clearInterval(id); }, [watching]);
   useEffect(() => onTick(() => { if (AppState.currentState === 'active') return; check(); opt.current.onBackgroundTick(); }), []);
   // tornati nell'app: se Android aveva negato l'ascolto a schermo spento, si riavvia il servizio
   useEffect(() => {

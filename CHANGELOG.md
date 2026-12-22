@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.26.0 — 2026-12-22
+**Comandi vocali in ogni schermata**
+- **Un colore solo per tutto ciò che si comanda a voce**, uguale in palestra, CrossFit e corsa e diverso dai colori principali scelti in Aspetto. Se la frase è diversa dal testo del pulsante, è scritta sotto.
+- **Microfono ovunque:** barra in alto, finestre e riquadro del recupero. In allenamento e in corsa l'ascolto continuo segue le impostazioni; altrove si tocca il microfono e si dice una frase.
+- **Recupero:** "salta", "più 15", "meno 15", "quanto manca", "ok", da qualunque schermata. "Salta" ora chiude il recupero; per l'esercizio si dice "salta esercizio".
+- **Corsa a voce:** inizia, pausa, riprendi, salta (tratto), quanto manca, fine corsa e poi salva corsa.
+- **WOD, circuiti e cronometro a voce:** via, pausa, riprendi, round, togli round, più 5, finito, avanti, indietro, termina circuito.
+- **Navigazione a voce:** "apri schede / progressi / grafici / corsa / WOD", "inizia palestra / CrossFit / corsa / libero", "inizia Fran", "esercizio 3", "alternative", "opzioni", "come si fa", "usa suggerito", "salva", "chiudi".
+- Abbandonare, eliminare e azzerare restano solo a tocco.
+- **Corretto: se saltavi un esercizio di un superset, spuntando una serie sull'altro l'app ti riportava a quello saltato.** Ora resti dove sei; ci torni con "Succ." o toccandolo.
+- Corretti: "avanti" durante un circuito cambiava esercizio invece di stazione; "più 10" col cronometro in corso avviava un recupero.
+
 ## v0.25.0 — 2026-12-21
 Riunisce v0.23 (comandi vocali) e v0.24 (grafici, check del fisico) e aggiunge:
 

@@ -79,7 +79,7 @@ export function renderTools(ctx:any, ...args:any[]):any {
           <SettingToggle label="Conto alla rovescia 3-2-1 a fine recupero" value={settings.restCountdown !== false} onPress={()=>setSettings({...settings, restCountdown:settings.restCountdown === false})} />
           <SettingToggle label="Avviso a metà recupero (recuperi da 60 s in su)" value={!!settings.restHalfway} onPress={()=>setSettings({...settings, restHalfway:!settings.restHalfway})} />
         </>}
-        <Text style={S.label}>Comandi vocali: quando ascolta in allenamento</Text>
+        <Text style={S.label}>Comandi vocali: quando ascolta in allenamento e in corsa</Text>
         <ChipRow options={[{value:'auricolari', label:'Con gli auricolari'}, {value:'sempre', label:'Sempre'}, {value:'mai', label:'Solo se tocco il microfono'}]} value={settings.voiceListen || 'auricolari'} onChange={(v:string)=>setSettings({...settings, voiceListen:v})} />
         <Text style={S.label}>Microfono</Text>
         <ChipRow options={[{value:'auricolari', label:'Degli auricolari'}, {value:'telefono', label:'Del telefono'}]} value={settings.voiceMic || 'auricolari'} onChange={(v:string)=>setSettings({...settings, voiceMic:v})} />

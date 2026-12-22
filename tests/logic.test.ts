@@ -913,3 +913,64 @@ test('ascolto continuo: riparte dopo gli errori, si ferma solo senza permesso o 
   assert.equal(shouldListen('mai', true), false);
   assert.equal((migrateState({dataVersion:16, settings:{voiceHandsFree:true}}) as any).settings.voiceListen, 'sempre');
 });
+
+import { resolveCommand, type Scene } from '../src/voicecontrol.ts';
+test('comandi vocali: avvio, pausa, sezioni, finestre', () => {
+  const p = (t:string) => parseVoiceCommand(t);
+  assert.deepEqual(p('inizia corsa'), {type:'start', what:'corsa'});
+  assert.deepEqual(p('Inizia CrossFit'), {type:'start', what:'crossfit'});
+  assert.deepEqual(p('via'), {type:'start', what:''});
+  assert.deepEqual(p('inizia libero'), {type:'start', what:'libero'});
+  assert.deepEqual(p('avvia il recupero'), {type:'timerStart'});
+  assert.deepEqual(p('apri i progressi'), {type:'open', what:'progressi'});
+  assert.deepEqual(p('apri WOD'), {type:'open', what:'wod'});
+  assert.deepEqual(p('vai alle schede'), {type:'open', what:'schede'});
+  assert.deepEqual(p('vai all’esercizio tre'), {type:'goto', n:3});
+  assert.equal(p('vai avanti').type, 'next');
+  assert.deepEqual(p('pausa'), {type:'pause'});
+  assert.deepEqual(p('pausa 2 minuti'), {type:'timerStart', seconds:120});
+  assert.deepEqual(p('più 5 ripetizioni'), {type:'extra', n:5});
+  assert.deepEqual(p('togli round'), {type:'round', d:-1});
+  assert.deepEqual(p('più 2,5 chili'), {type:'weightAdd', kg:2.5});
+  assert.deepEqual(p('salta esercizio'), {type:'skip', exercise:true});
+  assert.equal(p('salva').type, 'save'); assert.equal(p('chiudi').type, 'close'); assert.equal(p('termina allenamento').type, 'finish');
+});
+test('stesso comando, effetto diverso secondo la schermata', () => {
+  const base:Scene = {workout:true, run:'', clock:'', rest:'', circuit:'', wod:'', sheet:''};
+  const r = (t:string, s:Partial<Scene> = {}) => { const x:any = resolveCommand(parseVoiceCommand(t), {...base, ...s}); return 'act' in x ? x.act : x.cmd.type; };
+  // recupero: "salta" chiude il recupero, non l'esercizio
+  assert.equal(r('salta', {rest:'running'}), 'restSkip'); assert.equal(r('salta esercizio', {rest:'running'}), 'skip'); assert.equal(r('salta'), 'skip');
+  assert.equal(r('più 15', {rest:'running'}), 'timerAdd'); assert.equal(r('ok', {rest:'done'}), 'restSkip');
+  assert.equal(r('fatto', {rest:'running'}), 'done');
+  // corsa
+  const run:Partial<Scene> = {workout:false, run:'running'};
+  assert.deepEqual(['pausa','riprendi','salta','fine corsa','quanto manca','60 chili per 8'].map(t=>r(t, run)), ['runPause','already','runSkip','runEnd','runStatus','notInRun']);
+  assert.equal(r('riprendi', {...run, run:'paused'}), 'runResume'); assert.equal(r('salva corsa', {...run, run:'paused'}), 'runSave');
+  // circuito e WOD
+  assert.equal(r('via', {circuit:'ready'}), 'circuitStart'); assert.equal(r('avanti', {circuit:'running'}), 'done'); assert.equal(r('prossimo esercizio', {circuit:'running'}), 'next');
+  assert.equal(r('salta recupero', {circuit:'rest'}), 'done'); assert.equal(r('indietro', {circuit:'running'}), 'circuitBack');
+  assert.equal(r('via', {wod:'ready'}), 'wodStart'); assert.equal(r('round', {wod:'running', wodScored:true}), 'wodRound'); assert.equal(r('finito', {wod:'running', wodScored:true}), 'wodEnd');
+  assert.equal(r('più 5', {wod:'running', wodScored:true}), 'wodExtra'); assert.equal(r('più 15', {wod:'paused', wodScored:true, rest:'running'}), 'timerAdd');
+  // cronometro, finestre, nessun allenamento
+  assert.equal(r('più 10', {clock:'running'}), 'clockAdd'); assert.equal(r('annulla', {clock:'running'}), 'clockCancel'); assert.equal(r('stop', {clock:'running'}), 'clockStop');
+  assert.equal(r('salva'), 'finish'); assert.equal(r('salva', {sheet:'finish'}), 'workoutSave'); assert.equal(r('continua', {sheet:'finish'}), 'sheetClose');
+  assert.equal(r('chiudi', {sheet:'voice'}), 'sheetClose'); assert.equal(r('fatto', {workout:false}), 'noWorkout');
+  assert.equal(r('finito'), 'done'); assert.equal(r('pausa'), 'timerStart');
+});
+
+test('superset: un esercizio saltato non richiama indietro', () => {
+  const b = (g:string, ...d:boolean[]) => ({supersetGroup:g, log:d.map(done=>({done}))});
+  // saltato il primo, spunto una serie sul secondo: resto sul secondo, con il recupero
+  assert.deepEqual(supersetStep([b('A', false, false, false), b('A', true, false, false)], 1), {group:'A', next:1, rest:true});
+  // saltato a metà: 1 giro fatto insieme, poi due serie di fila sul secondo
+  assert.equal(supersetStep([b('A', true, false, false), b('A', true, true, false)], 1)!.next, 1);
+  // saltato il secondo e continuo il primo
+  assert.deepEqual(supersetStep([b('A', true, true, false), b('A', false, false, false)], 0), {group:'A', next:0, rest:true});
+  // tris con quello in mezzo saltato: si alternano gli altri due
+  assert.equal(supersetStep([b('A', true, true), b('A', false, false), b('A', true, false)], 0)!.next, 2);
+  // il giro normale resta com'era
+  assert.deepEqual(supersetStep([b('A', true, false), b('A', false, false)], 0), {group:'A', next:1, rest:false});
+  assert.deepEqual(supersetStep([b('A', true, false), b('A', true, false)], 1), {group:'A', next:0, rest:true});
+  // finito il secondo, il saltato non viene riproposto da solo
+  assert.equal(supersetStep([b('A', false, false), b('A', true, true)], 1), null);
+});

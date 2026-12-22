@@ -79,7 +79,7 @@ function StepBanner({run, sec, dist, onSkip}:any) {
     <View style={[S.barTrack,{height:8,flex:0,marginTop:8}]}><View style={[S.barFill,{height:8,width:`${Math.round(v.progress * 100)}%`,backgroundColor:color}]} /></View>
     {guided && <View style={[S.between,{marginTop:8}]}>
       <Text style={[S.body,{flex:1}]}>{v.next ? `Poi: ${v.next.label.toLowerCase()}, ${stepAmount(v.next)}` : 'Ultimo tratto'}</Text>
-      <Btn small variant="secondary" icon="play-skip-forward" text="Salta" onPress={onSkip} />
+      <Btn small variant="secondary" voice="salta" icon="play-skip-forward" text="Salta" onPress={onSkip} />
     </View>}
   </Card>;
 }
@@ -133,10 +133,12 @@ export function RunEditor({ctx}:any) {
   const change = (fn:(c:any)=>void) => setW((x:any)=>{ const c = JSON.parse(JSON.stringify(x)); fn(c); return c; });
   const secStep = (v:number, up:boolean) => { const d = up ? (v >= 300 ? 60 : v >= 60 ? 15 : 5) : (v > 300 ? 60 : v > 60 ? 15 : 5); return Math.max(5, v + (up ? d : -d)); };
   const mStep = (v:number, up:boolean) => { const d = up ? (v >= 5000 ? 1000 : v >= 1000 ? 500 : 100) : (v > 5000 ? 1000 : v > 1000 ? 500 : 100); return Math.max(100, v + (up ? d : -d)); };
-  const name = txt(w.name).trim(); const est = workoutEstimate(w); const iconBtn = (icon:any, label:string, onPress:()=>void, off = false) => <TouchableOpacity onPress={onPress} disabled={off} accessibilityLabel={label} style={[S.metricStep, off && {opacity:0.3}]}><Icon name={icon} size={18} color={icon === 'trash-outline' ? C.danger : C.text} /></TouchableOpacity>;
+  const name = txt(w.name).trim(); const est = workoutEstimate(w);
+  ctx.voiceScreen.current = {type:'runedit', save:()=>{ if (!w.blocks.length || !saveRunWorkout({...w, name: name || 'Il mio allenamento'})) return false; setSheet(null); return true; }};
+  const iconBtn = (icon:any, label:string, onPress:()=>void, off = false) => <TouchableOpacity onPress={onPress} disabled={off} accessibilityLabel={label} style={[S.metricStep, off && {opacity:0.3}]}><Icon name={icon} size={18} color={icon === 'trash-outline' ? C.danger : C.text} /></TouchableOpacity>;
   return <Sheet visible title={w.id ? 'Modifica allenamento' : 'Nuovo allenamento di corsa'} onClose={()=>setSheet(null)}
     footer={<View style={{gap:6}}><Text style={[S.muted,{textAlign:'center'}]}>circa {est.min} min · {String(est.km).replace('.', ',')} km</Text>
-      <View style={{flexDirection:'row',gap:8}}>{!!w.id && <Btn variant="danger" icon="trash-outline" onPress={()=>deleteRunWorkout(w)} />}<Btn flex icon="save-outline" text="Salva" disabled={!w.blocks.length} onPress={()=>{ if (saveRunWorkout({...w, name: name || 'Il mio allenamento'})) setSheet(null); }} /></View></View>}>
+      <View style={{flexDirection:'row',gap:8}}>{!!w.id && <Btn variant="danger" icon="trash-outline" onPress={()=>deleteRunWorkout(w)} />}<Btn flex voice="salva" icon="save-outline" text="Salva" disabled={!w.blocks.length} onPress={()=>{ if (saveRunWorkout({...w, name: name || 'Il mio allenamento'})) setSheet(null); }} /></View></View>}>
     <Field label="Nome" value={w.name} placeholder="Es. 6 × 800 m del martedì" onChange={(v:string)=>change(c=>{ c.name = v; })} />
     <Field label="Nota" value={w.info || ''} onChange={(v:string)=>change(c=>{ c.info = v; })} />
     {w.blocks.map((b:any, bi:number)=><View key={bi} style={[S.targetBox,{marginTop:12}]}>
@@ -199,8 +201,8 @@ export function renderRun(ctx:any):any {
         {!!sig && !lost && !paused && <Text style={[S.tiny,{textAlign:'center',marginTop:6}]}>GPS {sig.acc <= 10 ? 'buono' : sig.acc <= 25 ? 'discreto' : 'debole'} (±{sig.acc} m)</Text>}
         {activeRun.foregroundOnly && <Text style={[S.tiny,{textAlign:'center',marginTop:6,color:C.warnText}]}>GPS solo con l’app aperta: lascia lo schermo acceso.</Text>}
         <View style={S.rowNoWrap}>
-          {paused ? <Btn flex icon="play" text="Riprendi" onPress={resumeRun} /> : <Btn flex variant="secondary" icon="pause" text="Pausa" onPress={pauseRun} />}
-          <Btn flex variant={paused ? 'secondary' : 'danger'} icon="flag" text="Fine" onPress={finishRun} />
+          {paused ? <Btn flex voice="riprendi" icon="play" text="Riprendi" onPress={resumeRun} /> : <Btn flex variant="secondary" voice="pausa" icon="pause" text="Pausa" onPress={pauseRun} />}
+          <Btn flex voice={paused ? 'salva corsa' : 'fine corsa'} variant="secondary" icon="flag" text="Fine" onPress={finishRun} />
         </View>
         <RouteMap route={pts} />
         <Splits splits={kmSplits(pts)} />
@@ -213,7 +215,7 @@ export function renderRun(ctx:any):any {
       <Text style={S.heroKicker}>{goal ? `Obiettivo ${goal} km a settimana` : 'Corsa all’aperto'}</Text>
       <Text style={S.heroTitle}>{st.weekKm || goal ? `${String(st.weekKm).replace('.', ',')}${goal ? ` di ${goal}` : ''} km questa settimana` : 'Pronto a correre?'}</Text>
       <Text style={S.heroSub}>{runPlan.kind === 'workout' ? describeWorkout(runPlan.workout) : 'La voce ti dice tempo e passo a ogni km.'}</Text>
-      <TouchableOpacity style={S.heroBtn} onPress={()=>startRun(runPlan)}><Icon name="play" color={C.accent} size={20} /><Text style={[S.heroBtnText,{flexShrink:1}]} numberOfLines={2}>{runPlan.kind === 'free' && !runPlan.paceSec ? 'Inizia corsa' : `Inizia: ${runPlanLabel(runPlan)}`}</Text></TouchableOpacity>
+      <TouchableOpacity style={S.heroBtn} onPress={()=>startRun(runPlan)}><Icon name="play" color={C.voice} size={20} /><Text style={[S.heroBtnText,{flexShrink:1}]} numberOfLines={2}>{runPlan.kind === 'free' && !runPlan.paceSec ? 'Inizia corsa' : `Inizia: ${runPlanLabel(runPlan)}`}</Text></TouchableOpacity>
     </View>
     <PlanPicker ctx={ctx} />
     {renderRunStats(ctx)}

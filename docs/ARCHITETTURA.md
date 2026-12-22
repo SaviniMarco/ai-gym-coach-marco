@@ -20,7 +20,7 @@ src/charts.tsx       Grafici a linea (react-native-svg)
 src/screens/trends.tsx, body.tsx  Progressi → Grafici e Corpo
 src/voice.ts         Indicazioni vocali; il parser dei comandi è parseVoiceCommand in logic.ts
 src/useVoiceControl.ts  Microfono in allenamento: accensione automatica, ripresa dagli errori
-src/voicecontrol.ts  Comando, chiacchiera o eco? Quando riprovare? (puro, testato)
+src/voicecontrol.ts  pickCommand (frase → comando) e resolveCommand (stesso comando, effetto diverso secondo la schermata). Un pulsante comandabile a voce usa `voice="frase"` e C.voice
 src/headset.ts       Ponte verso modules/headset-voice (Kotlin): auricolari, servizio microfono, voce
 src/data.ts          Costanti: versione, impostazioni di default, brief ChatGPT, libreria esercizi di base
 src/logic.ts         Logica pura (nessun import React): normalizzazione JSON, serie, record, date, migrazione dati
