@@ -11,7 +11,6 @@ const WORDS = ['coach','avanti','salta','indietro','fatto','chili','ripetizioni'
 const CAN_STREAM = Platform.OS === 'android' && Number(Platform.Version) >= 33;
 const START_TIMEOUT = 10000;
 const SILENT_TIMEOUT = 20000;
-const ONE_PHRASE_TIMEOUT = 12000;
 
 const SOFT = ['no-speech','speech-timeout','aborted']; // interruzioni normali, non guasti
 
@@ -34,11 +33,10 @@ export function useVoiceControl(options:Options) {
   const opt = useRef(options); opt.current = options;
   const headsetRef = useRef(headset); headsetRef.current = headset;
   const wanted = useRef(false);        // il microfono deve stare acceso
-  const always = useRef(false);        // ascolto continuo (false: una frase sola)
   const mutedByUser = useRef(false);   // spento a mano: non si riaccende da solo in questo allenamento
   const ready = useRef(false);         // permesso concesso
   const running = useRef(false);
-  const wasAuto = useRef(false);
+  const heard = useRef(false);         // da quando è acceso ha funzionato almeno una volta
   const session = useRef(false);
   const startedAt = useRef(0);
   const signalAt = useRef(0);          // ultimo segno di vita del riconoscimento
@@ -53,6 +51,8 @@ export function useVoiceControl(options:Options) {
   function begin() {
     retryAt.current = 0;
     if (!wanted.current || running.current) return;
+    // fuori dall'allenamento, con l'app non in vista, il microfono aspetta: riparte quando si torna nell'app
+    if (!session.current && AppState.currentState !== 'active') { retryAt.current = Date.now(); return; }
     const useHeadset = opt.current.mic !== 'telefono' && headsetRef.current.connected;
     const routed = setHeadsetRoute(useHeadset);
     setUsingHeadset(routed);
@@ -68,11 +68,10 @@ export function useVoiceControl(options:Options) {
   /** Riprova più tardi. setTimeout basta con l'app aperta; a schermo spento ci pensa onTick. */
   function plan() {
     if (!wanted.current) return;
-    if (!always.current) return release();
     // il riconoscimento sul telefono non è pronto (italiano non scaricato): si torna a quello in rete
     const offlineFailed = offline.current && !!lastError.current && !SOFT.includes(lastError.current);
     if (offlineFailed) { offline.current = false; lastError.current = 'network'; fails.current = Math.max(3, fails.current); }
-    const r = retryPlan(lastError.current, fails.current);
+    const r = retryPlan(lastError.current, fails.current, heard.current);
     if (r.notice === 'network') say('Rete assente: i comandi vocali tornano appena c’è campo', true, true);
     if (r.giveUp) {
       mutedByUser.current = true; release();
@@ -93,7 +92,6 @@ export function useVoiceControl(options:Options) {
     if (!wanted.current) return;
     const now = Date.now();
     if (!running.current) { if (retryAt.current && now >= retryAt.current) begin(); return; }
-    if (!always.current && now - startedAt.current > ONE_PHRASE_TIMEOUT) return release();
     // il microfono può morire in silenzio (cambio auricolari, telefonata): se tace troppo si riparte
     const stuck = hasLevels.current ? now - signalAt.current > SILENT_TIMEOUT : signalAt.current === startedAt.current && now - startedAt.current > START_TIMEOUT;
     if (stuck) restart();
@@ -112,9 +110,15 @@ export function useVoiceControl(options:Options) {
     setHeadsetRoute(false); setUsingHeadset(false); setPartial(''); setStatus('off');
   }
 
-  async function turnOn(continuous:boolean) {
+  /** Libera il microfono senza spegnere i comandi: si riaccende da solo tornando nell'app. */
+  function suspend() {
+    if (running.current) { lastError.current = 'aborted'; try { ExpoSpeechRecognitionModule.abort(); } catch { running.current = false; } }
+    retryAt.current = Date.now(); setHeadsetRoute(false); setUsingHeadset(false); setPartial('');
+  }
+
+  async function turnOn() {
     if (wanted.current) return;
-    wanted.current = true; ready.current = false; always.current = continuous; fails.current = 0;
+    wanted.current = true; ready.current = false; heard.current = false; fails.current = 0;
     setStatus('starting');
     let granted = false;
     try { granted = (await ExpoSpeechRecognitionModule.requestPermissionsAsync()).granted; } catch {}
@@ -124,7 +128,7 @@ export function useVoiceControl(options:Options) {
       return Alert.alert('Microfono non autorizzato', 'Per i comandi vocali consenti il microfono nelle impostazioni Android dell’app.');
     }
     ready.current = true;
-    if (continuous && !session.current) session.current = startSession();
+    if (opt.current.active && !session.current) session.current = startSession();
     begin();
   }
 
@@ -132,29 +136,26 @@ export function useVoiceControl(options:Options) {
   function turnOff() { mutedByUser.current = true; release(); endSession(); }
   function toggle() {
     if (wanted.current) return turnOff();
-    // fuori dall'allenamento il microfono sente una frase e si spegne
-    mutedByUser.current = false; turnOn(opt.current.active && opt.current.mode !== 'mai');
+    mutedByUser.current = false; turnOn();
   }
 
   useSpeechRecognitionEvent('start', () => {
     signalAt.current = Date.now() + 1;
     if (!wanted.current) return;
     setStatus('on');
-    if (always.current && !greeted.current) {
+    if (opt.current.active && !greeted.current) {
       greeted.current = true;
       say(isRouted() ? 'Ti ascolto dagli auricolari' : 'Ti ascolto dal microfono del telefono', true, true);
     }
   });
-  useSpeechRecognitionEvent('volumechange', () => { hasLevels.current = true; signalAt.current = Date.now(); });
+  useSpeechRecognitionEvent('volumechange', () => { hasLevels.current = true; heard.current = true; signalAt.current = Date.now(); });
   useSpeechRecognitionEvent('result', (ev:any) => {
     signalAt.current = Date.now();
     if (!wanted.current) return;
     const alternatives = (Array.isArray(ev?.results) ? ev.results : []).map((r:any)=>String(r?.transcript || ''));
     if (ev?.isFinal === false) { if (!speakingText()) setPartial(alternatives[0] || ''); return; }
-    fails.current = 0; setPartial(''); setStatus('on');
-    const info = {always:always.current, speaking:speakingText(), headset:isRouted()};
-    if (!always.current) release(); // una frase sola: sentita, il microfono si spegne
-    opt.current.onHeard(alternatives, info);
+    fails.current = 0; heard.current = true; setPartial(''); setStatus('on');
+    opt.current.onHeard(alternatives, {always:true, speaking:speakingText(), headset:isRouted()});
   });
   useSpeechRecognitionEvent('error', (ev:any) => {
     const code = String(ev?.error || 'unknown');
@@ -176,33 +177,38 @@ export function useVoiceControl(options:Options) {
     headsetRef.current = h; setHeadset(h);
   }), []);
 
-  // accensione e spegnimento da soli: allenamento, auricolari, impostazioni
+  // Si accende da solo in allenamento (secondo le impostazioni). Una volta acceso resta acceso finché non lo si spegne a mano:
+  // fine allenamento, auricolari scollegati ed errori non lo spengono.
   const auto = options.active && shouldListen(options.mode, headset.connected);
+  const audioKey = `${headset.connected}|${headset.name}|${options.mic}`;
+  const lastAudio = useRef(audioKey); const lastMode = useRef(options.mode);
   useEffect(() => {
-    if (!options.active) { mutedByUser.current = false; wasAuto.current = false; greeted.current = false; if (wanted.current) release(); endSession(); return; }
-    if (auto) {
-      if (!wanted.current) { if (!mutedByUser.current) turnOn(true); }
-      else restart(); // auricolari o microfono cambiati: si riparte da quello giusto
-    } else if (wanted.current && wasAuto.current) {
-      release(); greeted.current = false;
-      if (options.mode === 'auricolari') say('Auricolari scollegati, microfono spento', true, true);
-    }
-    wasAuto.current = auto;
-  }, [options.active, options.mode, auto, headset.connected, headset.name, options.mic]);
+    const audioChanged = lastAudio.current !== audioKey; const modeChanged = lastMode.current !== options.mode;
+    lastAudio.current = audioKey; lastMode.current = options.mode;
+    if (!options.active) { mutedByUser.current = false; greeted.current = false; endSession(); if (wanted.current && AppState.currentState !== 'active') suspend(); }
+    else if (!wanted.current) { if (auto && !mutedByUser.current) turnOn(); return; }
+    else if (modeChanged && options.mode === 'mai') return release(); // scelto adesso nelle impostazioni
+    else if (ready.current && !session.current) session.current = startSession();
+    if (!wanted.current || !audioChanged) return;
+    if (!headset.connected && usingHeadset) say('Auricolari scollegati, ti ascolto dal microfono del telefono', true, true);
+    restart(); // si riparte dal microfono giusto
+  }, [options.active, options.mode, auto, audioKey]);
 
   // con l'app aperta il controllo usa un timer normale, a schermo spento il servizio nativo
-  const watching = options.active || status !== 'off'; // anche una frase sola, fuori dall'allenamento, ha un tempo massimo
+  const watching = options.active || status !== 'off';
   useEffect(() => { if (!watching) return; const id = setInterval(check, 2000); return () => clearInterval(id); }, [watching]);
   useEffect(() => onTick(() => { if (AppState.currentState === 'active') return; check(); opt.current.onBackgroundTick(); }), []);
   // tornati nell'app: se Android aveva negato l'ascolto a schermo spento, si riavvia il servizio
   useEffect(() => {
     const sub = AppState.addEventListener('change', st => {
-      if (st !== 'active' || !wanted.current) return;
-      if (always.current && !session.current) session.current = startSession();
+      if (!wanted.current || !ready.current) return;
+      if (st === 'background' && !session.current) return suspend();
+      if (st !== 'active') return;
+      if (opt.current.active) session.current = startSession();
       check();
     });
     return () => sub.remove();
   }, []);
 
-  return {listening: status !== 'off', status, headset, usingHeadset, partial, toggle, turnOff, always: always.current};
+  return {listening: status !== 'off', status, headset, usingHeadset, partial, toggle, turnOff};
 }

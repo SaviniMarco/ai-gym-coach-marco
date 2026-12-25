@@ -47,10 +47,10 @@ export function pickCommand(alternatives:string[], opts:{always?:boolean, speaki
 
 export type Retry = {waitMs:number, giveUp:boolean, notice:'' | 'network' | 'permission' | 'unavailable'};
 
-/** Cosa fare quando l'ascolto si interrompe. fails: errori di fila senza aver sentito nulla in mezzo. */
-export function retryPlan(code:string, fails:number):Retry {
+/** Cosa fare quando l'ascolto si interrompe. fails: errori di fila senza aver sentito nulla in mezzo. worked: prima funzionava, quindi si riprova sempre. */
+export function retryPlan(code:string, fails:number, worked = false):Retry {
   if (code === 'not-allowed') return {waitMs:0, giveUp:true, notice:'permission'};
-  if (code === 'service-not-allowed' || code === 'language-not-supported') return {waitMs:3000, giveUp:fails >= 3, notice:fails >= 3 ? 'unavailable' : ''};
+  if (code === 'service-not-allowed' || code === 'language-not-supported') return worked ? {waitMs:fails >= 3 ? 10000 : 3000, giveUp:false, notice:''} : {waitMs:3000, giveUp:fails >= 3, notice:fails >= 3 ? 'unavailable' : ''};
   if (!code || code === 'no-speech' || code === 'speech-timeout' || code === 'aborted') return {waitMs:300, giveUp:false, notice:''};
   const waitMs = [600, 2000, 5000, 10000, 20000][Math.min(Math.max(fails, 1), 5) - 1];
   return {waitMs, giveUp:false, notice:code === 'network' && fails === 2 ? 'network' : ''};

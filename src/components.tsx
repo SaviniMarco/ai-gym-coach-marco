@@ -88,7 +88,7 @@ export function Warn({text, icon='alert-circle'}:any) {
 /** Stato del microfono e ultima frase sentita, con l'esito: verde capita, rosso non capita. */
 export function VoiceBanner({voice, last, onPress}:any) {
   const mic = voice.usingHeadset ? `dagli auricolari${voice.headset.name ? ` · ${voice.headset.name}` : ''}` : 'dal microfono del telefono';
-  const state = voice.status === 'on' ? (voice.always ? `Ti ascolto ${mic}` : `Parla ora, ti sento ${mic}`) : voice.status === 'starting' ? 'Accendo il microfono…' : voice.status === 'retry' ? 'Microfono interrotto, riprovo da solo…' : 'Microfono spento';
+  const state = voice.status === 'on' ? `Ti ascolto ${mic}` : voice.status === 'starting' ? 'Accendo il microfono…' : voice.status === 'retry' ? 'Microfono interrotto, riprovo da solo…' : 'Microfono spento';
   const color = voice.status === 'on' ? C.voice : voice.status === 'off' ? C.faint : C.warnText;
   const outcome = last ? (last.ok === true ? C.accent : last.ok === false ? C.danger : C.faint) : C.faint;
   return <TouchableOpacity onPress={onPress} accessibilityLabel="Stato del microfono e comandi vocali" style={[S.warn,{backgroundColor:voice.status === 'on' ? C.voiceDim : C.surface,borderColor:color,marginTop:0}]}>

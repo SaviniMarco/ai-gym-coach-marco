@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.26.1 — 2026-12-25
+- **Corretto: il microfono dei comandi vocali si spegneva da solo.** Una volta acceso resta acceso, in tutte le schermate, finché non lo spegni tu. Prima si spegneva dopo una frase o 12 secondi fuori dall'allenamento, a fine allenamento, quando gli auricolari si scollegavano (ora passa al microfono del telefono) e dopo tre errori di fila del servizio vocale.
+- Fuori dall'allenamento, se esci dall'app il microfono si mette in attesa e riprende quando rientri.
+
 ## v0.26.0 — 2026-12-22
 **Comandi vocali in ogni schermata**
 - **Un colore solo per tutto ciò che si comanda a voce**, uguale in palestra, CrossFit e corsa e diverso dai colori principali scelti in Aspetto. Se la frase è diversa dal testo del pulsante, è scritta sotto.

@@ -974,3 +974,9 @@ test('superset: un esercizio saltato non richiama indietro', () => {
   // finito il secondo, il saltato non viene riproposto da solo
   assert.equal(supersetStep([b('A', false, false), b('A', true, true)], 1), null);
 });
+
+test('microfono: se funzionava non si arrende mai, tranne senza permesso', () => {
+  for (const code of ['service-not-allowed','language-not-supported','network','busy','client','audio-capture','no-speech','']) assert.equal(retryPlan(code, 50, true).giveUp, false, code);
+  assert.equal(retryPlan('service-not-allowed', 3, false).giveUp, true);
+  assert.equal(retryPlan('not-allowed', 1, true).giveUp, true);
+});

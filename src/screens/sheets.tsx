@@ -231,7 +231,7 @@ export function renderSheets(ctx:any, ...args:any[]):any {
           <Text style={S.sectionSub}>Ultime frasi sentite</Text>
           {voiceLog.slice(1).map((v:any)=><Text key={v.at} style={S.body}>{v.ok === true ? '✓' : v.ok === false ? '✗' : '–'} “{v.text}” <Text style={S.muted}>{v.outcome}</Text></Text>)}
         </View>}
-        <Text style={[S.muted,{marginTop:10}]}>Con gli auricolari collegati l’ascolto parte da solo quando inizi un allenamento o una corsa e resta acceso; nelle altre schermate tocca il microfono e di’ una frase. Frasi corte: le conversazioni vengono ignorate. Quando e come ascolta si sceglie in Altro → Impostazioni allenamento.</Text>
+        <Text style={[S.muted,{marginTop:10}]}>Con gli auricolari collegati l’ascolto parte da solo quando inizi un allenamento o una corsa ; nelle altre schermate tocca il microfono. Una volta acceso resta acceso finché non lo spegni tu. Fuori dall’allenamento, se esci dall’app si mette in attesa e riprende quando rientri. Frasi corte: le conversazioni vengono ignorate. Quando e come ascolta si sceglie in Altro → Impostazioni allenamento.</Text>
         {voiceHelp.map((g:any)=><View key={g.title} style={{marginTop:10}}>
           <Text style={S.sectionSub}>{g.title}</Text>
           {g.items.map((it:any)=><Text key={it[0]} style={S.body}>• <Text style={S.accentText}>“{it[0]}”</Text> {it[1]}</Text>)}
