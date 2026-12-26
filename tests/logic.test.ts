@@ -980,3 +980,26 @@ test('microfono: se funzionava non si arrende mai, tranne senza permesso', () =>
   assert.equal(retryPlan('service-not-allowed', 3, false).giveUp, true);
   assert.equal(retryPlan('not-allowed', 1, true).giveUp, true);
 });
+
+import { PhraseTracker } from '../src/voicecontrol.ts';
+test('frasi provvisorie: "fatto" parte senza aspettare la conferma, una volta sola', () => {
+  const run = (steps:[number, string, boolean?][], end = 10000) => { // [ms, testo, definitivo]
+    const t = new PhraseTracker(); const out:string[] = []; let k = 0;
+    for (let now = 0; now <= end; now += 100) {
+      while (k < steps.length && steps[k][0] <= now) { const [, text, fin] = steps[k++]; if (fin) out.push(...t.final([text]).list); else t.partial(text, now); }
+      const d = t.due(now); if (d) out.push(d.text);
+    }
+    return out;
+  };
+  assert.deepEqual(run([[0, 'fatto']]), ['fatto'], 'mai dichiarata definitiva');
+  assert.deepEqual(run([[0, 'fatto'], [3000, 'Fatto', true]]), ['fatto'], 'la conferma in ritardo non segna un’altra serie');
+  assert.deepEqual(run([[0, 'fatto'], [300, 'fatto', true], [2000, 'fatto', true]]), ['fatto', 'fatto'], 'due frasi distinte');
+  assert.deepEqual(run([[0, '60'], [500, '60 chili'], [1500, '60 chili per 8']]), ['60 chili per 8']);
+  assert.deepEqual(run([[0, 'fatto'], [1500, 'fatto 12']]), ['fatto', 'correggi fatto 12']);
+  assert.deepEqual(parseVoiceCommand('correggi fatto 12'), {type:'fix', reps:12});
+  assert.deepEqual(run([[0, 'fatto'], [3000, 'fatto quanto manca']]), ['fatto', 'quanto manca']);
+  assert.deepEqual(run([[0, 'fatto'], [2000, 'ho fatto', true]]), ['fatto'], 'riscritta dal telefono');
+  assert.deepEqual(run([[0, 'che bella giornata'], [4000, 'che bella giornata fatto']]), ['che bella giornata', 'fatto'], 'dopo una chiacchiera');
+  ['segna','spunta','ho fatto','fatti','patto','atto','Gatto','fato','fat','è fatto','serie fatta','serie completata'].forEach(x=>assert.equal(parseVoiceCommand(x).type, 'done', x));
+  ['fa','tutto','salto','letto','basta','un patto chiaro','fritto'].forEach(x=>assert.notEqual(parseVoiceCommand(x).type, 'done', x));
+});

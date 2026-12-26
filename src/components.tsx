@@ -408,7 +408,7 @@ export function RestBar({seconds, finished, onAdd, onSkip, onOpen, next}:any) {
       <View style={finished && {backgroundColor:C.bg, borderRadius:22}}><MicButton size={44} /></View>
     </View>
     {!!next && <Text style={[S.restLabel, {fontSize:13}, finished && {color:C.accentInk}]} numberOfLines={1}>Poi: {next}</Text>}
-    <Text style={[S.restLabel, {color:finished ? C.accentInk : C.voice}]} numberOfLines={1}>{finished ? 'Di’ “ok” oppure “fatto”' : 'Di’ “salta”, “più 15”, “meno 15”, “quanto manca”'}</Text>
+    <Text style={[S.restLabel, {color:finished ? C.accentInk : C.voice}]} numberOfLines={1}>{finished ? 'Di’ “ok” oppure “fatto”' : 'Di’ “fatto”, “salta”, “più 15”, “quanto manca”'}</Text>
   </TouchableOpacity>;
 }
 
@@ -491,7 +491,8 @@ export function SetTable({mode, log, prevText, showRpe, onUpdate, onToggle, onCy
           <Icon name={timerSet===i ? 'stop' : 'play'} size={22} color={timerSet===i ? C.accentInk : i === pending ? C.voice : C.accent} />
         </TouchableOpacity>}
         <TouchableOpacity onPress={()=>onToggle(i)} style={[S.checkBtn, i === pending && spoken, x.done && S.checkBtnDone]} accessibilityLabel="Serie fatta">
-          <Icon name="checkmark" size={24} color={x.done ? C.accentInk : i === pending ? C.voice : C.muted} />
+          <Icon name="checkmark" size={i === pending ? 20 : 24} color={x.done ? C.accentInk : i === pending ? C.voice : C.muted} />
+          {i === pending && !x.done && <Text style={{fontSize:10,fontWeight:'800',color:C.voice,marginTop:-3}}>“fatto”</Text>}
         </TouchableOpacity>
       </View>;
     })}

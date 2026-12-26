@@ -91,7 +91,6 @@ export function renderLive(ctx:any, ...args:any[]):any {
         <View><Text style={S.liveStatBig}>{stats.volume}</Text><Text style={S.liveStatLabel}>kg volume</Text></View>
       </View>
   
-      {(voice.listening || voiceLog.length > 0) && <VoiceBanner voice={voice} last={voiceLog[0]} onPress={()=>setSheet({type:'voice'})} />}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginBottom:10}} keyboardShouldPersistTaps="handled">
         {activeWorkout.blocks.map((b:any,i:number)=>{ const all = toArray(b.log).length && toArray(b.log).every((x:any)=>x.done);
           return <TouchableOpacity key={b.id+'-'+i} onPress={()=>goToExercise(i)} style={[S.jump, {borderColor:C.voice}, i===currentIndex && S.jumpActive]}>

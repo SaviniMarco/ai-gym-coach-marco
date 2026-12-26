@@ -227,6 +227,7 @@ export function renderSheets(ctx:any, ...args:any[]):any {
       return <Sheet visible title="Comandi vocali" onClose={()=>setSheet(null)}>
         <View style={[S.warn,{marginTop:0,marginBottom:10,backgroundColor:C.voiceDim,borderColor:C.voice}]}><Icon name="mic" color={C.voice} /><Text style={[S.warnText,{color:C.voice}]}>Tutto quello che ha questo colore si comanda anche a voce. Sotto al pulsante c’è la frase, se è diversa dal testo.</Text></View>
         <Btn small variant={voice.listening ? 'secondary' : 'primary'} icon={voice.listening ? 'mic-off-outline' : 'mic-outline'} text={voice.listening ? 'Spegni il microfono' : 'Accendi il microfono'} onPress={voice.toggle} />
+        <Text style={[S.tiny,{marginTop:8}]}>Stato: {voice.details()}</Text>
         {voiceLog.length > 1 && <View style={{marginTop:10}}>
           <Text style={S.sectionSub}>Ultime frasi sentite</Text>
           {voiceLog.slice(1).map((v:any)=><Text key={v.at} style={S.body}>{v.ok === true ? '✓' : v.ok === false ? '✗' : '–'} “{v.text}” <Text style={S.muted}>{v.outcome}</Text></Text>)}

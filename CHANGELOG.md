@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.26.2 — 2026-12-26
+- **"Fatto" e gli altri comandi non aspettano più la conferma del telefono:** con musica e rumore il riconoscimento può non dichiarare mai finita la frase, e il comando restava ignorato. Ora parte appena il testo smette di cambiare. Se poi arrivano i numeri ("fatto … 12") la serie viene corretta, non segnata due volte.
+- Se il servizio vocale del telefono resta muto, l'app passa da sola a quello di Google o a un altro modo di ascolto.
+- "Fatto" da solo vale anche se il telefono lo trascrive con una lettera sbagliata (patto, atto, fato). Valgono anche "serie fatta", "segna" e "spunta".
+- "Fatto" scritto sotto la spunta della serie da fare.
+- La riga con la frase sentita e l'esito resta fissa in alto in allenamento: prima spariva scorrendo la pagina.
+- In Comandi vocali c'è lo stato del microfono: servizio, modo, livello, ultimo errore.
+
 ## v0.26.1 — 2026-12-25
 - **Corretto: il microfono dei comandi vocali si spegneva da solo.** Una volta acceso resta acceso, in tutte le schermate, finché non lo spegni tu. Prima si spegneva dopo una frase o 12 secondi fuori dall'allenamento, a fine allenamento, quando gli auricolari si scollegavano (ora passa al microfono del telefono) e dopo tre errori di fila del servizio vocale.
 - Fuori dall'allenamento, se esci dall'app il microfono si mette in attesa e riprende quando rientri.

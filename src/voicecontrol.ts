@@ -133,3 +133,57 @@ export function resolveCommand(cmd:VoiceCommand, s:Scene):Resolved {
   if (['start','pause','resume','ok','round','extra'].includes(t)) return act('');
   return same;
 }
+
+// ---------- Frasi dal riconoscimento continuo ----------
+// In palestra, con musica e voci, il telefono può tardare molto a dichiarare "definitiva" una frase, o non farlo mai:
+// una parola come "fatto" resta un testo provvisorio. Qui la si usa appena smette di cambiare, una volta sola.
+const QUICK_MS = 700;    // comando completo ("fatto", "avanti")
+const VALUES_MS = 1500;  // con numeri o non ancora chiaro: può arrivare il resto ("60 chili … per 8")
+const VALUE_TAIL = /^(\d|per\b|x\b|chil|kg\b|ripetizion|minut|second)/;
+
+export class PhraseTracker {
+  private used = '';          // parte del testo provvisorio già trattata
+  private lastType = '';
+  private text = ''; private at = 0; private spoken = '';
+
+  /** Testo non ancora trattato. Dopo "fatto", "12" completa la serie appena segnata: diventa una correzione. */
+  private rest(raw:string) {
+    const t = normalizeSpoken(raw);
+    if (!this.used) return t;
+    if (t === this.used) return '';
+    if (t.startsWith(this.used + ' ')) {
+      const tail = t.slice(this.used.length + 1);
+      return this.lastType === 'done' && VALUE_TAIL.test(tail) ? `correggi ${t}` : tail;
+    }
+    // il telefono ha riscritto la frase già usata: conta solo se adesso è un comando diverso
+    const type = pickCommand([t], {always:true}).cmd.type;
+    return type === 'unknown' || type === this.lastType ? '' : t;
+  }
+  partial(raw:string, now:number, spoken = '') {
+    const r = this.rest(raw); if (spoken) this.spoken = spoken;
+    if (r !== this.text) { this.text = r; this.at = now; }
+    this.raw = raw;
+  }
+  private raw = '';
+  /** Millisecondi da aspettare prima di riprovare due(); -1 se non c'è niente in sospeso. */
+  waitMs(now:number) {
+    if (!this.text) return -1;
+    const cmd = pickCommand([this.text], {always:true}).cmd as any;
+    const open = cmd.type === 'unknown' || cmd.weightKg != null || cmd.reps != null || cmd.durationSec != null || /\d$/.test(this.text);
+    return Math.max(0, this.at + (open ? VALUES_MS : QUICK_MS) - now);
+  }
+  /** Frase pronta, se il testo provvisorio è fermo da abbastanza (o subito, con force). */
+  due(now:number, force = false):{text:string, spoken:string} | null {
+    if (!this.text || (!force && this.waitMs(now) > 0)) return null;
+    const out = {text:this.text, spoken:this.spoken};
+    this.use(this.raw, out.text); return out;
+  }
+  private use(raw:string, text:string) { const type = pickCommand([text], {always:true}).cmd.type; this.lastType = type === 'fix' && this.lastType === 'done' ? 'done' : type; this.used = normalizeSpoken(raw); this.text = ''; this.spoken = ''; }
+  /** Frase definitiva: torna le alternative ancora da trattare. Poi si ricomincia da capo. */
+  final(list:string[]):{list:string[], spoken:string} {
+    const spoken = this.spoken; const first = this.rest(list[0] || '');
+    const out = !this.used ? list : first ? [first] : [];
+    this.reset(); return {list:out, spoken};
+  }
+  reset() { this.used = ''; this.lastType = ''; this.text = ''; this.raw = ''; this.spoken = ''; }
+}

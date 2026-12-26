@@ -1137,6 +1137,14 @@ function spokenValues(t:string):{weightKg?:number, reps?:number, durationSec?:nu
   return out;
 }
 
+/** "fatto" è una parola corta e il telefono la scrive spesso male: da sola vale anche se cambia una lettera (patto, atto, fato, fatti). */
+function soundsDone(t:string) {
+  const w = t.replace(/^(ho|o|e|a) /, ''); if (w === 'fatto fatto' || ['fat','facto','fatto tutto','completa','serie completa'].includes(w)) return true;
+  if (w.includes(' ') || w.length < 4 || w.length > 6) return false;
+  const a = 'fatto'; let i = 0; while (i < a.length && a[i] === w[i]) i++;
+  return a.slice(i + 1) === w.slice(i + 1) || a.slice(i + 1) === w.slice(i) || a.slice(i) === w.slice(i + 1);
+}
+
 export function parseVoiceCommand(raw:string):VoiceCommand {
   const t = normalizeSpoken(raw);
   const has = (re:RegExp) => re.test(t);
@@ -1184,7 +1192,7 @@ export function parseVoiceCommand(raw:string):VoiceCommand {
   // serie
   if (has(/\b(aggiungi|metti)\b.*\bserie\b/)) return {type:'addSet'};
   if (has(/\b(togli|rimuovi|elimina)\b.*\bserie\b/)) return {type:'removeSet'};
-  if (has(/\b(fatto|fatta|fatte|finito|finita|completat[ao]|serie ok|ok serie|registra|segna)\b/) || has(/\d+(\.\d+)? (chili|chilo|kg|kili)\b/) || has(/\d+ (ripetizioni|ripetizione|rip|reps)\b/) || has(/^\d+(\.\d+)? ?(per|x) ?\d+$/)) {
+  if (has(/\b(fatto|fatta|fatte|finito|finita|completat[ao]|serie ok|ok serie|registra|segna|spunta|flagga)\b/) || soundsDone(t) || has(/\d+(\.\d+)? (chili|chilo|kg|kili)\b/) || has(/\d+ (ripetizioni|ripetizione|rip|reps)\b/) || has(/^\d+(\.\d+)? ?(per|x) ?\d+$/)) {
     return {type:'done', ...spokenValues(t)};
   }
   // navigazione
@@ -1202,7 +1210,7 @@ export function parseVoiceCommand(raw:string):VoiceCommand {
 export const VOICE_HELP = [
   {title:'In ogni schermata', items:[['apri schede / progressi / corsa / WOD…', 'va a quella sezione'], ['inizia palestra / CrossFit / corsa', 'fa partire l’allenamento'], ['inizia', 'fa partire quello che è pronto sullo schermo'], ['pausa / riprendi', 'corsa, WOD, circuito, cronometro'], ['chiudi', 'chiude la finestra aperta']]},
   {title:'Esercizi', items:[['avanti / prossimo', 'esercizio successivo (torna ai saltati)'], ['salta esercizio', 'passa oltre'], ['indietro', 'esercizio precedente'], ['esercizio 3', 'va al numero 3'], ['alternative / opzioni / come si fa', 'apre quella parte']]},
-  {title:'Serie', items:[['fatto', 'segna la serie con i valori proposti'], ['60 chili per 8', 'segna la serie con peso e ripetizioni'], ['fatto 10', 'segna la serie con 10 ripetizioni'], ['più 5 chili / meno 5 chili', 'cambia il peso delle serie da fare'], ['usa suggerito', 'mette il peso suggerito'], ['annulla', 'toglie l’ultima serie segnata'], ['correggi 62 chili per 8', 'riscrive l’ultima serie segnata'], ['aggiungi serie / togli serie', 'cambia il numero di serie']]},
+  {title:'Serie', items:[['fatto (o serie fatta, segna, spunta)', 'segna la serie con i valori proposti'], ['60 chili per 8', 'segna la serie con peso e ripetizioni'], ['fatto 10', 'segna la serie con 10 ripetizioni'], ['più 5 chili / meno 5 chili', 'cambia il peso delle serie da fare'], ['usa suggerito', 'mette il peso suggerito'], ['annulla', 'toglie l’ultima serie segnata'], ['correggi 62 chili per 8', 'riscrive l’ultima serie segnata'], ['aggiungi serie / togli serie', 'cambia il numero di serie']]},
   {title:'Timer', items:[['avvia timer / recupero', 'recupero previsto dalla scheda'], ['recupero 2 minuti', 'recupero di durata a scelta'], ['più 30 / meno 15', 'allunga o accorcia il recupero'], ['salta', 'durante il recupero: lo chiude'], ['ferma timer', 'chiude il recupero'], ['quanto manca', 'secondi rimasti'], ['cronometro / ferma cronometro', 'serie a tempo']]},
   {title:'WOD e circuiti', items:[['via', 'fa partire WOD o circuito'], ['round', 'segna un round (togli round per correggere)'], ['più 5', 'ripetizioni extra'], ['finito', 'ferma il WOD e salva il punteggio'], ['avanti / fatto', 'circuito: stazione successiva'], ['indietro', 'circuito: stazione precedente'], ['termina circuito', 'lo chiude con i round fatti']]},
   {title:'Corsa', items:[['pausa / riprendi', ''], ['salta', 'tratto successivo'], ['quanto manca', 'distanza, tempo, passo e fine del tratto'], ['fine corsa', 'mette in pausa e chiede conferma'], ['salva corsa', 'dopo “fine corsa”: la registra']]},

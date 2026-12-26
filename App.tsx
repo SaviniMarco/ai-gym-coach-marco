@@ -1661,7 +1661,7 @@ function Main() {
         {!!saveStatus.error && <TouchableOpacity onPress={()=>Alert.alert('Salvataggio non riuscito', `${saveStatus.error}\n\nEsporta subito un backup da Altro → Dati.`)}><Icon name="warning" color={C.danger} size={24} /></TouchableOpacity>}
         {!showLiveNav && <MicButton size={42} />}
       </View>
-      {!(tab === 'live' && activeWorkout) && !sheet && <VoiceStrip onPress={()=>setSheet({type:'voice'})} style={{paddingHorizontal:14,paddingTop:8}} />}
+      {!sheet && <VoiceStrip onPress={()=>setSheet({type:'voice'})} style={{paddingHorizontal:14,paddingTop:8}} />}
 
       <KeyboardAvoidingView style={{flex:1}} behavior="padding">
         <ScrollView ref={scrollRef} style={{flex:1}} contentContainerStyle={[S.content,{paddingBottom: (showRestBar ? 150 : 40) + (showLiveNav ? 64 : 0)}]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">

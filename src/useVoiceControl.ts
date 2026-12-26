@@ -3,14 +3,35 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, AppState, Platform } from 'react-native';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { getHeadset, isRouted, onHeadsetChange, onTick, setHeadsetRoute, startSession, stopSession, type Headset } from './headset';
-import { retryPlan, shouldListen } from './voicecontrol';
+import { PhraseTracker, retryPlan, shouldListen } from './voicecontrol';
 import { say, speakingText } from './voice';
 
-const WORDS = ['coach','avanti','salta','indietro','fatto','chili','ripetizioni','timer','recupero','cronometro','ferma','quanto manca','peso','ripeti','silenzio','aiuto','annulla','correggi','inizia','apri','pausa','riprendi','round','chiudi','salva','fine corsa','mi senti','termina allenamento'];
+const WORDS = ['fatto','serie fatta','serie completata','coach','avanti','salta','indietro','chili','ripetizioni','timer','recupero','cronometro','ferma','quanto manca','peso','ripeti','silenzio','aiuto','annulla','correggi','segna','spunta','inizia','apri','pausa','riprendi','round','chiudi','salva','fine corsa','mi senti','termina allenamento'];
 // Da Android 13 l'app passa lei l'audio del microfono al riconoscimento: ascolto senza pause, senza bip e dagli auricolari.
 const CAN_STREAM = Platform.OS === 'android' && Number(Platform.Version) >= 33;
 const START_TIMEOUT = 10000;
 const SILENT_TIMEOUT = 20000;
+
+// Prima il servizio vocale predefinito del telefono. Se resta muto (su Samsung può essere quello di Bixby, che può non accettare l'audio dall'app)
+// si passa a quello di Google e al modo classico; quello che ha funzionato si tiene.
+type Way = {service?:string, stream:boolean};
+function listenWays():Way[] {
+  let found:string[] = [];
+  if (Platform.OS === 'android') { try { found = ExpoSpeechRecognitionModule.getSpeechRecognitionServices(); } catch {} }
+  const google = ['com.google.android.tts', 'com.google.android.googlequicksearchbox'].filter(p=>found.includes(p));
+  const ways:Way[] = [];
+  if (CAN_STREAM) { ways.push({stream:true}); if (google[0]) ways.push({service:google[0], stream:true}); }
+  google.forEach(service=>ways.push({service, stream:false}));
+  ways.push({stream:false}); // servizio predefinito del telefono
+  return ways;
+}
+let ways:Way[] = [];
+let wayIndex = 0;
+let wayProven = false;
+const LOUD = 5;             // livello del microfono con qualcuno che parla
+const DEAF_LOUD = 15;       // secondi di voce senza una parola riconosciuta
+const DEAF_ENDS = 3;        // ascolti di fila finiti senza testo
+const DEAF_MS = 45000;
 
 const SOFT = ['no-speech','speech-timeout','aborted']; // interruzioni normali, non guasti
 
@@ -44,7 +65,11 @@ export function useVoiceControl(options:Options) {
   const retryAt = useRef(0);
   const fails = useRef(0);
   const lastError = useRef('');
-  const stream = useRef(CAN_STREAM);
+  const tracker = useRef(new PhraseTracker());
+  const loud = useRef(0);              // secondi di voce senza testo
+  const emptyEnds = useRef(0);
+  const gotText = useRef(false);       // l'ascolto in corso ha dato del testo
+  const level = useRef(0); const problem = useRef('');
   const offline = useRef(false);
   const greeted = useRef(false);
 
@@ -56,10 +81,12 @@ export function useVoiceControl(options:Options) {
     const useHeadset = opt.current.mic !== 'telefono' && headsetRef.current.connected;
     const routed = setHeadsetRoute(useHeadset);
     setUsingHeadset(routed);
+    if (!ways.length) ways = listenWays();
+    const way = ways[wayIndex]; tracker.current.reset(); gotText.current = false;
     running.current = true; startedAt.current = signalAt.current = Date.now(); hasLevels.current = false; lastError.current = '';
     try {
-      ExpoSpeechRecognitionModule.start({lang:'it-IT', interimResults:true, continuous:stream.current, maxAlternatives:4, contextualStrings:WORDS,
-        requiresOnDeviceRecognition:offline.current,
+      ExpoSpeechRecognitionModule.start({lang:'it-IT', interimResults:true, continuous:way.stream, maxAlternatives:4, contextualStrings:WORDS,
+        requiresOnDeviceRecognition:offline.current, ...(way.service ? {androidRecognitionServicePackage:way.service} : {}),
         volumeChangeEventOptions:{enabled:true, intervalMillis:1000},
         androidIntentOptions:{EXTRA_LANGUAGE_MODEL:'web_search'}});
     } catch { running.current = false; lastError.current = 'unknown'; fails.current += 1; plan(); }
@@ -81,8 +108,8 @@ export function useVoiceControl(options:Options) {
     }
     // due errori di fila senza rete: si passa al riconoscimento sul telefono, se c'è
     if (!offlineFailed && lastError.current === 'network' && fails.current >= 2) { try { offline.current = ExpoSpeechRecognitionModule.supportsOnDeviceRecognition(); } catch {} }
-    // il servizio vocale del telefono non accetta l'audio dall'app: si ripiega sul modo classico
-    else if (stream.current && fails.current >= 4 && lastError.current !== 'network') stream.current = false;
+    // questo modo dà solo errori: si prova il successivo
+    else if (fails.current >= 4 && lastError.current !== 'network' && !wayProven) nextWay();
     if (lastError.current && fails.current > 1) setStatus('retry');
     retryAt.current = Date.now() + r.waitMs;
     setTimeout(check, r.waitMs + 20);
@@ -91,10 +118,27 @@ export function useVoiceControl(options:Options) {
   function check() {
     if (!wanted.current) return;
     const now = Date.now();
+    flush();
+    if (deaf()) { nextWay(); if (running.current) return restart(); }
     if (!running.current) { if (retryAt.current && now >= retryAt.current) begin(); return; }
     // il microfono può morire in silenzio (cambio auricolari, telefonata): se tace troppo si riparte
     const stuck = hasLevels.current ? now - signalAt.current > SILENT_TIMEOUT : signalAt.current === startedAt.current && now - startedAt.current > START_TIMEOUT;
     if (stuck) restart();
+  }
+
+  function nextWay() { wayIndex = (wayIndex + 1) % ways.length; loud.current = 0; emptyEnds.current = 0; }
+  /** Acceso ma sordo: c'è voce e non arriva nemmeno una parola. */
+  function deaf() {
+    if (wayProven || ways.length < 2 || !ways[wayIndex]) return false;
+    if (loud.current >= DEAF_LOUD) return true;
+    return ways[wayIndex].stream && (emptyEnds.current >= DEAF_ENDS || (running.current && !gotText.current && !hasLevels.current && Date.now() - startedAt.current > DEAF_MS));
+  }
+  function hear(list:string[], spoken:string) { if (list.length) opt.current.onHeard(list, {always:true, speaking:spoken || speakingText(), headset:isRouted()}); }
+  /** Usa il testo provvisorio appena è fermo, senza aspettare che il telefono lo dichiari definitivo. */
+  function flush(force = false) {
+    if (!wanted.current) return;
+    const d = tracker.current.due(Date.now(), force); if (d) { setPartial(''); return hear([d.text], d.spoken); }
+    const w = tracker.current.waitMs(Date.now()); if (w >= 0) setTimeout(flush, w + 20);
   }
 
   function restart() {
@@ -148,24 +192,34 @@ export function useVoiceControl(options:Options) {
       say(isRouted() ? 'Ti ascolto dagli auricolari' : 'Ti ascolto dal microfono del telefono', true, true);
     }
   });
-  useSpeechRecognitionEvent('volumechange', () => { hasLevels.current = true; heard.current = true; signalAt.current = Date.now(); });
+  useSpeechRecognitionEvent('volumechange', (ev:any) => {
+    level.current = Number(ev?.value) || 0; if (level.current >= LOUD) loud.current += 1;
+    hasLevels.current = true; heard.current = true; signalAt.current = Date.now(); });
   useSpeechRecognitionEvent('result', (ev:any) => {
     signalAt.current = Date.now();
     if (!wanted.current) return;
     const alternatives = (Array.isArray(ev?.results) ? ev.results : []).map((r:any)=>String(r?.transcript || ''));
-    if (ev?.isFinal === false) { if (!speakingText()) setPartial(alternatives[0] || ''); return; }
-    fails.current = 0; heard.current = true; setPartial(''); setStatus('on');
-    opt.current.onHeard(alternatives, {always:true, speaking:speakingText(), headset:isRouted()});
+    if (alternatives.some(Boolean)) { loud.current = 0; emptyEnds.current = 0; gotText.current = true; wayProven = true; heard.current = true; fails.current = 0; }
+    if (ev?.isFinal === false) {
+      if (!speakingText()) setPartial(alternatives[0] || '');
+      tracker.current.partial(alternatives[0] || '', Date.now(), speakingText());
+      return flush();
+    }
+    setPartial(''); setStatus('on');
+    const f = tracker.current.final(alternatives); hear(f.list, f.spoken);
   });
   useSpeechRecognitionEvent('error', (ev:any) => {
     const code = String(ev?.error || 'unknown');
     if (code === 'aborted' && lastError.current) return;
-    lastError.current = code;
+    lastError.current = code; if (code !== 'aborted') problem.current = code;
     if (!SOFT.includes(code)) fails.current += 1;
   });
   useSpeechRecognitionEvent('end', () => {
     running.current = false; setPartial('');
     if (!wanted.current) return;
+    flush(true); // frase rimasta provvisoria alla fine dell'ascolto
+    if (!wanted.current) return; // era "spegni microfono"
+    if (!gotText.current) emptyEnds.current += 1;
     // sessione durata a lungo: gli errori precedenti non contano più
     if (Date.now() - startedAt.current > 30000) fails.current = lastError.current ? 1 : 0;
     plan();
@@ -210,5 +264,8 @@ export function useVoiceControl(options:Options) {
     return () => sub.remove();
   }, []);
 
-  return {listening: status !== 'off', status, headset, usingHeadset, partial, toggle, turnOff};
+  /** Per capire cosa succede sul telefono: servizio, modo, livello del microfono, ultimo errore. */
+  const details = () => { const w = ways[wayIndex]; return [w ? `${w.service?.split('.').pop() || 'predefinito'} · ${w.stream ? 'continuo' : 'classico'}` : 'mai acceso', wayProven ? 'parole ricevute' : 'nessuna parola finora', `livello ${Math.round(level.current)}`, `ultimo errore: ${problem.current || 'nessuno'}`, offline.current ? 'senza rete' : ''].filter(Boolean).join(' · '); };
+
+  return {details, listening: status !== 'off', status, headset, usingHeadset, partial, toggle, turnOff};
 }
