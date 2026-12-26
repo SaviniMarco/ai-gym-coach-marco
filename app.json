@@ -1,17 +1,41 @@
 {
   "expo": {
-    "name": "AI Gym Coach Marco",
+    "name": "Gym Coach Marco",
     "slug": "ai-gym-coach-marco",
-    "version": "0.10.0",
+    "version": "0.26.3",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
+    "backgroundColor": "#0b0c0f",
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0b0c0f"
+    },
     "android": {
       "package": "com.marcosavini.aigymcoach",
-      "versionCode": 10,
+      "versionCode": 25,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0b0c0f"
+      },
+      "softwareKeyboardLayoutMode": "resize",
       "permissions": [
         "CAMERA",
         "READ_MEDIA_IMAGES",
-        "READ_EXTERNAL_STORAGE"
+        "READ_EXTERNAL_STORAGE",
+        "POST_NOTIFICATIONS",
+        "VIBRATE",
+        "WAKE_LOCK",
+        "SCHEDULE_EXACT_ALARM",
+        "USE_EXACT_ALARM",
+        "RECORD_AUDIO",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION",
+        "FOREGROUND_SERVICE_MICROPHONE",
+        "MODIFY_AUDIO_SETTINGS"
       ]
     },
     "plugins": [
@@ -20,6 +44,32 @@
         {
           "photosPermission": "Serve accesso alla galleria per associare foto agli esercizi.",
           "cameraPermission": "Serve accesso alla fotocamera per fotografare attrezzi ed esercizi."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#c8f53c"
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Serve il microfono per i comandi vocali durante l'allenamento.",
+          "speechRecognitionPermission": "Serve il riconoscimento vocale per i comandi durante l'allenamento.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.as",
+            "com.google.android.tts"
+          ]
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Serve la posizione per registrare percorso, distanza e passo della corsa.",
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": true
         }
       ]
     ]

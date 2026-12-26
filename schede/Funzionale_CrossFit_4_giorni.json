@@ -1,0 +1,2362 @@
+{
+ "schema": "ai_gym_coach_bundle_v4",
+ "createdAt": "2026-12-06T08:30:00+01:00",
+ "athlete": {
+  "name": "Marco",
+  "age": 42,
+  "heightCm": 180,
+  "weightKg": 112,
+  "gym": "IperGym Rimini",
+  "goal": "Ricomposizione corporea, condizionamento, forza funzionale"
+ },
+ "programs": [
+  {
+   "id": "funzionale-4",
+   "title": "Funzionale — CrossFit style",
+   "durationWeeks": 8,
+   "style": "funzionale / metcon",
+   "goal": "4 sessioni complete a rotazione: riscaldamento, forza, WOD e finisher, circa 60 minuti. Versione scalata per 112 kg e per le articolazioni: niente salti dal box, niente corsa, niente movimenti a slancio sulla sbarra. Da alternare alla scheda di sala o da usare da sola. Il punteggio dei WOD diventa un record: nei For Time conta il tempo più basso.",
+   "days": [
+    {
+     "name": "F1 · Gambe e motore",
+     "blocks": [
+      {
+       "id": "f1-warm",
+       "type": "rounds",
+       "exerciseName": "Riscaldamento — 2 giri",
+       "equipmentName": "Area funzionale",
+       "sets": 1,
+       "reps": "2 round",
+       "targetWeight": "",
+       "restSeconds": 60,
+       "tracking": {
+        "mode": "rounds_time"
+       },
+       "targetMuscles": [
+        "Total body"
+       ],
+       "setup": "",
+       "execution": "2 giri senza fretta, ritmo da conversazione. Premi Via!, +1 a ogni giro e Finito! alla fine.",
+       "breathing": "Respirazione naturale, non andare in affanno.",
+       "commonMistakes": "Trasformare il riscaldamento in un allenamento",
+       "progression": "Non serve progredire.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Riscaldamento alle macchine",
+         "type": "rounds",
+         "reason": "Area funzionale occupata",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "rounds",
+          "rounds": 2
+         },
+         "circuit": [
+          {
+           "exerciseName": "Cyclette",
+           "reps": "3 min",
+           "weight": "",
+           "notes": " ",
+           "alternatives": [
+            "Ellittica",
+            "Vogatore",
+            "Tapis in salita"
+           ]
+          },
+          {
+           "exerciseName": "Leg press leggera",
+           "reps": "15",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Air squat",
+            "Goblet squat leggero",
+            "Step-up"
+           ]
+          },
+          {
+           "exerciseName": "Pulley leggero",
+           "reps": "15",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Elastico",
+            "Rematore manubrio leggero",
+            "Face pull"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        },
+        {
+         "exerciseName": "Riscaldamento corpo libero",
+         "type": "rounds",
+         "reason": "Senza attrezzi",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "rounds",
+          "rounds": 3
+         },
+         "circuit": [
+          {
+           "exerciseName": "Jumping jack (anche passo laterale)",
+           "reps": "30",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Marcia sul posto",
+            "Step laterale",
+            "Corda finta"
+           ]
+          },
+          {
+           "exerciseName": "Air squat",
+           "reps": "10",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Squat su panca",
+            "Goblet leggero",
+            "Affondi indietro"
+           ]
+          },
+          {
+           "exerciseName": "Push-up inclinati",
+           "reps": "8",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Push-up al muro",
+            "Push-up sulle ginocchia",
+            "Panca manubri leggera"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        },
+        {
+         "exerciseName": "5 minuti di bike + mobilità",
+         "type": "rounds",
+         "reason": "Poco tempo",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "rounds",
+          "rounds": 1
+         },
+         "circuit": [
+          {
+           "exerciseName": "Cyclette",
+           "reps": "5 min",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Ellittica",
+            "Vogatore",
+            "Tapis in salita"
+           ]
+          },
+          {
+           "exerciseName": "Mobilità anche e spalle",
+           "reps": "2 min",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Rotazioni braccia",
+            "Gatto-cammello",
+            "Affondi con rotazione"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        }
+       ],
+       "wod": {
+        "format": "rounds",
+        "rounds": 2
+       },
+       "circuit": [
+        {
+         "exerciseName": "Vogatore",
+         "reps": "250 m",
+         "weight": "ritmo facile",
+         "notes": "",
+         "alternatives": [
+          "Cyclette 1 min",
+          "Ellittica 1 min",
+          "Tapis in salita 1 min"
+         ]
+        },
+        {
+         "exerciseName": "Air squat",
+         "reps": "10",
+         "weight": "",
+         "notes": "talloni a terra",
+         "alternatives": [
+          "Squat su panca",
+          "Goblet leggero",
+          "Leg press leggera"
+         ]
+        },
+        {
+         "exerciseName": "Stacco con kettlebell",
+         "reps": "10",
+         "weight": "12 kg",
+         "notes": "schiena neutra",
+         "alternatives": [
+          "Stacco rumeno manubri leggeri",
+          "Good morning a corpo libero",
+          "Hip hinge al bastone"
+         ]
+        },
+        {
+         "exerciseName": "Band pull-apart",
+         "reps": "15",
+         "weight": "elastico leggero",
+         "notes": "",
+         "alternatives": [
+          "Face pull leggero",
+          "Reverse fly manubri leggeri",
+          "Y-raise"
+         ]
+        }
+       ]
+      },
+      {
+       "id": "f1-goblet",
+       "type": "strength",
+       "exerciseName": "Goblet squat pesante",
+       "equipmentName": "Manubrio o kettlebell",
+       "sets": 5,
+       "reps": "5",
+       "targetWeight": "",
+       "restSeconds": 120,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Quadricipiti",
+        "Glutei",
+        "Core"
+       ],
+       "setup": "Piedi poco più larghi delle spalle, manubrio verticale al petto.",
+       "execution": "Scendi controllato in 3 secondi, risali forte. Carico pesante ma tecnica perfetta.",
+       "breathing": "Inspira e blocca il core prima di scendere, espira in risalita.",
+       "commonMistakes": "Talloni che si alzano · ginocchia che collassano · fretta",
+       "progression": "Quando fai 5×5 pulite, aumenta di 2-4 kg.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Front squat bilanciere",
+         "equipmentName": "Bilanciere + rack",
+         "reason": "Più carico",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Squat al multipower",
+         "equipmentName": "Multipower",
+         "reason": "Più stabile",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Leg Press",
+         "equipmentName": "Technogym Selection Leg Press",
+         "reason": "Senza carico sulla schiena",
+         "tracking": {
+          "mode": "weight_reps"
+         },
+         "brand": "Technogym"
+        }
+       ]
+      },
+      {
+       "id": "f1-amrap",
+       "type": "amrap",
+       "exerciseName": "WOD — AMRAP 16′ “Motore”",
+       "equipmentName": "Kettlebell, manubrio, bike, step",
+       "sets": 1,
+       "reps": "16 min",
+       "targetWeight": "",
+       "restSeconds": 120,
+       "tracking": {
+        "mode": "rounds_time"
+       },
+       "targetMuscles": [
+        "Total body",
+        "Cardio"
+       ],
+       "setup": "",
+       "execution": "Fai più round possibili in 16 minuti con un ritmo che riesci a tenere fino alla fine. Premi +1 a ogni round completato; alla fine segna le ripetizioni extra.",
+       "breathing": "Espira nella fase di sforzo, mai in apnea; nei WOD tieni un ritmo che ti permetta di respirare dal naso nei primi minuti.",
+       "commonMistakes": "Partire troppo forte · swing con le braccia · step-up spingendo col piede a terra",
+       "progression": "Obiettivo: +1 round rispetto all’ultima volta. Arrivato a 6 round, swing con 20 kg.",
+       "notes": "Punteggio di riferimento per partire: 4-5 round.",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "AMRAP 12′ versione leggera",
+         "type": "amrap",
+         "reason": "Giornata stanca",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "amrap",
+          "minutes": 12
+         },
+         "circuit": [
+          {
+           "exerciseName": "Kettlebell swing",
+           "reps": "10",
+           "weight": "12 kg",
+           "notes": "",
+           "alternatives": [
+            "Stacco rumeno",
+            "Hip thrust",
+            "Pull-through"
+           ]
+          },
+          {
+           "exerciseName": "Air squat",
+           "reps": "10",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Squat su panca",
+            "Goblet leggero",
+            "Leg press"
+           ]
+          },
+          {
+           "exerciseName": "Bike",
+           "reps": "10 cal",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Vogatore 150 m",
+            "Ellittica 30″",
+            "Jumping jack"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        },
+        {
+         "exerciseName": "EMOM 16′ alle macchine",
+         "type": "emom",
+         "reason": "Area funzionale occupata",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "emom",
+          "minutes": 16
+         },
+         "circuit": [
+          {
+           "exerciseName": "Leg press",
+           "reps": "15",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Goblet squat",
+            "Air squat",
+            "Hack squat"
+           ]
+          },
+          {
+           "exerciseName": "Bike",
+           "reps": "12 cal",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Vogatore",
+            "Ellittica",
+            "Tapis in salita"
+           ]
+          },
+          {
+           "exerciseName": "Leg curl",
+           "reps": "12",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Stacco rumeno",
+            "Hyperextension",
+            "Hip thrust"
+           ]
+          },
+          {
+           "exerciseName": "Plank",
+           "reps": "40″",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Dead bug",
+            "Crunch",
+            "Plank laterale"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        },
+        {
+         "exerciseName": "Intervalli bike 10 × 30″/30″",
+         "type": "intervals",
+         "reason": "Solo cardio",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "intervals",
+          "rounds": 10,
+          "workSec": 30,
+          "restSec": 30
+         },
+         "circuit": [
+          {
+           "exerciseName": "Bike forte",
+           "reps": "30″",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Vogatore",
+            "Ellittica",
+            "Tapis in salita"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        }
+       ],
+       "wod": {
+        "format": "amrap",
+        "minutes": 16
+       },
+       "circuit": [
+        {
+         "exerciseName": "Kettlebell swing",
+         "reps": "12",
+         "weight": "16 kg",
+         "notes": "spinta d’anca, braccia rilassate",
+         "alternatives": [
+          "Stacco rumeno manubri",
+          "Hip thrust a corpo libero",
+          "Pull-through al cavo"
+         ]
+        },
+        {
+         "exerciseName": "Goblet squat",
+         "reps": "10",
+         "weight": "16 kg",
+         "notes": "",
+         "alternatives": [
+          "Air squat",
+          "Leg press",
+          "Wall ball 6 kg"
+         ]
+        },
+        {
+         "exerciseName": "Bike",
+         "reps": "12 cal",
+         "weight": "",
+         "notes": "o 200 m di vogatore",
+         "alternatives": [
+          "Vogatore 200 m",
+          "Ellittica 40″",
+          "Jumping jack 30"
+         ]
+        },
+        {
+         "exerciseName": "Step-up",
+         "reps": "8 per gamba",
+         "weight": "box 30-40 cm",
+         "notes": "sali con tutto il piede",
+         "alternatives": [
+          "Affondi indietro",
+          "Squat bulgaro senza peso",
+          "Leg press unilaterale"
+         ]
+        }
+       ]
+      },
+      {
+       "id": "f1-plank",
+       "type": "bodyweight",
+       "exerciseName": "Plank",
+       "equipmentName": "Corpo libero",
+       "sets": 3,
+       "reps": "40 sec",
+       "targetWeight": "",
+       "restSeconds": 40,
+       "tracking": {
+        "mode": "duration"
+       },
+       "targetMuscles": [
+        "Core"
+       ],
+       "setup": "",
+       "execution": "Corpo in linea, glutei e addominali contratti.",
+       "breathing": "Respiri corti e regolari.",
+       "commonMistakes": "Bacino che cede o troppo alto",
+       "progression": "+10 sec a settimana fino a 75″.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Plank laterale",
+         "equipmentName": "Corpo libero",
+         "reason": "Obliqui",
+         "tracking": {
+          "mode": "duration"
+         }
+        },
+        {
+         "exerciseName": "Dead bug",
+         "equipmentName": "Corpo libero",
+         "reason": "Gentile sulla schiena",
+         "tracking": {
+          "mode": "reps"
+         }
+        },
+        {
+         "exerciseName": "Ab wheel da ginocchia",
+         "equipmentName": "Ruota addominale",
+         "reason": "Più difficile",
+         "tracking": {
+          "mode": "reps"
+         }
+        }
+       ],
+       "targetDurationSec": 40
+      }
+     ]
+    },
+    {
+     "name": "F2 · Spinta e tirata",
+     "blocks": [
+      {
+       "id": "f2-warm",
+       "type": "rounds",
+       "exerciseName": "Riscaldamento — 2 giri",
+       "equipmentName": "Area funzionale",
+       "sets": 1,
+       "reps": "2 round",
+       "targetWeight": "",
+       "restSeconds": 60,
+       "tracking": {
+        "mode": "rounds_time"
+       },
+       "targetMuscles": [
+        "Total body"
+       ],
+       "setup": "",
+       "execution": "2 giri senza fretta, ritmo da conversazione. Premi Via!, +1 a ogni giro e Finito! alla fine.",
+       "breathing": "Respirazione naturale, non andare in affanno.",
+       "commonMistakes": "Trasformare il riscaldamento in un allenamento",
+       "progression": "Non serve progredire.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Riscaldamento alle macchine",
+         "type": "rounds",
+         "reason": "Area funzionale occupata",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "rounds",
+          "rounds": 2
+         },
+         "circuit": [
+          {
+           "exerciseName": "Cyclette",
+           "reps": "3 min",
+           "weight": "",
+           "notes": " ",
+           "alternatives": [
+            "Ellittica",
+            "Vogatore",
+            "Tapis in salita"
+           ]
+          },
+          {
+           "exerciseName": "Leg press leggera",
+           "reps": "15",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Air squat",
+            "Goblet squat leggero",
+            "Step-up"
+           ]
+          },
+          {
+           "exerciseName": "Pulley leggero",
+           "reps": "15",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Elastico",
+            "Rematore manubrio leggero",
+            "Face pull"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        },
+        {
+         "exerciseName": "Riscaldamento corpo libero",
+         "type": "rounds",
+         "reason": "Senza attrezzi",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "rounds",
+          "rounds": 3
+         },
+         "circuit": [
+          {
+           "exerciseName": "Jumping jack (anche passo laterale)",
+           "reps": "30",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Marcia sul posto",
+            "Step laterale",
+            "Corda finta"
+           ]
+          },
+          {
+           "exerciseName": "Air squat",
+           "reps": "10",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Squat su panca",
+            "Goblet leggero",
+            "Affondi indietro"
+           ]
+          },
+          {
+           "exerciseName": "Push-up inclinati",
+           "reps": "8",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Push-up al muro",
+            "Push-up sulle ginocchia",
+            "Panca manubri leggera"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        },
+        {
+         "exerciseName": "5 minuti di bike + mobilità",
+         "type": "rounds",
+         "reason": "Poco tempo",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "rounds",
+          "rounds": 1
+         },
+         "circuit": [
+          {
+           "exerciseName": "Cyclette",
+           "reps": "5 min",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Ellittica",
+            "Vogatore",
+            "Tapis in salita"
+           ]
+          },
+          {
+           "exerciseName": "Mobilità anche e spalle",
+           "reps": "2 min",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Rotazioni braccia",
+            "Gatto-cammello",
+            "Affondi con rotazione"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        }
+       ],
+       "wod": {
+        "format": "rounds",
+        "rounds": 2
+       },
+       "circuit": [
+        {
+         "exerciseName": "Bike",
+         "reps": "2 min",
+         "weight": "",
+         "notes": "",
+         "alternatives": [
+          "Vogatore 250 m",
+          "Ellittica",
+          "Tapis in salita"
+         ]
+        },
+        {
+         "exerciseName": "Push-up inclinati",
+         "reps": "10",
+         "weight": "mani su panca",
+         "notes": "",
+         "alternatives": [
+          "Push-up al muro",
+          "Push-up sulle ginocchia",
+          "Panca manubri leggera"
+         ]
+        },
+        {
+         "exerciseName": "Rematore con elastico",
+         "reps": "12",
+         "weight": "",
+         "notes": "",
+         "alternatives": [
+          "Face pull leggero",
+          "Pulley leggero",
+          "Rematore manubrio leggero"
+         ]
+        },
+        {
+         "exerciseName": "Rotazioni spalle con elastico",
+         "reps": "10",
+         "weight": "",
+         "notes": "",
+         "alternatives": [
+          "Rotazioni con bastone",
+          "Band pull-apart",
+          "Y-raise"
+         ]
+        }
+       ]
+      },
+      {
+       "id": "f2-db-bench",
+       "type": "strength",
+       "exerciseName": "Panca piana manubri",
+       "equipmentName": "Manubri + panca",
+       "sets": 4,
+       "reps": "8",
+       "targetWeight": "",
+       "restSeconds": 60,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Petto",
+        "Tricipiti"
+       ],
+       "setup": "Scapole addotte, piedi a terra.",
+       "execution": "Scendi controllato, spingi convergendo. Superset A con il rematore.",
+       "breathing": "Inspira scendendo, espira spingendo.",
+       "commonMistakes": "Gomiti a 90° · rimbalzo",
+       "progression": "A 4×8 pulite passa ai manubri successivi.",
+       "notes": "",
+       "supersetGroup": "A",
+       "alternatives": [
+        {
+         "exerciseName": "Chest Press",
+         "equipmentName": "Technogym Selection Chest Press",
+         "reason": "Macchina",
+         "tracking": {
+          "mode": "weight_reps"
+         },
+         "brand": "Technogym"
+        },
+        {
+         "exerciseName": "Push-up",
+         "equipmentName": "Corpo libero",
+         "reason": "Senza attrezzi",
+         "tracking": {
+          "mode": "reps"
+         }
+        },
+        {
+         "exerciseName": "Panca inclinata manubri",
+         "equipmentName": "Manubri + panca",
+         "reason": "Petto alto",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        }
+       ]
+      },
+      {
+       "id": "f2-db-row",
+       "type": "strength",
+       "exerciseName": "Rematore manubrio su panca",
+       "equipmentName": "Manubrio + panca",
+       "sets": 4,
+       "reps": "10",
+       "targetWeight": "",
+       "restSeconds": 90,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Dorso",
+        "Bicipiti"
+       ],
+       "setup": "Mano e ginocchio sulla panca, schiena piatta.",
+       "execution": "Tira verso l’anca, pausa di 1″. Peso del singolo manubrio.",
+       "breathing": "Espira tirando.",
+       "commonMistakes": "Ruotare il busto · strappare",
+       "progression": "A 4×10 aumenta il manubrio.",
+       "notes": "",
+       "supersetGroup": "A",
+       "alternatives": [
+        {
+         "exerciseName": "Low Row",
+         "equipmentName": "Technogym Selection Low Row",
+         "reason": "Macchina",
+         "tracking": {
+          "mode": "weight_reps"
+         },
+         "brand": "Technogym"
+        },
+        {
+         "exerciseName": "Pulley basso",
+         "equipmentName": "Cavo basso",
+         "reason": "Cavo",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Rematore iso-laterale",
+         "equipmentName": "Panatta Row iso-laterale",
+         "reason": "Macchina",
+         "tracking": {
+          "mode": "weight_reps"
+         },
+         "brand": "Panatta"
+        }
+       ]
+      },
+      {
+       "id": "f2-emom",
+       "type": "emom",
+       "exerciseName": "WOD — EMOM 20′ “Spinta e tirata”",
+       "equipmentName": "Bike, manubri, cavo",
+       "sets": 1,
+       "reps": "20 min",
+       "targetWeight": "",
+       "restSeconds": 120,
+       "tracking": {
+        "mode": "rounds_time"
+       },
+       "targetMuscles": [
+        "Total body",
+        "Cardio"
+       ],
+       "setup": "",
+       "execution": "A ogni minuto fai il movimento indicato e recupera nel tempo che resta. 5 giri dei 4 movimenti. Se finisci in meno di 20″, aumenta il carico la volta dopo.",
+       "breathing": "Espira nella fase di sforzo, mai in apnea; nei WOD tieni un ritmo che ti permetta di respirare dal naso nei primi minuti.",
+       "commonMistakes": "Iniziare il minuto in ritardo · carico che ti fa sforare il minuto",
+       "progression": "Ogni minuto deve chiudersi in 35-45″. Se resti sotto i 30″, aumenta il carico o le ripetizioni (+2).",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "EMOM 16′ leggero",
+         "type": "emom",
+         "reason": "Giornata stanca",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "emom",
+          "minutes": 16
+         },
+         "circuit": [
+          {
+           "exerciseName": "Bike",
+           "reps": "10 cal",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Vogatore",
+            "Ellittica",
+            "Tapis"
+           ]
+          },
+          {
+           "exerciseName": "Shoulder press",
+           "reps": "10",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Push press leggero",
+            "Military",
+            "Arnold"
+           ]
+          },
+          {
+           "exerciseName": "Pulley basso",
+           "reps": "12",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Rematore manubrio",
+            "Low Row",
+            "Face pull"
+           ]
+          },
+          {
+           "exerciseName": "Plank",
+           "reps": "30″",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Dead bug",
+            "Plank laterale",
+            "Crunch"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        },
+        {
+         "exerciseName": "AMRAP 15′ alle macchine",
+         "type": "amrap",
+         "reason": "Area funzionale occupata",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "amrap",
+          "minutes": 15
+         },
+         "circuit": [
+          {
+           "exerciseName": "Chest press",
+           "reps": "12",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Push-up",
+            "Panca manubri",
+            "Pectoral"
+           ]
+          },
+          {
+           "exerciseName": "Vertical traction",
+           "reps": "12",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Lat machine",
+            "Pulley",
+            "Trazioni assistite"
+           ]
+          },
+          {
+           "exerciseName": "Bike",
+           "reps": "10 cal",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Vogatore",
+            "Ellittica",
+            "Tapis"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        },
+        {
+         "exerciseName": "Tabata spinta/tirata",
+         "type": "tabata",
+         "reason": "Poco tempo",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "tabata",
+          "rounds": 8,
+          "workSec": 20,
+          "restSec": 10
+         },
+         "circuit": [
+          {
+           "exerciseName": "Push-up",
+           "reps": "20″",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Push-up inclinati",
+            "Panca manubri",
+            "Chest press"
+           ]
+          },
+          {
+           "exerciseName": "Rematore con elastico",
+           "reps": "20″",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Pulley",
+            "Face pull",
+            "Rematore manubrio"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        }
+       ],
+       "wod": {
+        "format": "emom",
+        "minutes": 20
+       },
+       "circuit": [
+        {
+         "exerciseName": "Bike",
+         "reps": "12 cal",
+         "weight": "",
+         "notes": "",
+         "alternatives": [
+          "Vogatore 200 m",
+          "Ellittica 45″",
+          "Tapis in salita 45″"
+         ]
+        },
+        {
+         "exerciseName": "Push press con manubri",
+         "reps": "10",
+         "weight": "2 × 12,5 kg",
+         "notes": "piccola spinta delle gambe",
+         "alternatives": [
+          "Shoulder press",
+          "Thruster leggero",
+          "Military press manubri"
+         ]
+        },
+        {
+         "exerciseName": "Rematore al cavo",
+         "reps": "12",
+         "weight": "",
+         "notes": "petto alto",
+         "alternatives": [
+          "Rematore manubrio",
+          "Low Row",
+          "Face pull"
+         ]
+        },
+        {
+         "exerciseName": "Plank",
+         "reps": "30″",
+         "weight": "",
+         "notes": "recupero attivo",
+         "alternatives": [
+          "Dead bug",
+          "Mountain climber lenti",
+          "Plank laterale"
+         ]
+        }
+       ]
+      },
+      {
+       "id": "f2-deadbug",
+       "type": "bodyweight",
+       "exerciseName": "Dead bug",
+       "equipmentName": "Corpo libero",
+       "sets": 3,
+       "reps": "10 per lato",
+       "targetWeight": "",
+       "restSeconds": 40,
+       "tracking": {
+        "mode": "reps"
+       },
+       "targetMuscles": [
+        "Core"
+       ],
+       "setup": "",
+       "execution": "Schiena bassa a terra, braccio e gamba opposti si allungano lenti.",
+       "breathing": "Espira allungando.",
+       "commonMistakes": "Schiena che si stacca",
+       "progression": "Aggiungi un manubrio leggero.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Plank",
+         "equipmentName": "Corpo libero",
+         "reason": "Isometria",
+         "tracking": {
+          "mode": "duration"
+         }
+        },
+        {
+         "exerciseName": "Pallof press",
+         "equipmentName": "Cavo",
+         "reason": "Antirotazione",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Total Abdominal",
+         "equipmentName": "Technogym Selection Total Abdominal",
+         "reason": "Macchina",
+         "tracking": {
+          "mode": "weight_reps"
+         },
+         "brand": "Technogym"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "F3 · Catena posteriore",
+     "blocks": [
+      {
+       "id": "f3-warm",
+       "type": "rounds",
+       "exerciseName": "Riscaldamento — 2 giri",
+       "equipmentName": "Area funzionale",
+       "sets": 1,
+       "reps": "2 round",
+       "targetWeight": "",
+       "restSeconds": 60,
+       "tracking": {
+        "mode": "rounds_time"
+       },
+       "targetMuscles": [
+        "Total body"
+       ],
+       "setup": "",
+       "execution": "2 giri senza fretta, ritmo da conversazione. Premi Via!, +1 a ogni giro e Finito! alla fine.",
+       "breathing": "Respirazione naturale, non andare in affanno.",
+       "commonMistakes": "Trasformare il riscaldamento in un allenamento",
+       "progression": "Non serve progredire.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Riscaldamento alle macchine",
+         "type": "rounds",
+         "reason": "Area funzionale occupata",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "rounds",
+          "rounds": 2
+         },
+         "circuit": [
+          {
+           "exerciseName": "Cyclette",
+           "reps": "3 min",
+           "weight": "",
+           "notes": " ",
+           "alternatives": [
+            "Ellittica",
+            "Vogatore",
+            "Tapis in salita"
+           ]
+          },
+          {
+           "exerciseName": "Leg press leggera",
+           "reps": "15",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Air squat",
+            "Goblet squat leggero",
+            "Step-up"
+           ]
+          },
+          {
+           "exerciseName": "Pulley leggero",
+           "reps": "15",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Elastico",
+            "Rematore manubrio leggero",
+            "Face pull"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        },
+        {
+         "exerciseName": "Riscaldamento corpo libero",
+         "type": "rounds",
+         "reason": "Senza attrezzi",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "rounds",
+          "rounds": 3
+         },
+         "circuit": [
+          {
+           "exerciseName": "Jumping jack (anche passo laterale)",
+           "reps": "30",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Marcia sul posto",
+            "Step laterale",
+            "Corda finta"
+           ]
+          },
+          {
+           "exerciseName": "Air squat",
+           "reps": "10",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Squat su panca",
+            "Goblet leggero",
+            "Affondi indietro"
+           ]
+          },
+          {
+           "exerciseName": "Push-up inclinati",
+           "reps": "8",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Push-up al muro",
+            "Push-up sulle ginocchia",
+            "Panca manubri leggera"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        },
+        {
+         "exerciseName": "5 minuti di bike + mobilità",
+         "type": "rounds",
+         "reason": "Poco tempo",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "rounds",
+          "rounds": 1
+         },
+         "circuit": [
+          {
+           "exerciseName": "Cyclette",
+           "reps": "5 min",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Ellittica",
+            "Vogatore",
+            "Tapis in salita"
+           ]
+          },
+          {
+           "exerciseName": "Mobilità anche e spalle",
+           "reps": "2 min",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Rotazioni braccia",
+            "Gatto-cammello",
+            "Affondi con rotazione"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        }
+       ],
+       "wod": {
+        "format": "rounds",
+        "rounds": 2
+       },
+       "circuit": [
+        {
+         "exerciseName": "Vogatore",
+         "reps": "250 m",
+         "weight": "",
+         "notes": "",
+         "alternatives": [
+          "Cyclette 1 min",
+          "Ellittica 1 min",
+          "Tapis in salita"
+         ]
+        },
+        {
+         "exerciseName": "Good morning a corpo libero",
+         "reps": "10",
+         "weight": "mani dietro la testa",
+         "notes": "",
+         "alternatives": [
+          "Stacco rumeno leggero",
+          "Hip hinge al bastone",
+          "Ponte glutei"
+         ]
+        },
+        {
+         "exerciseName": "Ponte glutei",
+         "reps": "12",
+         "weight": "",
+         "notes": "",
+         "alternatives": [
+          "Hip thrust a corpo libero",
+          "Bird dog",
+          "Superman"
+         ]
+        },
+        {
+         "exerciseName": "Thruster con bastone o manubri leggeri",
+         "reps": "8",
+         "weight": "2 × 5 kg",
+         "notes": "prova del movimento",
+         "alternatives": [
+          "Air squat + press",
+          "Goblet squat",
+          "Push press leggero"
+         ]
+        }
+       ]
+      },
+      {
+       "id": "f3-deadlift",
+       "type": "strength",
+       "exerciseName": "Stacco da terra (bilanciere o trap bar)",
+       "equipmentName": "Bilanciere + dischi",
+       "sets": 5,
+       "reps": "5",
+       "targetWeight": "",
+       "restSeconds": 150,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Femorali",
+        "Glutei",
+        "Dorso"
+       ],
+       "setup": "Bilanciere sopra il centro del piede, presa poco fuori dalle gambe, schiena neutra.",
+       "execution": "Spingi il pavimento con le gambe, bilanciere vicino alle tibie, chiudi l’anca in alto senza iperestendere. Discesa controllata.",
+       "breathing": "Grande inspirazione e core bloccato prima di ogni ripetizione, espira in alto.",
+       "commonMistakes": "Schiena arrotondata · bilanciere lontano dal corpo · strappo iniziale",
+       "progression": "Parti leggero (2 serie di prova). A 5×5 pulite +5 kg.",
+       "notes": "Se hai fastidi alla schiena usa la trap bar o lo stacco rumeno con manubri.",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Stacco rumeno manubri",
+         "equipmentName": "Manubri",
+         "reason": "Meno tecnico",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Stacco con trap bar",
+         "equipmentName": "Trap bar (se presente)",
+         "reason": "Più gentile sulla schiena",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Hyperextension 45° con disco",
+         "equipmentName": "Panatta Hyperextension 45°",
+         "reason": "Senza carico sulla colonna",
+         "tracking": {
+          "mode": "weight_reps"
+         },
+         "brand": "Panatta"
+        }
+       ]
+      },
+      {
+       "id": "f3-fortime",
+       "type": "for_time",
+       "exerciseName": "WOD — For Time 21-15-9 “Fran scalato”",
+       "equipmentName": "Manubri, vogatore",
+       "sets": 1,
+       "reps": "21-15-9",
+       "targetWeight": "",
+       "restSeconds": 120,
+       "tracking": {
+        "mode": "rounds_time"
+       },
+       "targetMuscles": [
+        "Total body",
+        "Cardio"
+       ],
+       "setup": "",
+       "execution": "21 thruster + 21 calorie al vogatore, poi 15 + 15, poi 9 + 9, il più veloce possibile. Premi +1 a ogni blocco finito e Finito! alla fine: conta il tempo. Time cap 15′.",
+       "breathing": "Espira nella fase di sforzo, mai in apnea; nei WOD tieni un ritmo che ti permetta di respirare dal naso nei primi minuti.",
+       "commonMistakes": "Fermarsi a lungo tra le serie: meglio spezzare (es. 21 = 8-7-6) · schiena curva nel thruster",
+       "progression": "Il record è il tempo più basso. Sotto i 9′ passa a 2 × 12,5 kg.",
+       "notes": "Riferimento per partire: 10-13 minuti.",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "For Time 15-12-9 leggero",
+         "type": "for_time",
+         "reason": "Giornata stanca",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "for_time",
+          "capMinutes": 12,
+          "rounds": 3,
+          "scheme": "15-12-9"
+         },
+         "circuit": [
+          {
+           "exerciseName": "Goblet squat",
+           "reps": "15-12-9",
+           "weight": "12 kg",
+           "notes": "",
+           "alternatives": [
+            "Air squat",
+            "Leg press",
+            "Wall ball"
+           ]
+          },
+          {
+           "exerciseName": "Bike",
+           "reps": "15-12-9 cal",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Vogatore",
+            "Ellittica",
+            "Tapis"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        },
+        {
+         "exerciseName": "For Time alle macchine",
+         "type": "for_time",
+         "reason": "Area funzionale occupata",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "for_time",
+          "capMinutes": 15,
+          "rounds": 3,
+          "scheme": "21-15-9"
+         },
+         "circuit": [
+          {
+           "exerciseName": "Leg press",
+           "reps": "21-15-9",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Goblet squat",
+            "Hack squat",
+            "Air squat"
+           ]
+          },
+          {
+           "exerciseName": "Shoulder press",
+           "reps": "21-15-9",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Push press",
+            "Military",
+            "Arnold"
+           ]
+          },
+          {
+           "exerciseName": "Bike",
+           "reps": "21-15-9 cal",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Vogatore",
+            "Ellittica",
+            "Tapis"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        },
+        {
+         "exerciseName": "AMRAP 10′ thruster + vogatore",
+         "type": "amrap",
+         "reason": "Preferisci un tempo fisso",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "amrap",
+          "minutes": 10
+         },
+         "circuit": [
+          {
+           "exerciseName": "Thruster con manubri",
+           "reps": "10",
+           "weight": "2 × 10 kg",
+           "notes": "",
+           "alternatives": [
+            "Goblet squat + press",
+            "Wall ball",
+            "Air squat"
+           ]
+          },
+          {
+           "exerciseName": "Vogatore",
+           "reps": "10 cal",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Bike",
+            "Ellittica",
+            "Burpee senza salto"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        }
+       ],
+       "wod": {
+        "format": "for_time",
+        "capMinutes": 15,
+        "rounds": 3,
+        "scheme": "21-15-9"
+       },
+       "circuit": [
+        {
+         "exerciseName": "Thruster con manubri",
+         "reps": "21-15-9",
+         "weight": "2 × 10 kg",
+         "notes": "squat profondo e spinta in un unico movimento",
+         "alternatives": [
+          "Goblet squat + shoulder press",
+          "Wall ball 6 kg",
+          "Thruster con bilanciere vuoto"
+         ]
+        },
+        {
+         "exerciseName": "Vogatore",
+         "reps": "21-15-9 cal",
+         "weight": "",
+         "notes": "spingi con le gambe",
+         "alternatives": [
+          "Bike 21-15-9 cal",
+          "Burpee senza salto 10-8-6",
+          "Ellittica 60-45-30″"
+         ]
+        }
+       ]
+      },
+      {
+       "id": "f3-tabata",
+       "type": "tabata",
+       "exerciseName": "Finisher — Tabata core",
+       "equipmentName": "Corpo libero",
+       "sets": 1,
+       "reps": "4 min",
+       "targetWeight": "",
+       "restSeconds": 0,
+       "tracking": {
+        "mode": "rounds_time"
+       },
+       "targetMuscles": [
+        "Core"
+       ],
+       "setup": "",
+       "execution": "8 intervalli: 20″ di lavoro e 10″ di pausa, alternando i due movimenti. La voce ti dice quando partire e quando fermarti.",
+       "breathing": "Espira nella contrazione.",
+       "commonMistakes": "Tirare la testa con le mani · bacino alto",
+       "progression": "Più ripetizioni negli stessi 20″.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Tabata plank",
+         "type": "tabata",
+         "reason": "Schiena sensibile",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "tabata",
+          "rounds": 8,
+          "workSec": 20,
+          "restSec": 10
+         },
+         "circuit": [
+          {
+           "exerciseName": "Plank",
+           "reps": "20″",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Plank laterale",
+            "Dead bug",
+            "Bird dog"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        },
+        {
+         "exerciseName": "Tabata bike",
+         "type": "tabata",
+         "reason": "Solo cardio",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "tabata",
+          "rounds": 8,
+          "workSec": 20,
+          "restSec": 10
+         },
+         "circuit": [
+          {
+           "exerciseName": "Bike forte",
+           "reps": "20″",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Vogatore",
+            "Ellittica",
+            "Jumping jack"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        },
+        {
+         "exerciseName": "Core a serie",
+         "type": "rounds",
+         "reason": "Senza timer",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "rounds",
+          "rounds": 3
+         },
+         "circuit": [
+          {
+           "exerciseName": "Dead bug",
+           "reps": "10 per lato",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Plank",
+            "Crunch",
+            "Bird dog"
+           ]
+          },
+          {
+           "exerciseName": "Plank laterale",
+           "reps": "30″ per lato",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Plank",
+            "Pallof press",
+            "Dead bug"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        }
+       ],
+       "wod": {
+        "format": "tabata",
+        "rounds": 8,
+        "workSec": 20,
+        "restSec": 10
+       },
+       "circuit": [
+        {
+         "exerciseName": "Sit-up",
+         "reps": "20″",
+         "weight": "",
+         "notes": "con le mani che toccano i piedi",
+         "alternatives": [
+          "Crunch",
+          "Dead bug",
+          "Total Abdominal leggero"
+         ]
+        },
+        {
+         "exerciseName": "Mountain climber lenti",
+         "reps": "20″",
+         "weight": "",
+         "notes": "bacino basso",
+         "alternatives": [
+          "Plank",
+          "Plank con tocco spalla",
+          "Dead bug"
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "F4 · Full body metcon",
+     "blocks": [
+      {
+       "id": "f4-warm",
+       "type": "rounds",
+       "exerciseName": "Riscaldamento — 2 giri",
+       "equipmentName": "Area funzionale",
+       "sets": 1,
+       "reps": "2 round",
+       "targetWeight": "",
+       "restSeconds": 60,
+       "tracking": {
+        "mode": "rounds_time"
+       },
+       "targetMuscles": [
+        "Total body"
+       ],
+       "setup": "",
+       "execution": "2 giri senza fretta, ritmo da conversazione. Premi Via!, +1 a ogni giro e Finito! alla fine.",
+       "breathing": "Respirazione naturale, non andare in affanno.",
+       "commonMistakes": "Trasformare il riscaldamento in un allenamento",
+       "progression": "Non serve progredire.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Riscaldamento alle macchine",
+         "type": "rounds",
+         "reason": "Area funzionale occupata",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "rounds",
+          "rounds": 2
+         },
+         "circuit": [
+          {
+           "exerciseName": "Cyclette",
+           "reps": "3 min",
+           "weight": "",
+           "notes": " ",
+           "alternatives": [
+            "Ellittica",
+            "Vogatore",
+            "Tapis in salita"
+           ]
+          },
+          {
+           "exerciseName": "Leg press leggera",
+           "reps": "15",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Air squat",
+            "Goblet squat leggero",
+            "Step-up"
+           ]
+          },
+          {
+           "exerciseName": "Pulley leggero",
+           "reps": "15",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Elastico",
+            "Rematore manubrio leggero",
+            "Face pull"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        },
+        {
+         "exerciseName": "Riscaldamento corpo libero",
+         "type": "rounds",
+         "reason": "Senza attrezzi",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "rounds",
+          "rounds": 3
+         },
+         "circuit": [
+          {
+           "exerciseName": "Jumping jack (anche passo laterale)",
+           "reps": "30",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Marcia sul posto",
+            "Step laterale",
+            "Corda finta"
+           ]
+          },
+          {
+           "exerciseName": "Air squat",
+           "reps": "10",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Squat su panca",
+            "Goblet leggero",
+            "Affondi indietro"
+           ]
+          },
+          {
+           "exerciseName": "Push-up inclinati",
+           "reps": "8",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Push-up al muro",
+            "Push-up sulle ginocchia",
+            "Panca manubri leggera"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        },
+        {
+         "exerciseName": "5 minuti di bike + mobilità",
+         "type": "rounds",
+         "reason": "Poco tempo",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "rounds",
+          "rounds": 1
+         },
+         "circuit": [
+          {
+           "exerciseName": "Cyclette",
+           "reps": "5 min",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Ellittica",
+            "Vogatore",
+            "Tapis in salita"
+           ]
+          },
+          {
+           "exerciseName": "Mobilità anche e spalle",
+           "reps": "2 min",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Rotazioni braccia",
+            "Gatto-cammello",
+            "Affondi con rotazione"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        }
+       ],
+       "wod": {
+        "format": "rounds",
+        "rounds": 2
+       },
+       "circuit": [
+        {
+         "exerciseName": "Bike",
+         "reps": "2 min",
+         "weight": "",
+         "notes": "",
+         "alternatives": [
+          "Vogatore 250 m",
+          "Ellittica",
+          "Tapis in salita"
+         ]
+        },
+        {
+         "exerciseName": "Jumping jack (anche passo laterale)",
+         "reps": "20",
+         "weight": "",
+         "notes": "",
+         "alternatives": [
+          "Marcia sul posto",
+          "Step laterale",
+          "Saltelli leggeri"
+         ]
+        },
+        {
+         "exerciseName": "Burpee senza salto",
+         "reps": "5",
+         "weight": "lenti",
+         "notes": "",
+         "alternatives": [
+          "Burpee alla panca",
+          "Squat + plank",
+          "Push-up inclinati"
+         ]
+        },
+        {
+         "exerciseName": "Clean con manubri leggeri",
+         "reps": "8",
+         "weight": "2 × 6 kg",
+         "notes": "prova del movimento",
+         "alternatives": [
+          "Curl + press",
+          "Stacco + rematore alto",
+          "Kettlebell swing leggero"
+         ]
+        }
+       ]
+      },
+      {
+       "id": "f4-clean",
+       "type": "strength",
+       "exerciseName": "Hang clean con manubri",
+       "equipmentName": "Manubri",
+       "sets": 5,
+       "reps": "3",
+       "targetWeight": "",
+       "restSeconds": 90,
+       "tracking": {
+        "mode": "weight_reps"
+       },
+       "targetMuscles": [
+        "Total body",
+        "Glutei",
+        "Trapezi"
+       ],
+       "setup": "In piedi, manubri lungo le cosce.",
+       "execution": "Scendi con l’anca indietro fino a metà coscia, estendi esplosivo anca e gambe, porta i manubri sulle spalle con gomiti avanti. Tecnica prima del carico.",
+       "breathing": "Inspira in basso, espira all’arrivo sulle spalle.",
+       "commonMistakes": "Tirare con le braccia · schiena curva · atterrare sulle punte",
+       "progression": "Aumenta il carico solo se le 3 ripetizioni sono esplosive e pulite.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Kettlebell swing pesante",
+         "equipmentName": "Kettlebell",
+         "reason": "Stessa esplosività, più semplice",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Push press con manubri",
+         "equipmentName": "Manubri",
+         "reason": "Spinta esplosiva",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        },
+        {
+         "exerciseName": "Stacco da terra leggero e veloce",
+         "equipmentName": "Bilanciere",
+         "reason": "Velocità",
+         "tracking": {
+          "mode": "weight_reps"
+         }
+        }
+       ]
+      },
+      {
+       "id": "f4-amrap",
+       "type": "amrap",
+       "exerciseName": "WOD — AMRAP 20′ “Full body”",
+       "equipmentName": "Manubri, palla medica, vogatore",
+       "sets": 1,
+       "reps": "20 min",
+       "targetWeight": "",
+       "restSeconds": 120,
+       "tracking": {
+        "mode": "rounds_time"
+       },
+       "targetMuscles": [
+        "Total body",
+        "Cardio"
+       ],
+       "setup": "",
+       "execution": "Più round possibili in 20 minuti, ritmo costante. +1 a ogni round. Se finisci il fiato, rallenta ma non fermarti.",
+       "breathing": "Espira nella fase di sforzo, mai in apnea; nei WOD tieni un ritmo che ti permetta di respirare dal naso nei primi minuti.",
+       "commonMistakes": "Snatch tirato con il braccio · wall ball senza squat completo · partenza troppo veloce",
+       "progression": "+1 round rispetto all’ultima volta. Oltre 6 round: burpee completi o snatch con 17,5 kg.",
+       "notes": "Riferimento per partire: 4-5 round.",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "AMRAP 15′ leggero",
+         "type": "amrap",
+         "reason": "Giornata stanca",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "amrap",
+          "minutes": 15
+         },
+         "circuit": [
+          {
+           "exerciseName": "Squat + plank",
+           "reps": "5",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Burpee alla panca",
+            "Mountain climber",
+            "Air squat"
+           ]
+          },
+          {
+           "exerciseName": "Kettlebell swing",
+           "reps": "12",
+           "weight": "12 kg",
+           "notes": "",
+           "alternatives": [
+            "Stacco rumeno",
+            "Hip thrust",
+            "Pull-through"
+           ]
+          },
+          {
+           "exerciseName": "Bike",
+           "reps": "10 cal",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Vogatore",
+            "Ellittica",
+            "Tapis"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        },
+        {
+         "exerciseName": "EMOM 20′ alle macchine",
+         "type": "emom",
+         "reason": "Area funzionale occupata",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "emom",
+          "minutes": 20
+         },
+         "circuit": [
+          {
+           "exerciseName": "Chest press",
+           "reps": "12",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Push-up",
+            "Panca manubri",
+            "Pectoral"
+           ]
+          },
+          {
+           "exerciseName": "Leg press",
+           "reps": "15",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Goblet squat",
+            "Hack squat",
+            "Air squat"
+           ]
+          },
+          {
+           "exerciseName": "Vertical traction",
+           "reps": "12",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Lat machine",
+            "Pulley",
+            "Trazioni assistite"
+           ]
+          },
+          {
+           "exerciseName": "Bike",
+           "reps": "12 cal",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Vogatore",
+            "Ellittica",
+            "Tapis"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        },
+        {
+         "exerciseName": "Chipper For Time",
+         "type": "for_time",
+         "reason": "Preferisci il tempo",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "for_time",
+          "capMinutes": 20,
+          "rounds": 1,
+          "scheme": "30-30-30-30"
+         },
+         "circuit": [
+          {
+           "exerciseName": "Kettlebell swing",
+           "reps": "30",
+           "weight": "16 kg",
+           "notes": "",
+           "alternatives": [
+            "Stacco rumeno",
+            "Hip thrust",
+            "Pull-through"
+           ]
+          },
+          {
+           "exerciseName": "Wall ball",
+           "reps": "30",
+           "weight": "6 kg",
+           "notes": "",
+           "alternatives": [
+            "Thruster manubrio",
+            "Goblet squat",
+            "Air squat"
+           ]
+          },
+          {
+           "exerciseName": "Step-up",
+           "reps": "30",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Affondi",
+            "Leg press",
+            "Squat bulgaro"
+           ]
+          },
+          {
+           "exerciseName": "Vogatore",
+           "reps": "30 cal",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Bike",
+            "Ellittica",
+            "Tapis"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        }
+       ],
+       "wod": {
+        "format": "amrap",
+        "minutes": 20
+       },
+       "circuit": [
+        {
+         "exerciseName": "Burpee senza salto",
+         "reps": "5",
+         "weight": "",
+         "notes": "scendi a terra controllato, mani su panca se serve",
+         "alternatives": [
+          "Burpee alla panca",
+          "Squat + plank",
+          "Mountain climber 20"
+         ]
+        },
+        {
+         "exerciseName": "Snatch con manubrio alternato",
+         "reps": "10",
+         "weight": "15 kg",
+         "notes": "dal pavimento sopra la testa, 5 per braccio",
+         "alternatives": [
+          "Kettlebell swing",
+          "Push press con manubri",
+          "Clean con manubri"
+         ]
+        },
+        {
+         "exerciseName": "Wall ball",
+         "reps": "15",
+         "weight": "6 kg",
+         "notes": "squat completo e lancio sul bersaglio",
+         "alternatives": [
+          "Thruster con manubrio unico",
+          "Goblet squat + press",
+          "Air squat"
+         ]
+        },
+        {
+         "exerciseName": "Vogatore",
+         "reps": "200 m",
+         "weight": "",
+         "notes": "",
+         "alternatives": [
+          "Bike 10 cal",
+          "Ellittica 45″",
+          "Corde 30″"
+         ]
+        }
+       ]
+      },
+      {
+       "id": "f4-farmer",
+       "type": "rounds",
+       "exerciseName": "Finisher — Farmer carry",
+       "equipmentName": "Manubri o kettlebell pesanti",
+       "sets": 1,
+       "reps": "4 round",
+       "targetWeight": "",
+       "restSeconds": 60,
+       "tracking": {
+        "mode": "rounds_time"
+       },
+       "targetMuscles": [
+        "Avambracci",
+        "Trapezi",
+        "Core"
+       ],
+       "setup": "",
+       "execution": "4 tratti da 40 metri con 60″ di recupero. Postura alta, addome contratto.",
+       "breathing": "Respira regolare, non trattenere.",
+       "commonMistakes": "Spalle in avanti · passi lunghi e lenti",
+       "progression": "+2 kg per mano quando i 4 tratti sono facili.",
+       "notes": "",
+       "supersetGroup": "",
+       "alternatives": [
+        {
+         "exerciseName": "Tenuta isometrica",
+         "type": "rounds",
+         "reason": "Spazio ridotto",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "rounds",
+          "rounds": 4
+         },
+         "circuit": [
+          {
+           "exerciseName": "Tenuta manubri pesanti",
+           "reps": "40″",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Tenuta kettlebell",
+            "Dead hang",
+            "Plank"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        },
+        {
+         "exerciseName": "Carry a un braccio",
+         "type": "rounds",
+         "reason": "Più core",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "rounds",
+          "rounds": 4
+         },
+         "circuit": [
+          {
+           "exerciseName": "Suitcase carry",
+           "reps": "20 m per lato",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Farmer carry",
+            "Tenuta isometrica",
+            "Plank laterale"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        },
+        {
+         "exerciseName": "Core finale",
+         "type": "rounds",
+         "reason": "Senza carichi",
+         "tracking": {
+          "mode": "rounds_time"
+         },
+         "wod": {
+          "format": "rounds",
+          "rounds": 3
+         },
+         "circuit": [
+          {
+           "exerciseName": "Plank",
+           "reps": "40″",
+           "weight": "",
+           "notes": "",
+           "alternatives": [
+            "Dead bug",
+            "Plank laterale",
+            "Crunch"
+           ]
+          }
+         ],
+         "equipmentName": "Area funzionale"
+        }
+       ],
+       "wod": {
+        "format": "rounds",
+        "rounds": 4
+       },
+       "circuit": [
+        {
+         "exerciseName": "Farmer carry",
+         "reps": "40 m",
+         "weight": "2 × 24 kg",
+         "notes": "spalle basse, passi corti",
+         "alternatives": [
+          "Kettlebell carry",
+          "Camminata con dischi",
+          "Tenuta isometrica dei manubri 40″"
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
