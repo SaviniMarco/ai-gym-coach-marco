@@ -140,11 +140,12 @@ export function renderLive(ctx:any, ...args:any[]):any {
         {!!ex.wod && !guided && <Text style={[S.tiny,{marginTop:10}]}>Punteggio registrato (modificabile):</Text>}
         {timedMode && clockHere && <SetClockPanel clock={setClock} view={clockView} onPause={pauseClock} onResume={resumeClock} onAdd={addClock} onStop={()=>stopSetClock(true)} onCancel={cancelClock} />}
         {timedMode && !setClock && nextTimed >= 0 && <Btn voice="cronometro" icon="stopwatch-outline" style={{marginTop:12}} text={`Avvia timer · serie ${nextTimed+1}${nextTarget ? ` · ${fmt(nextTarget)}` : ' (cronometro)'}`} onPress={()=>startSetClock(nextTimed)} />}
+        {timedMode && settings.autoRest && nextTimed >= 0 && <SettingToggle label="In automatico: dopo il recupero la serie parte da sola" value={settings.autoTimed !== false} onPress={()=>setSettings({...settings, autoTimed:settings.autoTimed === false})} />}
         {!guided && <><SetTable mode={mode} log={ex.log} prevText={prevText} showRpe={settings.showRpe}
           onUpdate={updateSet} onToggle={toggleSet} onCycle={cycleSetType} onCopyPrev={copyPrevSession}
           onTimer={timedMode ? startSetClock : undefined} timerSet={clockHere ? setClock.set : -1} />
         <TouchableOpacity onPress={()=>setSettings({...settings, liveTips:!settings.liveTips})} hitSlop={8}><Text style={[S.tiny,{marginTop:6,color:C.accent}]}>{settings.liveTips ? 'Nascondi aiuto' : 'Come si usa? ›'}</Text></TouchableOpacity>
-        {!!settings.liveTips && <Text style={[S.tiny,{marginTop:4}]}>{timedMode ? 'Tempo: scrivi solo i secondi (45) oppure minuti e secondi (1.30 o 1:30). ▶ avvia il cronometro della serie: a fine tempo vibra, segna la serie e parte il recupero. ' : ''}Il grigio è il valore suggerito: tocca ✓ per usarlo, oppure scrivi il tuo. Tocca il numero per riscaldamento/drop/cedimento, tocca “prima” per copiare l’ultima volta, tocca il peso SUGGERITO per metterlo in tutte le serie.</Text>}
+        {!!settings.liveTips && <Text style={[S.tiny,{marginTop:4}]}>{timedMode ? 'Tempo: scrivi solo i secondi (45) oppure minuti e secondi (1.30 o 1:30). ▶ avvia il cronometro della serie: a fine tempo vibra, segna la serie e parte il recupero. In automatico anche le serie dopo partono da sole. ' : ''}Il grigio è il valore suggerito: tocca ✓ per usarlo, oppure scrivi il tuo. Tocca il numero per riscaldamento/drop/cedimento, tocca “prima” per copiare l’ultima volta, tocca il peso SUGGERITO per metterlo in tutte le serie.</Text>}
   
         <View style={S.row}>
           <Btn small variant="secondary" voice="aggiungi serie" icon="add" text="Serie" onPress={()=>adjustLiveSets(1)} />

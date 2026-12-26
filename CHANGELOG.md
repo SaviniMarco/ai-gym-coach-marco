@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.26.3 — 2026-12-26
+- **Serie a tempo in automatico:** si preme ▶ solo sulla prima serie. Finito il tempo parte il recupero, finito il recupero parte la serie dopo, fino all'ultima dell'esercizio. "Salta" fa partire subito la serie, "Annulla" sul cronometro ferma la sequenza.
+- Nei superset con due esercizi a tempo ci sono 10 secondi per cambiare posizione, poi parte il secondo.
+- Si spegne dall'esercizio o da Altro → Impostazioni. Serve il recupero automatico attivo.
+
 ## v0.26.2 — 2026-12-26
 - **"Fatto" e gli altri comandi non aspettano più la conferma del telefono:** con musica e rumore il riconoscimento può non dichiarare mai finita la frase, e il comando restava ignorato. Ora parte appena il testo smette di cambiare. Se poi arrivano i numeri ("fatto … 12") la serie viene corretta, non segnata due volte.
 - Se il servizio vocale del telefono resta muto, l'app passa da sola a quello di Google o a un altro modo di ascolto.

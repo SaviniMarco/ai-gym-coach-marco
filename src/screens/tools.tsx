@@ -89,6 +89,7 @@ export function renderTools(ctx:any, ...args:any[]):any {
         <TouchableOpacity onPress={()=>setSheet({type:'voice'})}><Text style={S.linkText}>Elenco dei comandi vocali</Text></TouchableOpacity>
         <SettingToggle label="Corsa: voce a ogni km (tempo e passo)" value={settings.runVoice !== false} onPress={()=>setSettings({...settings, runVoice:settings.runVoice === false})} />
         <Text style={S.tiny}>Il riconoscimento usa il servizio vocale di Google del telefono: senza rete può non funzionare.</Text>
+        <SettingToggle label="Serie a tempo in automatico (dopo il recupero la serie parte da sola)" value={settings.autoTimed !== false} onPress={()=>setSettings({...settings, autoTimed:settings.autoTimed === false})} />
         <SettingToggle label="Superset guidati (passaggio automatico tra gli esercizi della coppia)" value={settings.supersetGuide !== false} onPress={()=>setSettings({...settings, supersetGuide:settings.supersetGuide === false})} />
    <SettingToggle label="Mostra colonna RPE nelle serie" value={settings.showRpe} onPress={()=>setSettings({...settings, showRpe:!settings.showRpe})} />
         <SettingToggle label="Conferma prima di salvare la sessione" value={settings.confirmFinish} onPress={()=>setSettings({...settings, confirmFinish:!settings.confirmFinish})} />

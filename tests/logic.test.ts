@@ -1003,3 +1003,15 @@ test('frasi provvisorie: "fatto" parte senza aspettare la conferma, una volta so
   ['segna','spunta','ho fatto','fatti','patto','atto','Gatto','fato','fat','è fatto','serie fatta','serie completata'].forEach(x=>assert.equal(parseVoiceCommand(x).type, 'done', x));
   ['fa','tutto','salto','letto','basta','un patto chiaro','fritto'].forEach(x=>assert.notEqual(parseVoiceCommand(x).type, 'done', x));
 });
+
+import { autoTimedSet } from '../src/logic.ts';
+test('serie a tempo in automatico: quale serie parte a fine recupero', () => {
+  const b = (id:string, mode:string, done:boolean[], supersetGroup = '') => ({id, supersetGroup, tracking:{mode}, log:done.map(d=>({done:d}))});
+  const plank = b('p','duration',[true,false,false]);
+  assert.equal(autoTimedSet([plank], 'p', 0), 1);
+  assert.equal(autoTimedSet([plank], '', 0), -1, 'senza il primo play non parte');
+  assert.equal(autoTimedSet([b('p','duration',[true,true])], 'p', 0), -1, 'serie finite');
+  assert.equal(autoTimedSet([plank, b('q','duration',[false])], 'p', 1), -1, 'un altro esercizio non parte da solo');
+  assert.equal(autoTimedSet([b('p','duration',[true,false],'A'), b('q','duration',[false],'A')], 'p', 1), 0, 'stesso superset');
+  assert.equal(autoTimedSet([b('p','duration',[true,false],'A'), b('q','weight_reps',[false],'A')], 'p', 1), -1, 'a ripetizioni');
+});

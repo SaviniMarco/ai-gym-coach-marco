@@ -691,8 +691,8 @@ export function supersetStep(blocks:any[], i:number) {
 // ---------- Cronometro serie a tempo ----------
 export const SET_CLOCK_PREP_MS = 3000;
 /** Nuovo cronometro: target in secondi (0 = cronometro libero che conta in avanti). Parte dopo 3″ di preparazione. */
-export function newSetClock(ex:number, set:number, target:number, name:string, now:number = Date.now()) {
-  return {ex, set, target:Math.max(0, Math.round(target||0)), name, startAt:now + SET_CLOCK_PREP_MS, pausedAt:null as number|null, pausedMs:0};
+export function newSetClock(ex:number, set:number, target:number, name:string, now:number = Date.now(), prepMs:number = SET_CLOCK_PREP_MS) {
+  return {ex, set, target:Math.max(0, Math.round(target||0)), name, startAt:now + prepMs, pausedAt:null as number|null, pausedMs:0};
 }
 /** Secondi trascorsi (negativi durante la preparazione). */
 export function setClockElapsed(c:any, now:number = Date.now()) {
@@ -714,6 +714,16 @@ export function resumeSetClock(c:any, now:number = Date.now()) {
   if (!c || !c.pausedAt) return c;
   // in pausa durante la preparazione: si riparte con la preparazione rimanente
   return {...c, pausedMs:(c.pausedMs||0) + (now - c.pausedAt), pausedAt:null};
+}
+
+/** Serie a tempo in automatico: indice della serie da far partire a fine recupero, -1 se nessuna.
+ *  `armedId` è l'esercizio in cui è stato usato il cronometro: vale per le sue serie e per quelle a tempo dello stesso superset. */
+export function autoTimedSet(blocks:any[], armedId:string, current:number):number {
+  const list = toArray(blocks); const b = list[current]; const from = armedId ? list.find((x:any)=>x.id === armedId) : null;
+  if (!b || !from || b.wod || toArray(b.circuit).length || !['duration','distance_time','rounds_time'].includes(txt(b.tracking?.mode))) return -1;
+  const group = txt(b.supersetGroup).trim();
+  if (b !== from && (!group || group !== txt(from.supersetGroup).trim())) return -1;
+  return toArray(b.log).findIndex((x:any)=>!x.done);
 }
 
 // ---------- Esercizi saltati ----------

@@ -391,7 +391,7 @@ export function TabBar({tab, onChange, liveActive, bottomInset}:any) {
   </View>;
 }
 
-export function RestBar({seconds, finished, onAdd, onSkip, onOpen, next}:any) {
+export function RestBar({seconds, finished, onAdd, onSkip, onOpen, next, auto}:any) {
   const spoken = {backgroundColor:C.voiceDim, borderWidth:1.5, borderColor:C.voice};
   const tight = {minWidth:44, paddingHorizontal:6}; // con il testo grande la barra deve restare su una riga
   return <TouchableOpacity activeOpacity={0.9} onPress={onOpen} style={[S.restBar, {flexDirection:'column', alignItems:'stretch', gap:4}, finished && S.restBarDone]}>
@@ -407,7 +407,7 @@ export function RestBar({seconds, finished, onAdd, onSkip, onOpen, next}:any) {
       <TouchableOpacity style={[S.restBtn, tight, {backgroundColor:C.voice}]} onPress={onSkip}><Text style={[S.restBtnText,{color:C.voiceInk}]}>{finished ? 'OK' : 'Salta'}</Text></TouchableOpacity>
       <View style={finished && {backgroundColor:C.bg, borderRadius:22}}><MicButton size={44} /></View>
     </View>
-    {!!next && <Text style={[S.restLabel, {fontSize:13}, finished && {color:C.accentInk}]} numberOfLines={1}>Poi: {next}</Text>}
+    {!!next && <Text style={[S.restLabel, {fontSize:13}, finished && {color:C.accentInk}]} numberOfLines={1}>{auto && !finished ? 'Parte da sola' : 'Poi'}: {next}</Text>}
     <Text style={[S.restLabel, {color:finished ? C.accentInk : C.voice}]} numberOfLines={1}>{finished ? 'Di’ “ok” oppure “fatto”' : 'Di’ “fatto”, “salta”, “più 15”, “quanto manca”'}</Text>
   </TouchableOpacity>;
 }

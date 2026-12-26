@@ -14,7 +14,7 @@ import {
   formatDate, isWorkSet, localDateKey, logVolume, mergeHistory, migrateState, mondayKey, mondayOf, normalizeBundle, normalizeExercise,
   num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, recordFor, previousLogOf, entriesFor, serializeSet, setDistanceValue, setDurationValue,
   setRepsValue, setRoundsValue, setWeightValue, suggestedWeightFor, toArray, todayKey, trackingLabel, txt, warmupList, weekdayShort,
-  workoutVolume, flattenBlocksAll, missingWeight, nextExerciseIndex, skippedBefore, newSetClock, setClockView, setClockElapsed, pauseSetClock, resumeSetClock, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, programEnv, historyForEnv, workoutEnv, VOICE_HELP, historyForAI, type Env, sessionMinutes, isStaleWorkout, doneSetsCount, runSummary, runStats, simplifyRoute, runWorkout, cleanTrack, cumulative, formatDuration, formatPace, toGPX, kmSplits, removableSetIndex, replaceBlock, allSetsDone, upNext, isPastDateKey, weekStreak, replaceProgramsSameEnv, currentPace, haversine, RUN_EFFORTS, normalizeSpoken
+  workoutVolume, flattenBlocksAll, missingWeight, nextExerciseIndex, skippedBefore, newSetClock, autoTimedSet, setClockView, setClockElapsed, pauseSetClock, resumeSetClock, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, programEnv, historyForEnv, workoutEnv, VOICE_HELP, historyForAI, type Env, sessionMinutes, isStaleWorkout, doneSetsCount, runSummary, runStats, simplifyRoute, runWorkout, cleanTrack, cumulative, formatDuration, formatPace, toGPX, kmSplits, removableSetIndex, replaceBlock, allSetsDone, upNext, isPastDateKey, weekStreak, replaceProgramsSameEnv, currentPace, haversine, RUN_EFFORTS, normalizeSpoken
 } from './src/logic';
 import { BODY_FIELDS, bodyEvolution, it, parseCheck, upsertCheck } from './src/progress';
 import * as Store from './src/storage';
@@ -241,6 +241,7 @@ function Main() {
   function onRestFinished() {
     if (restNotified.current) return;
     restNotified.current = true;
+    if (startAutoRef.current?.()) { restNotified.current = true; return; }
     setRestEndAt(null); setRest(0); setRestDone(true);
     announceNextSet('Recupero finito.');
     if (settingsRef.current.timerHaptics) {
@@ -259,7 +260,7 @@ function Main() {
     if (!restEndAt) return;
     const remaining = Math.max(0, Math.ceil((restEndAt - Date.now())/1000));
     setRest(remaining);
-    if (remaining === 10 && !warned10.current) { warned10.current = true; say('Dieci secondi'); }
+    if (remaining === 10 && !warned10.current) { warned10.current = true; const k = autoNextRef.current(); say(k >= 0 ? `Dieci secondi, poi parte la serie ${k+1}` : 'Dieci secondi'); }
     const cue = restCues.current;
     if (settingsRef.current.restHalfway && remaining === Math.floor(cue.total/2) && cue.total >= 60 && !cue.half) { cue.half = true; say('Metà recupero'); }
     if (settingsRef.current.restCountdown !== false && remaining >= 1 && remaining <= 3 && !cue['c'+remaining]) { cue['c'+remaining] = true; say(remaining===3 ? 'Tre' : remaining===2 ? 'Due' : 'Uno'); }
@@ -294,14 +295,27 @@ function Main() {
   function clearRest() { restNotified.current = false; setRestEndAt(null); setRest(0); setRestDone(false); cancelRestEnd(); cancelWodCues(); }
 
   // ---- cronometro per le serie a tempo (plank, cardio…) ----
+  // In automatico: dopo il primo ▶ il recupero fa partire da solo il cronometro della serie dopo, fino all'ultima.
+  // I ref servono perché il timer del recupero vive più a lungo dello stato con cui è partito.
+  const autoTimed = useRef(''); // id dell'esercizio in cui si sta usando il cronometro
+  const autoNextRef = useRef<()=>number>(()=>-1);
+  const startAutoRef = useRef<(skipped?:boolean)=>boolean>(()=>false);
+  autoNextRef.current = () => settings.autoTimed === false || !activeWorkout || activeWorkout.manualEntry || setClock ? -1 : autoTimedSet(activeWorkout.blocks, autoTimed.current, currentIndex);
+  startAutoRef.current = (skipped = false) => {
+    const i = autoNextRef.current(); if (i < 0) return false;
+    // "tre, due, uno" lo ha già detto il recupero; se è stato saltato, o l'app era ferma, servono i 3″ di preparazione
+    const counted = !skipped && settings.restCountdown !== false && !!restCues.current.c1 && !!restEndAt && Date.now() - restEndAt < 1500;
+    startSetClock(i, counted ? 0 : undefined); return true;
+  };
+  function skipRest() { if (restEndAt && startAutoRef.current(true)) return; clearRest(); }
   function clockBody(c:any) { return `${c.name}, serie ${c.set+1}: tempo!`; }
-  function startSetClock(i:number) {
+  function startSetClock(i:number, prepMs?:number) {
     if (!activeWorkout || !live) return;
     if (setClock && setClock.ex === currentIndex && setClock.set === i) return stopSetClock(true);
     const x = live.log?.[i];
     const target = parseDurationInput(x?.durationSec) || parseDurationInput(x?.hintDuration) || 0;
     clearRest(); clockFlags.current = {};
-    const c = newSetClock(currentIndex, i, target, live.exerciseName);
+    const c = newSetClock(currentIndex, i, target, live.exerciseName, Date.now(), prepMs);
     setSetClock(c);
     if (target && settings.timerNotification) scheduleRestEnd(target + 3, clockBody(c), '⏱ Serie finita');
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(()=>null);
@@ -318,11 +332,12 @@ function Main() {
     const left = c.target - setClockElapsed(c);
     if (!c.pausedAt && left > 0 && settings.timerNotification) scheduleRestEnd(left, clockBody(c), '⏱ Serie finita');
   }
-  function cancelClock() { setSetClock(null); cancelRestEnd(); }
+  function cancelClock() { autoTimed.current = ''; setSetClock(null); cancelRestEnd(); }
   /** Ferma il cronometro e registra la serie con il tempo fatto (save=false: annulla senza registrare). */
   function stopSetClock(save:boolean, auto = false) {
     const c = setClock; if (!c) return;
     setSetClock(null); cancelRestEnd();
+    autoTimed.current = save ? txt(activeWorkout?.blocks?.[c.ex]?.id) : '';
     if (!save) return;
     const done = auto ? c.target : Math.max(0, Math.floor(setClockElapsed(c)));
     if (auto) {
@@ -440,7 +455,7 @@ function Main() {
         case 'wodRound': wodRound(1); return reply(`Round ${(wr?.rounds || 0) + 1}`);
         case 'wodRoundLess': if (!wr?.rounds) return fail('Nessun round da togliere'); wodRound(-1); return reply(`Round ${wr.rounds - 1}`);
         case 'wodExtra': { const n = c.n ?? c.seconds; wodExtra(n); return reply(`${Math.max(0, (wr?.extra || 0) + n)} ripetizioni extra`); };
-        case 'restSkip': clearRest(); return reply('Recupero chiuso');
+        case 'restSkip': skipRest(); return reply('Recupero chiuso');
         default: return fail('Qui questo comando non serve. Di’ aiuto per l’elenco.');
       }
     }
@@ -535,7 +550,7 @@ function Main() {
       }
       case 'ping': return answer(voice.usingHeadset ? `Ti sento dagli auricolari${voice.headset.name ? ' ' + voice.headset.name : ''}` : 'Ti sento dal microfono del telefono');
       case 'timerStart': { const sec = cmd.seconds || num(ex?.restSeconds, settings.defaultRestSeconds || 90); startTimer(sec); return reply(`Recupero ${sec >= 60 ? `${Math.floor(sec/60)} minut${Math.floor(sec/60) === 1 ? 'o' : 'i'}${sec%60 ? ` e ${sec%60}` : ''}` : `${sec} secondi`}`); }
-      case 'timerStop': if (!restEndAt) return fail('Nessun recupero in corso'); clearRest(); return reply('Recupero chiuso');
+      case 'timerStop': if (!restEndAt) return fail('Nessun recupero in corso'); autoTimed.current = ''; clearRest(); return reply('Recupero chiuso');
       case 'timerAdd': addRest(cmd.seconds); return reply(`${cmd.seconds > 0 ? 'Più' : 'Meno'} ${Math.abs(cmd.seconds)} secondi`);
       case 'timeLeft': return answer(restEndAt ? `Mancano ${Math.max(0, Math.ceil((restEndAt - Date.now())/1000))} secondi` : setClock ? `Cronometro a ${Math.floor(Math.max(0, setClockElapsed(setClock)))} secondi` : 'Nessun recupero in corso');
       case 'clockStart': { const i = pending(); if (!ex || i < 0) return fail('Nessuna serie da cronometrare'); if (setClock) return fail('Cronometro già in corso'); log(true, 'cronometro avviato'); return startSetClock(i); }
@@ -1283,17 +1298,20 @@ function Main() {
       setTab('live'); setSheet({type:'finish'}); return;
     }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(()=>null);
+    const chain = settings.autoTimed !== false && settings.autoRest && !copy.manualEntry;
     const step = settings.supersetGuide !== false ? supersetStep(copy.blocks, exIdx) : null;
     if (step && !step.rest) {
       // superset: subito al prossimo esercizio del gruppo, senza recupero
       const nx = copy.blocks[step.next]; const k = toArray(nx.log).findIndex((x:any)=>!x.done);
       clearRest(); setCurrentIndex(step.next); scrollTop();
       say(`Superset ${step.group}: ${nx.exerciseName}. ${spokenSet(nx.log?.[k], txt(nx.tracking?.mode,'weight_reps'))}`);
+      // anche il compagno di superset è a tempo: 10″ per cambiare posizione, poi parte da solo
+      if (chain && autoTimedSet(copy.blocks, autoTimed.current, step.next) >= 0) startTimer(10);
       return;
     }
     const restSec = step ? Math.max(...copy.blocks.filter((b:any)=>txt(b.supersetGroup).trim() === step.group).map((b:any)=>num(b.restSeconds, 60))) : num(ex.restSeconds, settings.defaultRestSeconds || 90);
     if (step && step.rest && step.next !== exIdx) { setCurrentIndex(step.next); liveRef.current = {w:copy, i:step.next}; scrollTop(); }
-    if (settings.autoRest && !activeWorkout.manualEntry) startTimer(restSec);
+    if (settings.autoRest && !activeWorkout.manualEntry) startTimer(restSec || (chain && autoTimedSet(copy.blocks, autoTimed.current, step ? step.next : exIdx) >= 0 ? 5 : 0));
   }
   function scrollTop() { requestAnimationFrame(()=>scrollRef.current?.scrollTo({y:0, animated:true})); }
   function adjustLiveSets(delta:number):boolean {
@@ -1674,7 +1692,7 @@ function Main() {
         </ScrollView>
       </KeyboardAvoidingView>
 
-      {showRestBar && <RestBar seconds={rest} finished={restDone && !restEndAt} onAdd={addRest} onSkip={clearRest} onOpen={()=>goTab('live')} next={upNext(activeWorkout?.blocks, currentIndex)} />}
+      {showRestBar && <RestBar seconds={rest} finished={restDone && !restEndAt} onAdd={addRest} onSkip={skipRest} auto={autoNextRef.current() >= 0} onOpen={()=>goTab('live')} next={upNext(activeWorkout?.blocks, currentIndex)} />}
       {showLiveNav && <View style={S.liveNav}>
         <Btn flex variant="secondary" voice="indietro" icon="chevron-back" text="Prec." disabled={currentIndex===0} onPress={()=>goToExercise(currentIndex-1)} />
         <MicButton size={48} />
