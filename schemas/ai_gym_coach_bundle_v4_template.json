@@ -1,0 +1,117 @@
+{
+  "schema": "ai_gym_coach_bundle_v4",
+  "createdAt": "2026-06-11T00:00:00.000Z",
+  "athlete": {
+    "name": "Marco",
+    "goal": "ricomposizione corporea",
+    "level": "base/intermedio",
+    "notes": ""
+  },
+  "programs": [
+    {
+      "id": "sala-attrezzi-3g",
+      "title": "Sala attrezzi — 3 giorni",
+      "durationWeeks": 6,
+      "goal": "dimagrimento progressivo, forza generale, tono muscolare",
+      "style": "strength_machines",
+      "days": [
+        {
+          "name": "Giorno 1 — Push",
+          "blocks": [
+            {
+              "type": "strength",
+              "id": "push-chest-press",
+              "exerciseName": "Chest Press Machine",
+              "equipmentName": "macchina chest press",
+              "brand": "",
+              "line": "",
+              "imageUrl": "",
+              "localImageUri": "",
+              "imageLabel": "CP",
+              "targetMuscles": [
+                "Petto",
+                "Tricipiti",
+                "Spalle"
+              ],
+              "sets": 4,
+              "reps": "8-10",
+              "targetWeight": "40",
+              "targetDurationSec": 0,
+              "targetDistanceKm": 0,
+              "targetRounds": 0,
+              "restSeconds": 90,
+              "tracking": {
+                "mode": "weight_reps",
+                "weightUnit": "kg",
+                "repsUnit": "reps",
+                "durationUnit": "sec",
+                "distanceUnit": "km",
+                "roundsUnit": "round"
+              },
+              "execution": "Schiena aderente, scapole stabili, spingi senza bloccare completamente i gomiti.",
+              "notes": "RPE 7, lascia 2 ripetizioni di margine.",
+              "supersetGroup": "",
+              "alternatives": [
+                {
+                  "id": "push-chest-press-panatta",
+                  "exerciseName": "Chest Press Panatta",
+                  "equipmentName": "Chest Press Panatta",
+                  "targetMuscles": [
+                    "Petto",
+                    "Tricipiti",
+                    "Spalle"
+                  ],
+                  "sets": 4,
+                  "reps": "8-10",
+                  "targetWeight": "40",
+                  "restSeconds": 90,
+                  "tracking": {
+                    "mode": "weight_reps"
+                  },
+                  "reason": "Usa se la macchina principale è occupata."
+                },
+                {
+                  "id": "push-dumbbell-press",
+                  "exerciseName": "Distensioni manubri su panca",
+                  "equipmentName": "Panca + manubri",
+                  "targetMuscles": [
+                    "Petto",
+                    "Tricipiti",
+                    "Spalle"
+                  ],
+                  "sets": 4,
+                  "reps": "8-10",
+                  "targetWeight": "",
+                  "restSeconds": 90,
+                  "tracking": {
+                    "mode": "weight_reps"
+                  },
+                  "reason": "Alternativa a pesi liberi con stesso pattern di spinta."
+                },
+                {
+                  "id": "push-pushup",
+                  "exerciseName": "Push-up",
+                  "equipmentName": "Corpo libero",
+                  "targetMuscles": [
+                    "Petto",
+                    "Tricipiti",
+                    "Spalle"
+                  ],
+                  "sets": 4,
+                  "reps": "10-15",
+                  "targetWeight": "corpo libero",
+                  "restSeconds": 60,
+                  "tracking": {
+                    "mode": "reps"
+                  },
+                  "reason": "Usa se non sono disponibili macchine o panche."
+                }
+              ],
+              "circuit": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

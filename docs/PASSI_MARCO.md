@@ -1,1 +1,0 @@
-Sostituisci tutta la repo con questa cartella v6. Commit, push, Actions > Build Android Release APK > Run workflow.
