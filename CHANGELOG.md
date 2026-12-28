@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.28 — 2026-12-28
+- **Esercizi per lato, in ogni scheda** (anche importata): l'app li riconosce da ripetizioni, nome o esecuzione ("per lato", "per gamba", "per braccio", unilaterale, plank laterale…).
+  - A tempo: primo lato, 5 secondi per cambiare, secondo lato, poi serie segnata e recupero. Vale anche per le stazioni a tempo dei circuiti. Si registra il tempo per lato (il più corto dei due se diversi).
+  - A ripetizioni: "per lato" è scritto nella colonna, nell'obiettivo e detto a voce; la spunta resta una sola, dopo entrambi i lati.
+- **Alternative tra tempo e ripetizioni:** l'esercizio sostituito non eredita più un numero senza senso (i "10 per lato" del Pallof press diventavano un plank laterale di 10 secondi). Ora il plank laterale parte da 20 secondi per lato, gli altri esercizi a tempo da 30.
+- L'obiettivo delle serie a tempo dice "sec".
+- Voce: "cambia lato".
+
 ## v0.27.1 — 2026-12-28
 - **Secondo tocco con il microfono Bluetooth acceso:** se gli auricolari lo mandano come "chiudi chiamata", l'app lo riconosce e spegne il microfono. Telefonate e auricolari scollegati non contano.
 - **Controllo del microfono in uso:** se con gli auricolari scelti sta registrando il telefono, l'app richiede il microfono giusto da capo; se non ci riesce lo dice a voce. La riga "Stato" mostra quale microfono è in uso.

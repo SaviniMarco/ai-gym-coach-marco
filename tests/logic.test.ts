@@ -1015,3 +1015,37 @@ test('serie a tempo in automatico: quale serie parte a fine recupero', () => {
   assert.equal(autoTimedSet([b('p','duration',[true,false],'A'), b('q','duration',[false],'A')], 'p', 1), 0, 'stesso superset');
   assert.equal(autoTimedSet([b('p','duration',[true,false],'A'), b('q','weight_reps',[false],'A')], 'p', 1), -1, 'a ripetizioni');
 });
+
+import { circuitRoundsDone as sideRounds } from '../src/circuit.ts';
+import { normalizeExercise as normEx, sideOf, goalText, swapReps, secondSide, clockResult } from '../src/logic.ts';
+test('esercizi per lato: riconosciuti in ogni scheda, cronometro su due lati', () => {
+  const yes:[any,string][] = [[{reps:'10 per lato'},'per lato'],[{reps:'8-10 per gamba'},'per gamba'],[{reps:'12 per braccio'},'per braccio'],[{reps:'30 sec/lato'},'per lato'],[{reps:'10 each side'},'per lato'],
+    [{reps:'40 sec', exerciseName:'Plank laterale'},'per lato'],[{reps:'12', exerciseName:'Leg extension unilaterale'},'per lato'],
+    [{reps:'12', execution:'Tutte le ripetizioni da un lato, poi l’altro.'},'per lato'],[{reps:'8-10', execution:'Discesa lenta. Ripetizioni per lato: registra il peso.'},'per lato']];
+  yes.forEach(([b, w])=>assert.equal(sideOf(b), w, JSON.stringify(b)));
+  [{reps:'12', exerciseName:'Chest Press'},{reps:'20 passi', exerciseName:'Affondi camminati'},{reps:'30 sec', exerciseName:'Plank'},{reps:'8-12', execution:'Porta un piede avanti, poi l’altro.'},{reps:'20 totali', exerciseName:'Plank laterale'},{reps:'8-10', targetWeight:'10 kg per braccio'}]
+    .forEach(b=>assert.equal(sideOf(b), '', JSON.stringify(b)));
+  const dur = {mode:'duration'};
+  assert.equal(goalText({reps:'10 per lato', tracking:dur}), '10 sec per lato');
+  assert.equal(goalText({reps:'40 sec', exerciseName:'Plank laterale', tracking:dur}), '40 sec per lato');
+  assert.equal(goalText({reps:'6 min', tracking:dur}), '6 min');
+  assert.equal(goalText({reps:'8-10', tracking:{mode:'weight_reps'}}), '8-10');
+  // alternative
+  const pallof = {reps:'10 per lato', tracking:{mode:'weight_reps'}};
+  assert.equal(swapReps({exerciseName:'Plank laterale', reps:'10 per lato', tracking:dur}, pallof), '20 sec per lato');
+  assert.equal(swapReps({exerciseName:'Bird dog', reps:'10 per lato', tracking:{mode:'reps'}}, pallof), '10 per lato');
+  assert.equal(swapReps({exerciseName:'Dead bug', reps:'40 sec', tracking:{mode:'reps'}}, {reps:'40 sec', tracking:dur}), '10-12');
+  assert.equal(swapReps({exerciseName:'Total Abdominal', reps:'10 per lato', tracking:{mode:'weight_reps'}}, pallof), '10');
+  assert.equal(swapReps({exerciseName:'Plank', reps:'45 sec', tracking:dur}, pallof), '45 sec');
+  const ex = normEx({exerciseName:'Pallof press', reps:'10 per lato', tracking:{mode:'weight_reps'}, alternatives:[{exerciseName:'Plank laterale', tracking:dur}]});
+  assert.equal(ex.alternatives[0].reps, '20 sec per lato');
+  // cronometro
+  const c2 = secondSide({ex:0, set:1, target:20, name:'x'}, 20, 1000);
+  assert.deepEqual([c2.side, c2.target, c2.startAt, clockResult(c2, 20), clockResult(c2, 12), clockResult(c2, 0), clockResult({side:0}, 9)], [2, 20, 6000, 20, 12, 20, 9]);
+  assert.equal(secondSide({ex:0, set:0, target:0, name:'x'}, 17, 0).target, 17);
+  // circuito
+  const plan = circuitPlan({targetRounds:2, restBetweenRoundsSec:30, circuit:[{exerciseName:'Plank laterale', reps:'30 sec'}, {exerciseName:'Affondi', reps:'10 per gamba'}]});
+  const st = circuitSteps(plan);
+  assert.deepEqual(st.slice(0,5).map(x=>[x.kind, x.seconds, x.side || 0]), [['work',30,1],['rest',5,0],['work',30,2],['work',0,0],['rest',30,0]]);
+  assert.equal(sideRounds(st, {started:true, i:4}), 1); assert.equal(sideRounds(st, {started:true, i:2}), 0);
+});

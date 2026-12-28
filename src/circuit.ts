@@ -1,5 +1,7 @@
 // Circuiti guidati: round × stazioni con recuperi, timer a passi e spiegazione di ogni stazione.
-// Funzioni pure, nessun import: testate in tests/logic.test.ts. Il pannello è CircuitPanel in components.tsx.
+// Funzioni pure: testate in tests/logic.test.ts. Il pannello è CircuitPanel in components.tsx.
+
+import { sideOf } from './logic.ts';
 
 const arr = (v:any):any[] => Array.isArray(v) ? v : [];
 const str = (v:any) => String(v ?? '');
@@ -43,7 +45,7 @@ export function circuitPlan(block:any) {
     const own = n0(c?.durationSec) || stationSeconds(c?.reps);
     const timed = own || workSec;
     return {index:i, name: str(c?.exerciseName) || 'Stazione', reps: str(c?.reps), weight: str(c?.weight), notes: str(c?.notes), execution: str(c?.execution),
-      alternatives: arr(c?.alternatives), seconds: timed, kind: stationKind(c?.reps, timed)};
+      alternatives: arr(c?.alternatives), side: sideOf(c), seconds: timed, kind: stationKind(c?.reps, timed)};
   });
   const restRounds = block?.restBetweenRoundsSec != null ? n0(block.restBetweenRoundsSec)
     : block?.wod?.format === 'rounds' ? 0 : n0(block?.restSeconds);
@@ -51,14 +53,18 @@ export function circuitPlan(block:any) {
   return {rounds, stations, restRounds, restStations};
 }
 
-export type CircuitStep = {kind:'work'|'rest', round:number, station:number, seconds:number};
+const SIDE_CHANGE_SEC = 5;
+export type CircuitStep = {kind:'work'|'rest', round:number, station:number, seconds:number, side?:1|2, change?:boolean};
 
 /** Sequenza completa: stazione, (pausa tra stazioni), …, recupero tra round. L'ultimo round non ha recupero. */
 export function circuitSteps(plan:any):CircuitStep[] {
   const out:CircuitStep[] = [];
   const S = plan.stations.length;
   for (let r = 0; r < plan.rounds; r++) for (let s = 0; s < S; s++) {
-    out.push({kind:'work', round:r, station:s, seconds:plan.stations[s].seconds || 0});
+    const seconds = plan.stations[s].seconds || 0;
+    // stazione a tempo per lato: primo lato, cambio, secondo lato
+    if (seconds && plan.stations[s].side) out.push({kind:'work', round:r, station:s, seconds, side:1}, {kind:'rest', round:r, station:s, seconds:SIDE_CHANGE_SEC, change:true}, {kind:'work', round:r, station:s, seconds, side:2});
+    else out.push({kind:'work', round:r, station:s, seconds});
     const lastStation = s === S - 1, lastRound = r === plan.rounds - 1;
     if (!lastStation && plan.restStations > 0) out.push({kind:'rest', round:r, station:s+1, seconds:plan.restStations});
     if (lastStation && !lastRound && plan.restRounds > 0) out.push({kind:'rest', round:r+1, station:0, seconds:plan.restRounds});

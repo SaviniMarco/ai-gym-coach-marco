@@ -97,13 +97,13 @@ function normalizeExerciseCore(b:any, pathId:string, includeAlternatives:boolean
   const tracking = inferTracking({...b,type}, circuit.length);
   const rawAlts = toArray(b?.alternatives || b?.alternativeExercises || b?.alternative_exercises || b?.substitutions || b?.alternative || b?.alternative_esercizi || b?.sostituzioni || b?.alternatives_list);
   const textAlts = !rawAlts.length ? extractTextAlternatives([b?.execution, b?.instructions, b?.notes, b?.note, b?.description].map((x:any)=>txt(x)).join('\n')) : [];
+  const repsRaw = b?.reps ?? b?.ripetizioni ?? b?.duration ?? b?.time;
   const alternatives = includeAlternatives ? [...rawAlts, ...textAlts].slice(0,8).map((a0:any,i:number)=>{
     const a = typeof a0 === 'string' ? {exerciseName:a0} : a0;
     const alt = normalizeExerciseCore({sets:b?.sets, reps:b?.reps, restSeconds:b?.restSeconds, targetMuscles:b?.targetMuscles, tracking:b?.tracking, type:b?.type, ...a}, `${pathId}-alt-${i+1}`, false);
-    return {...alt, reason:txt(a?.reason || a?.useWhen || a?.why || (a0?.fromText ? 'Indicata nelle note della scheda' : 'Alternativa equivalente'))};
+    return {...alt, reps:swapReps(alt, {reps:repsRaw, tracking}), reason:txt(a?.reason || a?.useWhen || a?.why || (a0?.fromText ? 'Indicata nelle note della scheda' : 'Alternativa equivalente'))};
   }) : [];
   const videoUrl = txt(b?.videoUrl || b?.video || b?.youtube || b?.videoLink) || extractUrls(txt(b?.execution) + ' ' + txt(b?.notes))[0] || '';
-  const repsRaw = b?.reps ?? b?.ripetizioni ?? b?.duration ?? b?.time;
   return {
     type,
     id: txt(b?.id || pathId),
@@ -298,6 +298,37 @@ export function repRange(v:any) {
   if (m) return {low:Number(m[1]), high:Number(m[2])};
   const n = t.match(/\d+/);
   return n ? {low:Number(n[0]), high:Number(n[0])} : null;
+}
+// ---------- Esercizi contati per lato ----------
+const SIDE_WORD = /(?:\b(?:per|ogni|x|a|each|per ogni)\s*|\/\s*)(lato|lati|fianco|parte|side|gamba|leg|braccio|arm)\b/;
+const SIDE_NAME = /plank lateral|side plank|copenhagen|unilateral|monopodalic|single[- ](?:leg|arm)|\ba (?:un|una) (?:braccio|gamba|mano)\b/;
+const SIDE_HOW = /(?:ripetizioni|secondi|sec) per (?:lato|braccio|gamba)|(?:un|una) (?:lato|braccio|gamba|fianco)[^.]{0,25}\b(?:poi|passa)\b|\bpoi (?:il |dal )?lato opposto|\bpoi (?:l.altro lato|l.altro braccio|l.altra gamba)/;
+/** "per lato", "per gamba", "per braccio" se la serie va fatta su tutti e due i lati, altrimenti ''. Vale per qualsiasi scheda: guarda ripetizioni, nome ed esecuzione. */
+export function sideOf(b:any):string {
+  const m = txt(b?.reps).toLowerCase().match(SIDE_WORD);
+  if (m) return /gamba|leg/.test(m[1]) ? 'per gamba' : /braccio|arm/.test(m[1]) ? 'per braccio' : 'per lato';
+  if (/total|alternat/.test(txt(b?.reps).toLowerCase())) return '';
+  const name = txt(b?.exerciseName || b?.name).toLowerCase();
+  return (SIDE_NAME.test(name) && !/alternat/.test(name)) || SIDE_HOW.test(txt(b?.execution).toLowerCase()) ? 'per lato' : '';
+}
+const BOTH_SIDES = /abdominal|crunch|leg (?:press|curl|extension)|chest|lat machine|low row|pulley|traction|trazioni|push-?up|\bhack|^squat|goblet|panca piana|hip thrust|stacco rumeno|hollow|sit-?up/;
+const TIME_UNIT = /\d\s*(?:s|sec|second[oi]|min|minut[oi]|"|'|″|′)(?![a-z])|\d:\d\d/i;
+/** Obiettivo da mostrare: nelle serie a tempo dice che sono secondi ("10 per lato" → "10 sec per lato"), e aggiunge "per lato" se manca. */
+export function goalText(b:any):string {
+  let t = txt(b?.reps).trim(); if (!t) return '—';
+  if (b?.tracking?.mode === 'duration' && !TIME_UNIT.test(t)) t = t.replace(/^(\d+(?:\s*[-–]\s*\d+)?)(?!\s*(?:km|m\b|round|gir))/, '$1 sec');
+  const side = sideOf(b); return side && !SIDE_WORD.test(t.toLowerCase()) ? `${t} ${side}` : t;
+}
+/** Un'alternativa senza ripetizioni proprie eredita quelle dell'originale: tra tempo e ripetizioni non ha senso
+ *  ("10 per lato" di un Pallof press diventava un plank di 10 secondi). */
+export function swapReps(alt:any, original:any):string {
+  const mine = txt(alt?.reps); if (mine.trim() !== txt(original?.reps).trim() || alt?.targetDurationSec || toArray(alt?.circuit).length) return mine;
+  const mode = txt(alt?.tracking?.mode), from = txt(original?.tracking?.mode); const timed = TIME_UNIT.test(mine);
+  if (mode === 'duration' && !timed && ['weight_reps','reps'].includes(from)) return sideOf({...alt, reps:''}) ? '20 sec per lato' : '30 sec';
+  if (['weight_reps','reps'].includes(mode) && timed && from === 'duration') return '10-12';
+  // "10 per lato" di un dead bug non vale per una macchina che lavora con entrambi i lati insieme
+  if (SIDE_WORD.test(mine.toLowerCase()) && BOTH_SIDES.test(txt(alt?.exerciseName).toLowerCase()) && !sideOf({...alt, reps:''})) return mine.replace(/\s*(?:per|ogni|x|a|\/)\s*(?:ogni\s*)?(?:lato|lati|fianco|parte|gamba|braccio)\b/i, '').trim() || mine;
+  return mine;
 }
 export function setWeightValue(x:any) { return parseWeight(x?.weightKg ?? x?.kg) || 0; }
 export function setRepsValue(x:any) { return parseWeight(x?.reps ?? x?.repsDone) || 0; }
@@ -716,6 +747,14 @@ export function resumeSetClock(c:any, now:number = Date.now()) {
   return {...c, pausedMs:(c.pausedMs||0) + (now - c.pausedAt), pausedAt:null};
 }
 
+/** Serie a tempo per lato: finito il primo si cambia posizione (5″) e parte il secondo. Senza obiettivo il secondo dura quanto il primo. */
+export const SIDE_SWITCH_MS = 5000;
+export function secondSide(c:any, done:number, now:number = Date.now()) {
+  return {...newSetClock(c.ex, c.set, c.target || done, c.name, now, SIDE_SWITCH_MS), side:2, first:done};
+}
+/** Tempo da registrare: per lato, il più corto dei due. */
+export function clockResult(c:any, done:number) { return c?.side === 2 ? (done > 0 ? Math.min(c.first, done) : c.first) : done; }
+
 /** Serie a tempo in automatico: indice della serie da far partire a fine recupero, -1 se nessuna.
  *  `armedId` è l'esercizio in cui è stato usato il cronometro: vale per le sue serie e per quelle a tempo dello stesso superset. */
 export function autoTimedSet(blocks:any[], armedId:string, current:number):number {
@@ -791,7 +830,8 @@ export function upNext(blocks:any[], current:number):string {
   const mode = txt(b.tracking?.mode, 'weight_reps');
   const goal = mode === 'weight_reps' ? [v('weightKg') && `${v('weightKg')} kg`, v('reps')].filter(Boolean).join(' × ')
     : mode === 'reps' ? (v('reps') && `${v('reps')} rip.`) : mode === 'distance_time' ? [v('distanceKm') && `${v('distanceKm')} km`, v('durationSec')].filter(Boolean).join(' · ') : mode === 'duration' ? v('durationSec') : '';
-  return [k === current ? `Serie ${i+1} di ${b.log.length}` : b.exerciseName, goal].filter(Boolean).join(' · ');
+  const side = goal ? sideOf(b) : '';
+  return [k === current ? `Serie ${i+1} di ${b.log.length}` : b.exerciseName, side ? `${goal} ${side}` : goal].filter(Boolean).join(' · ');
 }
 
 // ---------- Date scritte o scelte a mano ----------
@@ -1191,6 +1231,7 @@ export function parseVoiceCommand(raw:string):VoiceCommand {
   if (has(/\b(aggiungi|piu|allunga)\b/) && has(/\d/) && !has(/\bserie\b/)) return {type:'timerAdd', seconds: spokenSeconds(t) || 30};
   if (has(/\b(meno|togli|accorcia)\b/) && has(/\d/) && !has(/\bserie\b/)) return {type:'timerAdd', seconds: -(spokenSeconds(t) || 15)};
   // cronometro delle serie a tempo
+  if (has(/\b(cambi[ao]|altro) lato\b/)) return {type:'clockStop'};
   if (has(/\b(ferma|stop|stoppa)\b.*\bcronometro\b/)) return {type:'clockStop'};
   if (has(/\bcronometro\b/)) return {type:'clockStart'};
   if (has(/\b(timer|recupero|pausa)\b/)) { const s = spokenSeconds(t); return s ? {type:'timerStart', seconds:s} : {type:'timerStart'}; }

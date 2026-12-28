@@ -10,7 +10,7 @@ import * as Sharing from 'expo-sharing';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 
 import { BUILTIN_EXERCISES, DEFAULT_SETTINGS, EMPTY_REQUEST, LIBRARY_FILTERS, VERSION } from '../data';
-import {
+import { goalText,
   addDays, bestSetSummary, computeRecord, dateFromKey, defaultLogFor, estimate1RM, exerciseEntry, exerciseKey, flattenBlocks, fmt,
   formatDate, isWorkSet, localDateKey, logVolume, mergeHistory, migrateState, mondayKey, mondayOf, normalizeBundle, normalizeExercise,
   num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, recordFor, memoryKey, serializeSet, setDistanceValue, setDurationValue,
@@ -57,7 +57,7 @@ export function renderSheets(ctx:any, ...args:any[]):any {
               <ExerciseImage block={a} />
               <View style={{flex:1}}>
                 <Text style={S.itemTitle}>{a.exerciseName}</Text>
-                <Text style={S.muted}>{a.equipmentName || 'Corpo libero'} · {a.sets}×{a.reps}</Text>
+                <Text style={S.muted}>{a.equipmentName || 'Corpo libero'} · {a.sets}×{goalText(a)}</Text>
                 {!!a.reason && <Text style={S.tiny}>{a.reason}</Text>}
                 {!isAvailable(a, gym) && <Text style={[S.tiny,{color:C.warnText}]}>Attrezzo segnato come non disponibile</Text>}
                 {!!recordFor(a, records)?.lastWeight && <Text style={S.tiny}>Ultima volta {recordFor(a, records).lastWeight} kg × {recordFor(a, records).lastReps}</Text>}
@@ -124,7 +124,7 @@ export function renderSheets(ctx:any, ...args:any[]):any {
       const hist = exerciseHistory(b);
       return <Sheet visible title={b.exerciseName} onClose={()=>setSheet(null)}>
         <ExerciseImage block={b} big />
-        <Text style={S.muted}>{b.equipmentName || 'Corpo libero'} · {b.sets}×{b.reps} · rec. {b.restSeconds}s · {trackingLabel(b)}</Text>
+        <Text style={S.muted}>{b.equipmentName || 'Corpo libero'} · {b.sets}×{goalText(b)} · rec. {b.restSeconds}s · {trackingLabel(b)}</Text>
         <MuscleChips muscles={b.targetMuscles} />
         {!!toArray(b.secondaryMuscles).length && <Text style={S.tiny}>Secondari: {toArray(b.secondaryMuscles).join(', ')}</Text>}
         <HowTo block={b} />

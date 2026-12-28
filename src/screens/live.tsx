@@ -15,7 +15,7 @@ import {
   formatDate, isWorkSet, localDateKey, logVolume, mergeHistory, migrateState, mondayKey, mondayOf, normalizeBundle, normalizeExercise,
   num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, recordFor, serializeSet, setDistanceValue, setDurationValue,
   setRepsValue, setRoundsValue, setWeightValue, suggestedWeightFor, toArray, todayKey, trackingLabel, txt, warmupList, weekdayShort,
-  workoutVolume, flattenBlocksAll, nextExerciseIndex, skippedBefore, setClockView, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, programEnv
+  workoutVolume, flattenBlocksAll, nextExerciseIndex, skippedBefore, setClockView, sideOf, goalText, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, programEnv
 } from '../logic';
 import * as Store from '../storage';
 import { cancelRestEnd, scheduleRestEnd } from '../notify';
@@ -125,7 +125,7 @@ export function renderLive(ctx:any, ...args:any[]):any {
   
         {guided ? null :
         ex.wod ? null : <View style={[S.targetBox,{flexDirection:'row',flexWrap:'wrap',gap:14}]}>
-          <View><Text style={S.tiny}>OBIETTIVO</Text><Text style={S.itemTitle}>{ex.sets} × {ex.reps || '—'}</Text></View>
+          <View><Text style={S.tiny}>OBIETTIVO</Text><Text style={S.itemTitle}>{ex.sets} × {goalText(ex)}</Text></View>
           {num(ex.restSeconds, 0) > 0 && <View><Text style={S.tiny}>RECUPERO</Text><Text style={S.itemTitle}>{ex.restSeconds}s</Text></View>}
           {mode==='weight_reps' && !!rec?.nextSuggestedWeight && <TouchableOpacity onPress={()=>applySuggested(rec.nextSuggestedWeight)} hitSlop={10} accessibilityLabel={`Usa ${rec.nextSuggestedWeight} kg in tutte le serie`}><Text style={S.tiny}>SUGGERITO</Text><Text style={[S.itemTitle,{color:C.voice,textDecorationLine:'underline'}]}>{rec.nextSuggestedWeight} kg</Text><Text style={[S.tiny,{color:C.voice}]}>“usa suggerito”</Text></TouchableOpacity>}
           {mode==='weight_reps' && !!rec?.bestWeight && <View><Text style={S.tiny}>RECORD</Text><Text style={S.itemTitle}>{rec.bestWeight} kg</Text></View>}
@@ -138,10 +138,11 @@ export function renderLive(ctx:any, ...args:any[]):any {
           onSync={circuitSyncRun} onFinish={circuitFinishRun} onReset={circuitReset} onShowMove={showMove} onSwap={circuitSwap} onStationRest={circuitStationRest} />}
         {!!ex.wod && !guided && <WodPanel lastText={txt(prevWork[0]?.note) || (prevWork[0] ? `${setRoundsValue(prevWork[0])} round in ${fmt(setDurationValue(prevWork[0]))}` : '')} bestText={wodBestText(rec, ex.wod.format)} block={ex} run={wodRunOf(ex)} onStart={wodStart} onPause={wodPause} onReset={wodReset} onRound={wodRound} onExtra={wodExtra} onFinish={wodFinish} onShowMove={showMove} />}
         {!!ex.wod && !guided && <Text style={[S.tiny,{marginTop:10}]}>Punteggio registrato (modificabile):</Text>}
+        {!guided && !ex.wod && !!sideOf(ex) && <Text style={[S.tiny,{marginTop:8,color:C.textSoft}]}>{timedMode ? 'Per lato: il timer fa il primo lato, ti dà 5 secondi per cambiare e fa il secondo. Poi parte il recupero.' : 'Per lato: spunta la serie dopo aver fatto entrambi i lati.'}</Text>}
         {timedMode && clockHere && <SetClockPanel clock={setClock} view={clockView} onPause={pauseClock} onResume={resumeClock} onAdd={addClock} onStop={()=>stopSetClock(true)} onCancel={cancelClock} />}
-        {timedMode && !setClock && nextTimed >= 0 && <Btn voice="cronometro" icon="stopwatch-outline" style={{marginTop:12}} text={`Avvia timer · serie ${nextTimed+1}${nextTarget ? ` · ${fmt(nextTarget)}` : ' (cronometro)'}`} onPress={()=>startSetClock(nextTimed)} />}
+        {timedMode && !setClock && nextTimed >= 0 && <Btn voice="cronometro" icon="stopwatch-outline" style={{marginTop:12}} text={`Avvia timer · serie ${nextTimed+1}${nextTarget ? ` · ${fmt(nextTarget)}${sideOf(ex) ? ' per lato' : ''}` : ' (cronometro)'}`} onPress={()=>startSetClock(nextTimed)} />}
         {timedMode && settings.autoRest && nextTimed >= 0 && <SettingToggle label="In automatico: dopo il recupero la serie parte da sola" value={settings.autoTimed !== false} onPress={()=>setSettings({...settings, autoTimed:settings.autoTimed === false})} />}
-        {!guided && <><SetTable mode={mode} log={ex.log} prevText={prevText} showRpe={settings.showRpe}
+        {!guided && <><SetTable mode={mode} side={sideOf(ex)} log={ex.log} prevText={prevText} showRpe={settings.showRpe}
           onUpdate={updateSet} onToggle={toggleSet} onCycle={cycleSetType} onCopyPrev={copyPrevSession}
           onTimer={timedMode ? startSetClock : undefined} timerSet={clockHere ? setClock.set : -1} />
         <TouchableOpacity onPress={()=>setSettings({...settings, liveTips:!settings.liveTips})} hitSlop={8}><Text style={[S.tiny,{marginTop:6,color:C.accent}]}>{settings.liveTips ? 'Nascondi aiuto' : 'Come si usa? ›'}</Text></TouchableOpacity>

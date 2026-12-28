@@ -14,7 +14,7 @@ import {
   formatDate, isWorkSet, localDateKey, logVolume, mergeHistory, migrateState, mondayKey, mondayOf, normalizeBundle, normalizeExercise,
   num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, recordFor, previousLogOf, entriesFor, serializeSet, setDistanceValue, setDurationValue,
   setRepsValue, setRoundsValue, setWeightValue, suggestedWeightFor, toArray, todayKey, trackingLabel, txt, warmupList, weekdayShort,
-  workoutVolume, flattenBlocksAll, missingWeight, nextExerciseIndex, skippedBefore, newSetClock, autoTimedSet, setClockView, setClockElapsed, pauseSetClock, resumeSetClock, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, programEnv, historyForEnv, workoutEnv, VOICE_HELP, historyForAI, type Env, sessionMinutes, isStaleWorkout, doneSetsCount, runSummary, runStats, simplifyRoute, runWorkout, cleanTrack, cumulative, formatDuration, formatPace, toGPX, kmSplits, removableSetIndex, replaceBlock, allSetsDone, upNext, isPastDateKey, weekStreak, replaceProgramsSameEnv, currentPace, haversine, RUN_EFFORTS, normalizeSpoken
+  workoutVolume, flattenBlocksAll, missingWeight, nextExerciseIndex, skippedBefore, newSetClock, secondSide, clockResult, sideOf, goalText, swapReps, autoTimedSet, setClockView, setClockElapsed, pauseSetClock, resumeSetClock, DATA_VERSION, BUNDLE_SCHEMAS, fillFromHints, hintKey, nextWorkoutFor, stripUrls, supersetStep, weeklyReport, programProgress, workoutsOfProgram, wodLabel, wodClock, programEnv, historyForEnv, workoutEnv, VOICE_HELP, historyForAI, type Env, sessionMinutes, isStaleWorkout, doneSetsCount, runSummary, runStats, simplifyRoute, runWorkout, cleanTrack, cumulative, formatDuration, formatPace, toGPX, kmSplits, removableSetIndex, replaceBlock, allSetsDone, upNext, isPastDateKey, weekStreak, replaceProgramsSameEnv, currentPace, haversine, RUN_EFFORTS, normalizeSpoken
 } from './src/logic';
 import { BODY_FIELDS, bodyEvolution, it, parseCheck, upsertCheck } from './src/progress';
 import * as Store from './src/storage';
@@ -254,7 +254,7 @@ function Main() {
     if (!ex) return say(prefix);
     const idx = toArray(ex.log).findIndex((x:any)=>!x.done);
     if (idx < 0) { const nx = w.blocks.find((b:any)=>toArray(b.log).some((x:any)=>!x.done)); return say(`${prefix} ${nx ? `Passa a ${nx.exerciseName}` : 'Allenamento completato'}.`); }
-    say(`${prefix} ${ex.exerciseName}, serie ${idx+1}. ${spokenSet(ex.log[idx], txt(ex.tracking?.mode,'weight_reps'))}`);
+    say(`${prefix} ${ex.exerciseName}, serie ${idx+1}. ${spokenSet(ex.log[idx], txt(ex.tracking?.mode,'weight_reps'), sideOf(ex))}`);
   }
   function syncRest() {
     if (!restEndAt) return;
@@ -308,14 +308,14 @@ function Main() {
     startSetClock(i, counted ? 0 : undefined); return true;
   };
   function skipRest() { if (restEndAt && startAutoRef.current(true)) return; clearRest(); }
-  function clockBody(c:any) { return `${c.name}, serie ${c.set+1}: tempo!`; }
+  function clockBody(c:any) { return c.side === 1 ? `${c.name}, serie ${c.set+1}: cambia lato` : `${c.name}, serie ${c.set+1}: tempo!`; }
   function startSetClock(i:number, prepMs?:number) {
     if (!activeWorkout || !live) return;
     if (setClock && setClock.ex === currentIndex && setClock.set === i) return stopSetClock(true);
     const x = live.log?.[i];
     const target = parseDurationInput(x?.durationSec) || parseDurationInput(x?.hintDuration) || 0;
     clearRest(); clockFlags.current = {};
-    const c = newSetClock(currentIndex, i, target, live.exerciseName, Date.now(), prepMs);
+    const c = {...newSetClock(currentIndex, i, target, live.exerciseName, Date.now(), prepMs), side:sideOf(live) ? 1 : 0};
     setSetClock(c);
     if (target && settings.timerNotification) scheduleRestEnd(target + 3, clockBody(c), '⏱ Serie finita');
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(()=>null);
@@ -336,10 +336,19 @@ function Main() {
   /** Ferma il cronometro e registra la serie con il tempo fatto (save=false: annulla senza registrare). */
   function stopSetClock(save:boolean, auto = false) {
     const c = setClock; if (!c) return;
+    if (save && c.side === 1) {
+      const first = auto ? c.target : Math.floor(setClockElapsed(c));
+      if (first > 0) {
+        const n = secondSide(c, first); clockFlags.current = {}; setSetClock(n);
+        Vibration.vibrate([0,300,150,300]); say('Cambio lato');
+        if (settings.timerNotification) scheduleRestEnd(n.target + 5, clockBody(n), '⏱ Serie finita');
+        return;
+      }
+    }
     setSetClock(null); cancelRestEnd();
     autoTimed.current = save ? txt(activeWorkout?.blocks?.[c.ex]?.id) : '';
     if (!save) return;
-    const done = auto ? c.target : Math.max(0, Math.floor(setClockElapsed(c)));
+    const done = clockResult(c, auto ? c.target : Math.max(0, Math.floor(setClockElapsed(c))));
     if (auto) {
       Vibration.vibrate([0,500,200,500,200,500]);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(()=>null);
@@ -350,7 +359,7 @@ function Main() {
   clockCheckRef.current = () => {
     const c = setClock; if (!c || c.pausedAt) return;
     const v = setClockView(c); const f = clockFlags.current;
-    if (v.phase === 'prep') { const k = 'p'+v.seconds; if (!f[k]) { f[k] = true; say(v.seconds===3 ? 'Tre' : v.seconds===2 ? 'Due' : 'Uno'); } return; }
+    if (v.phase === 'prep') { const k = 'p'+v.seconds; if (!f[k]) { f[k] = true; if (v.seconds <= 3) say(v.seconds===3 ? 'Tre' : v.seconds===2 ? 'Due' : 'Uno'); } return; }
     if (!f.go) { f.go = true; say('Via!'); Vibration.vibrate(200); }
     if (c.target >= 20 && v.phase === 'run' && v.seconds === 10 && !f.ten) { f.ten = true; say('Dieci secondi'); }
     if (v.phase === 'done') stopSetClock(true, true);
@@ -398,6 +407,7 @@ function Main() {
     const fail = (t:string) => { log(false, t); beep(false); sayConfirm(t); };
     const reply = (t:string) => { log(true, t); if (soundOnly) beep(true); else sayConfirm(t); };
     const w = activeWorkout; const ex = live;
+    const firstSide = () => setClock?.side === 1 && setClockElapsed(setClock) >= 1; // "fatto" sul primo lato: si passa al secondo
     const pending = () => toArray(ex?.log).findIndex((x:any)=>!x.done);
     const mode = txt(ex?.tracking?.mode, 'weight_reps');
     // stesso comando, effetto diverso secondo cosa c'è sullo schermo
@@ -515,8 +525,8 @@ function Main() {
         if (cmd.weightKg != null) extra.weightKg = String(cmd.weightKg);
         if (cmd.reps != null) { if (mode === 'rounds_time') extra.rounds = String(cmd.reps); else extra.reps = String(cmd.reps); }
         if (cmd.durationSec) extra.durationSec = fmt(cmd.durationSec);
-        if (setClock && setClock.ex === currentIndex && setClock.set === i) { lastVoiceSet.current = {id:ex.id, ex:currentIndex, set:i, before:ex.log[i]}; reply('Tempo registrato'); stopSetClock(true); return; }
-        const shown = spokenSet({...ex.log[i], ...extra}, mode);
+        if (setClock && setClock.ex === currentIndex && setClock.set === i) { if (firstSide()) { log(true, 'cambio lato'); return stopSetClock(true); } lastVoiceSet.current = {id:ex.id, ex:currentIndex, set:i, before:ex.log[i]}; reply('Tempo registrato'); stopSetClock(true); return; }
+        const shown = spokenSet({...ex.log[i], ...extra}, mode, sideOf(ex));
         const left = toArray(ex.log).length - i - 1;
         lastVoiceSet.current = {id:ex.id, ex:currentIndex, set:i, before:ex.log[i]};
         reply(`Serie ${i+1} fatta${shown ? ': ' + shown : ''}. ${left ? `Ne ${left === 1 ? 'manca una' : `mancano ${left}`}.` : 'Esercizio completato.'}`);
@@ -537,7 +547,7 @@ function Main() {
           if (cmd.durationSec) x.durationSec = fmt(cmd.durationSec);
         }
         setActiveWorkout(copy);
-        if (cmd.type === 'fix') return reply(`Corretta, serie ${last.set+1}: ${spokenSet(target.log[last.set], m)}`);
+        if (cmd.type === 'fix') return reply(`Corretta, serie ${last.set+1}: ${spokenSet(target.log[last.set], m, sideOf(target))}`);
         lastVoiceSet.current = null; clearRest(); setCurrentIndex(last.ex);
         if (sheet?.type === 'finish') setSheet(null);
         return reply(`Annullata: ${b.exerciseName}, serie ${last.set+1}`);
@@ -554,11 +564,11 @@ function Main() {
       case 'timerAdd': addRest(cmd.seconds); return reply(`${cmd.seconds > 0 ? 'Più' : 'Meno'} ${Math.abs(cmd.seconds)} secondi`);
       case 'timeLeft': return answer(restEndAt ? `Mancano ${Math.max(0, Math.ceil((restEndAt - Date.now())/1000))} secondi` : setClock ? `Cronometro a ${Math.floor(Math.max(0, setClockElapsed(setClock)))} secondi` : 'Nessun recupero in corso');
       case 'clockStart': { const i = pending(); if (!ex || i < 0) return fail('Nessuna serie da cronometrare'); if (setClock) return fail('Cronometro già in corso'); log(true, 'cronometro avviato'); return startSetClock(i); }
-      case 'clockStop': if (!setClock) return fail('Nessun cronometro in corso'); reply('Tempo registrato'); return stopSetClock(true);
+      case 'clockStop': if (!setClock) return fail('Nessun cronometro in corso'); if (firstSide()) { log(true, 'cambio lato'); return stopSetClock(true); } reply('Tempo registrato'); return stopSetClock(true);
       case 'addSet': adjustLiveSets(1); return reply('Serie aggiunta');
       case 'removeSet': return adjustLiveSets(-1) ? reply('Serie tolta') : fail('Nessuna serie da togliere');
       case 'status': { const i = pending(); if (!ex) return fail('Nessun esercizio');
-        return answer(i < 0 ? `${ex.exerciseName}: completato.` : `${ex.exerciseName}, serie ${i+1} di ${toArray(ex.log).length}. ${spokenSet(ex.log[i], mode)}. Recupero ${num(ex.restSeconds, 90)} secondi.`); }
+        return answer(i < 0 ? `${ex.exerciseName}: completato.` : `${ex.exerciseName}, serie ${i+1} di ${toArray(ex.log).length}. ${spokenSet(ex.log[i], mode, sideOf(ex))}. Recupero ${num(ex.restSeconds, 90)} secondi.`); }
       case 'weight': { if (!ex) return fail('Nessun esercizio');
         const sug = suggestedWeightFor(ex, records); const prev = toArray(previousLogFor(ex)).filter((x:any)=>x.setType !== 'warmup')[0];
         return answer([sug ? `Peso suggerito ${String(sug).replace('.', ',')} chili.` : 'Nessun peso suggerito.', prev ? `Ultima volta ${spokenSet(prev, mode)}.` : ''].join(' ')); }
@@ -1304,7 +1314,7 @@ function Main() {
       // superset: subito al prossimo esercizio del gruppo, senza recupero
       const nx = copy.blocks[step.next]; const k = toArray(nx.log).findIndex((x:any)=>!x.done);
       clearRest(); setCurrentIndex(step.next); scrollTop();
-      say(`Superset ${step.group}: ${nx.exerciseName}. ${spokenSet(nx.log?.[k], txt(nx.tracking?.mode,'weight_reps'))}`);
+      say(`Superset ${step.group}: ${nx.exerciseName}. ${spokenSet(nx.log?.[k], txt(nx.tracking?.mode,'weight_reps'), sideOf(nx))}`);
       // anche il compagno di superset è a tempo: 10″ per cambiare posizione, poi parte da solo
       if (chain && autoTimedSet(copy.blocks, autoTimed.current, step.next) >= 0) startTimer(10);
       return;
@@ -1353,7 +1363,7 @@ function Main() {
     setCurrentIndex(k);
     const b = activeWorkout.blocks[k];
     const wasSkipped = k < currentIndex && skippedBefore(activeWorkout.blocks, currentIndex).includes(k);
-    if (b && k !== currentIndex) say(`${wasSkipped ? 'Torni all’esercizio saltato: ' : ''}${b.exerciseName}. ${b.sets} serie da ${txt(b.reps).replace('-', ' a ')}`);
+    if (b && k !== currentIndex) say(`${wasSkipped ? 'Torni all’esercizio saltato: ' : ''}${b.exerciseName}. ${b.sets} serie da ${goalText(b).replace('-', ' a ')}`);
     requestAnimationFrame(()=>scrollRef.current?.scrollTo({y:0, animated:true}));
   }
   function moveLive(dir:number) {
@@ -1378,7 +1388,7 @@ function Main() {
   function replaceLive(source:any) {
     if (!activeWorkout) return;
     const copy = clone(activeWorkout); const old = copy.blocks[currentIndex];
-    const repl = sessionCopy(source);
+    const repl = sessionCopy({...source, reps:swapReps(source, old)});
     // l'esercizio sostituito conserva l'elenco alternative (così puoi tornare indietro)
     if (!toArray(repl.alternatives).length && old) repl.alternatives = [{...old, log:undefined, reason:'Esercizio originale della scheda'}, ...toArray(old.alternatives).filter((a:any)=>a.exerciseName !== source.exerciseName)];
     if (setClock && setClock.ex >= currentIndex) cancelClock();

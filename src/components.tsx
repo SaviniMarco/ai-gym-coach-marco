@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { C, S } from './theme';
-import { addDays, dateFromKey, fmt, formatDate, isPastDateKey, localDateKey, parseDurationInput, toArray, todayKey, trackingLabel, txt, wodClock, wodLabel } from './logic';
+import { addDays, dateFromKey, fmt, formatDate, isPastDateKey, localDateKey, parseDurationInput, goalText, toArray, todayKey, trackingLabel, txt, wodClock, wodLabel } from './logic';
 import { roundTimes, schemeReps } from './wod';
 import { say } from './voice';
 import { Vibration } from 'react-native';
@@ -275,7 +275,7 @@ export function ExerciseCard({block, index, edit, record, onPress, onUpdate, onD
       <View style={{flex:1}}>
         <Text style={S.itemTitle}>{index+1}. {block.exerciseName}</Text>
         <Text style={S.muted}>{block.equipmentName || 'Attrezzo non indicato'}</Text>
-        <Text style={[S.muted,{color:C.textSoft}]}>{block.sets} × {block.reps}{txt(block.tracking?.mode,'weight_reps') === 'weight_reps' ? (parseFloat(txt(block.targetWeight)) ? ` · ${txt(block.targetWeight).replace(/\s*kg$/i,'')} kg` : '') : ` · ${trackingLabel(block)}`}{Number(block.restSeconds) ? ` · rec. ${block.restSeconds}s` : ''}</Text>
+        <Text style={[S.muted,{color:C.textSoft}]}>{block.sets} × {goalText(block)}{txt(block.tracking?.mode,'weight_reps') === 'weight_reps' ? (parseFloat(txt(block.targetWeight)) ? ` · ${txt(block.targetWeight).replace(/\s*kg$/i,'')} kg` : '') : ` · ${trackingLabel(block)}`}{Number(block.restSeconds) ? ` · rec. ${block.restSeconds}s` : ''}</Text>
         {!!record?.lastWeight && <Text style={S.muted}>Ultimo {record.lastWeight} kg × {record.lastReps || '-'} · prossimo {record.nextSuggestedWeight || '-'} kg</Text>}
         <View style={[S.chips,{alignItems:'center'}]}>
           {!!block.supersetGroup && <Text style={[S.tag,{backgroundColor:C.violetBg,color:C.violet}]}>Superset {block.supersetGroup}</Text>}
@@ -419,9 +419,9 @@ export function SetClockPanel({clock, view, onPause, onResume, onAdd, onStop, on
   const prep = view.phase === 'prep';
   const paused = !!clock.pausedAt;
   const big = prep ? String(view.seconds) : fmt(view.seconds);
-  const label = prep ? 'Pronti…' : paused ? 'In pausa' : clock.target ? `mancano · obiettivo ${fmt(clock.target)}` : 'cronometro';
+  const label = prep ? (clock.side === 2 ? 'Cambia lato…' : 'Pronti…') : paused ? 'In pausa' : clock.target ? `mancano · obiettivo ${fmt(clock.target)}` : 'cronometro';
   return <View style={{marginTop:12, padding:14, borderRadius:16, backgroundColor:C.surface2, borderWidth:2, borderColor:C.accent}}>
-    <Text style={S.tiny}>{clock.name.toUpperCase()} · SERIE {clock.set+1}</Text>
+    <Text style={S.tiny}>{clock.name.toUpperCase()} · SERIE {clock.set+1}{clock.side ? ` · LATO ${clock.side} DI 2` : ''}</Text>
     <Text style={{fontSize:64, fontWeight:'900', color:prep ? C.warnText : C.accent, textAlign:'center', fontVariant:['tabular-nums']}}>{big}</Text>
     <Text style={[S.muted,{textAlign:'center'}]}>{label}</Text>
     {!!clock.target && <View style={{height:8, borderRadius:4, backgroundColor:C.border, marginTop:10, overflow:'hidden'}}>
@@ -433,7 +433,7 @@ export function SetClockPanel({clock, view, onPause, onResume, onAdd, onStop, on
       <Btn flex small variant="secondary" voice="più 10" text="+10″" onPress={()=>onAdd(10)} />
     </View>
     <View style={S.rowNoWrap}>
-      <Btn flex small voice="fine" icon="checkmark" text={prep ? 'Stop' : `Stop e salva ${fmt(view.elapsed)}`} onPress={onStop} />
+      <Btn flex small voice="fine" icon="checkmark" text={clock.side === 1 && !prep ? 'Cambia lato' : prep ? 'Stop' : `Stop e salva ${fmt(view.elapsed)}`} onPress={onStop} />
       <Btn flex small variant="ghost" voice="annulla" icon="close" text="Annulla" onPress={onCancel} />
     </View>
   </View>;
@@ -459,7 +459,7 @@ export function setColumns(mode:string) {
   return [{key:'weightKg', label:'KG', hint:'hintWeight'}, {key:'reps', label:'RIP.', hint:'hintReps'}];
 }
 
-export function SetTable({mode, log, prevText, showRpe, onUpdate, onToggle, onCycle, onCopyPrev, onTimer, timerSet = -1}:any) {
+export function SetTable({side = '', mode, log, prevText, showRpe, onUpdate, onToggle, onCycle, onCopyPrev, onTimer, timerSet = -1}:any) {
   const cols = setColumns(mode);
   const timed = !!onTimer && cols.some((c:any)=>c.duration);
   let n = 0; const pending = toArray(log).findIndex((x:any)=>!x.done); // quella che “fatto” e “cronometro” segnano a voce
@@ -468,7 +468,7 @@ export function SetTable({mode, log, prevText, showRpe, onUpdate, onToggle, onCy
     <View style={S.setHead}>
       <Text style={[S.setHeadText,{width:30}]}>#</Text>
       <Text style={[S.setHeadText,{width:66}]}>PRIMA</Text>
-      {cols.map((c:any)=><Text key={c.key} style={[S.setHeadText,{flex:1}]}>{c.duration ? 'TEMPO (sec)' : c.label}</Text>)}
+      {cols.map((c:any)=><Text key={c.key} style={[S.setHeadText,{flex:1}]}>{c.duration ? (side ? 'SEC PER LATO' : 'TEMPO (sec)') : c.key === 'reps' && side ? `RIP. ${side.toUpperCase()}` : c.label}</Text>)}
       {showRpe && <Text style={[S.setHeadText,{width:44}]}>RPE</Text>}
       {timed && <View style={{width:44}} />}
       <View style={{width:44}} />
@@ -702,10 +702,11 @@ export function WodPanel({lastText, bestText, block, run, onStart, onPause, onRe
 const restLabel = (s:number) => s >= 60 ? `${Math.floor(s/60)}′${s%60 ? String(s%60).padStart(2,'0') + '″' : ''}` : `${s}″`;
 function targetText(st:any) {
   if (!st) return '';
-  if (st.kind === 'time') return fmt(st.seconds);
+  const side = st.side && (st.kind === 'time' || !/\b(lato|gamba|braccio)\b/i.test(txt(st.reps))) ? ` ${st.side}` : '';
+  if (st.kind === 'time') return fmt(st.seconds) + side;
   const r = txt(st.reps).trim();
-  if (!r) return 'a ritmo';
-  return /^\d+$/.test(r) ? `${r} ripetizioni` : r;
+  if (!r) return `a ritmo${side}`;
+  return (/^\d+$/.test(r) ? `${r} ripetizioni` : r) + side;
 }
 function spokenTarget(st:any) {
   if (!st) return '';
@@ -737,11 +738,11 @@ export function CircuitPanel({lastText, block, run, onStart, onDone, onBack, onP
     if (v.phase === 'pre') { const k = Math.ceil(v.remaining); if (k <= 3 && k >= 1) cue(`p${k}`, ['', 'Uno', 'Due', 'Tre'][k]); }
     else if (v.phase === 'work' && st) {
       const k = Math.ceil(v.remaining);
-      if (v.inStep < 1) cue(`w${synced.i}`, `${st.index === 0 ? `Round ${v.step.round+1}. ` : ''}${st.name}, ${spokenTarget(st)}`, 300);
+      if (v.inStep < 1) cue(`w${synced.i}`, v.step.side === 2 ? 'Via, secondo lato' : `${st.index === 0 ? `Round ${v.step.round+1}. ` : ''}${st.name}, ${spokenTarget(st)}${st.side && !/\b(lato|gamba|braccio)\b/i.test(spokenTarget(st)) ? ` ${st.side}` : ''}`, 300);
       else if (st.kind === 'time' && k <= 3 && k >= 1) cue(`w${synced.i}-${k}`, String(k), 80);
     } else if (v.phase === 'rest') {
       const k = Math.ceil(v.remaining);
-      if (v.inStep < 1) cue(`r${synced.i}`, `Recupero ${spokenTarget({kind:'time', seconds:v.step.seconds})}. Poi ${nxSt?.name || ''}`, 300);
+      if (v.inStep < 1) cue(`r${synced.i}`, v.step.change ? 'Cambio lato' : `Recupero ${spokenTarget({kind:'time', seconds:v.step.seconds})}. Poi ${nxSt?.name || ''}`, 300);
       else if (k === 10 && v.step.seconds > 20) cue(`r${synced.i}-10`, 'Dieci secondi');
       else if (k <= 3 && k >= 1) cue(`r${synced.i}-${k}`, String(k), 80);
     }
@@ -778,7 +779,7 @@ export function CircuitPanel({lastText, block, run, onStart, onDone, onBack, onP
         <Text style={[S.muted,{fontWeight:'800'}]}>Preparati: {st?.name}</Text>
       </>}
       {v.phase === 'work' && st && <>
-        <Text style={[S.tiny,{letterSpacing:0.6}]}>STAZIONE {st.index+1} DI {plan.stations.length}</Text>
+        <Text style={[S.tiny,{letterSpacing:0.6}]}>STAZIONE {st.index+1} DI {plan.stations.length}{v.step.side ? ` · LATO ${v.step.side} DI 2` : ''}</Text>
         <Text style={[S.h2,{textAlign:'center', fontSize:26}]}>{st.name}</Text>
         {st.kind === 'time'
           ? <Text style={{fontSize:64, fontWeight:'900', color, fontVariant:['tabular-nums']}}>{fmt(Math.ceil(v.remaining))}</Text>
@@ -787,9 +788,9 @@ export function CircuitPanel({lastText, block, run, onStart, onDone, onBack, onP
         {!!circuitStationIssue(st.name, st.weight) && <Text style={[S.tiny,{color:C.warnText, textAlign:'center'}]}>Stazione su macchina: in circuito meglio {circuitStationIssue(st.name, st.weight)} (vedi sotto)</Text>}
       </>}
       {v.phase === 'rest' && <>
-        <Text style={[S.tiny,{letterSpacing:0.6, color:C.warnText}]}>{v.step.station === 0 ? 'RECUPERO TRA I ROUND' : 'PAUSA'}</Text>
+        <Text style={[S.tiny,{letterSpacing:0.6, color:C.warnText}]}>{v.step.change ? 'CAMBIA LATO' : v.step.station === 0 ? 'RECUPERO TRA I ROUND' : 'PAUSA'}</Text>
         <Text style={{fontSize:64, fontWeight:'900', color, fontVariant:['tabular-nums']}}>{fmt(Math.ceil(v.remaining))}</Text>
-        {nxSt && <Text style={[S.body,{textAlign:'center'}]}>Poi: <Text style={S.accentText}>{nx?.station === 0 ? `Round ${nx.round+1} · ` : ''}{nxSt.name} — {targetText(nxSt)}</Text></Text>}
+        {nxSt && <Text style={[S.body,{textAlign:'center'}]}>Poi: <Text style={S.accentText}>{nx?.station === 0 && nx.side !== 2 ? `Round ${nx.round+1} · ` : ''}{nxSt.name} — {targetText(nxSt)}</Text></Text>}
       </>}
       {v.phase === 'done' && <>
         <Icon name="trophy" size={36} color={C.accent} />
@@ -798,7 +799,7 @@ export function CircuitPanel({lastText, block, run, onStart, onDone, onBack, onP
       </>}
       {!!v.paused && <Text style={[S.tiny,{color:C.warnText, marginTop:4}]}>IN PAUSA</Text>}
     </View>
-    {v.phase === 'work' && st && nxSt && <Text style={[S.tiny,{textAlign:'center', marginBottom:4}]}>Poi: {nx?.station === 0 ? `recupero e round ${nx.round+1} · ` : ''}{nxSt.name}</Text>}
+    {v.phase === 'work' && st && nxSt && <Text style={[S.tiny,{textAlign:'center', marginBottom:4}]}>Poi: {nx?.side === 2 ? 'altro lato · ' : nx?.station === 0 ? `recupero e round ${nx.round+1} · ` : ''}{nxSt.name}</Text>}
 
     {/* comandi */}
     {v.phase === 'ready' && <Btn voice="via" icon="play" text="Via! Avvia il circuito" onPress={onStart} />}

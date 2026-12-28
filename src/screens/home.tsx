@@ -10,7 +10,7 @@ import * as Sharing from 'expo-sharing';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 
 import { BUILTIN_EXERCISES, DEFAULT_SETTINGS, EMPTY_REQUEST, LIBRARY_FILTERS, VERSION } from '../data';
-import {
+import { goalText,
   addDays, bestSetSummary, computeRecord, dateFromKey, defaultLogFor, estimate1RM, exerciseEntry, exerciseKey, flattenBlocks, fmt,
   formatDate, isWorkSet, localDateKey, logVolume, mergeHistory, migrateState, mondayKey, mondayOf, normalizeBundle, normalizeExercise,
   num, parseDurationInput, parseWeight, plateList, prList, rebuildRecords, serializeSet, setDistanceValue, setDurationValue,
@@ -139,7 +139,7 @@ export function renderHome(ctx:any, ...args:any[]):any {
           </TouchableOpacity>
           {showDayPreview && blocks.map((b:any,i:number)=><TouchableOpacity key={b.id+'-'+i} onPress={()=>setSheet({type:'exercise', block:b})} style={{flexDirection:'row',alignItems:'center',gap:8,minHeight:40,borderTopWidth:1,borderTopColor:'rgba(0,0,0,0.15)'}}>
             <Text style={{flex:1,fontWeight:'800',fontSize:14,color:C.accentInk}} numberOfLines={1}>{i+1}. {b.exerciseName}</Text>
-            <Text style={{fontWeight:'700',fontSize:13,color:C.accentInk}}>{b.sets} × {b.reps}</Text>
+            <Text style={{fontWeight:'700',fontSize:13,color:C.accentInk}}>{b.sets} × {goalText(b)}</Text>
           </TouchableOpacity>)}
           {envProgramIdx.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginTop:12}}>
             {toArray(bundle.programs).map((p:any,i:number)=>programEnv(p) !== env ? null : <TouchableOpacity key={p.id+i} onPress={()=>selectProgram(i)} style={{paddingHorizontal:12,paddingVertical:7,borderRadius:999,marginRight:6,borderWidth:2,borderColor:C.accentInk,backgroundColor:i===programIndex ? C.accentInk : 'transparent'}}>

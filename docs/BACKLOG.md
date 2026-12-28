@@ -161,6 +161,10 @@ Legenda: ✅ fatto · 🟡 parziale · ⬜ da fare · 📱 da verificare sul tel
 | WOD di riferimento e timer senza scheda | ✅ 📱 | `src/wod.ts`, `src/screens/wod.tsx` |
 | Mappa stradale sotto il percorso, battito da fascia o orologio | ⬜ | |
 
+## v0.28 — Esercizi per lato (28/12)
+- [x] Timer, circuiti, superset e ripetizioni contati per lato
+- [ ] Da confermare sul telefono
+
 ## v0.27 — Tasto degli auricolari (28/12)
 - [x] Play/pausa degli auricolari accende e spegne il microfono (opzione)
 - [x] v0.27.1: "chiudi chiamata" letto come secondo tocco; controllo del microfono che registra davvero

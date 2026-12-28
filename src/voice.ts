@@ -51,7 +51,9 @@ export function isSpeaking() { return Date.now() < speakingUntil; }
 export function speakingText() { return Date.now() < speakingUntil + 1500 ? current : ''; }
 
 /** "45 chili per 10" / "1 minuto e 30" ecc. */
-export function spokenSet(x:any, mode:string) {
+/** Valori della serie; `side` ("per lato") si aggiunge a ripetizioni e tempo. */
+export function spokenSet(x:any, mode:string, side = '') { const t = spokenValues(x, mode); return t && side ? `${t} ${side}` : t; }
+function spokenValues(x:any, mode:string) {
   const n = (v:any) => String(v ?? '').replace('.', ',');
   if (!x) return '';
   if (mode === 'weight_reps') {
