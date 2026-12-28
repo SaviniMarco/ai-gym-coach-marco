@@ -84,7 +84,7 @@ export function renderTools(ctx:any, ...args:any[]):any {
         <Text style={S.label}>Microfono</Text>
         <ChipRow options={[{value:'auricolari', label:'Degli auricolari'}, {value:'telefono', label:'Del telefono'}]} value={settings.voiceMic || 'auricolari'} onChange={(v:string)=>setSettings({...settings, voiceMic:v})} />
         <SettingToggle label="Tasto degli auricolari: accende e spegne il microfono" value={!!settings.headsetButton} onPress={()=>setSettings({...settings, headsetButton:!settings.headsetButton})} />
-        {!!settings.headsetButton && <Text style={S.muted}>Vale durante allenamenti e corse. Il tocco del play/pausa accende o spegne il microfono, quindi non ferma più la musica. Se con il microfono degli auricolari acceso il tocco non lo spegne, di’ “spegni microfono” oppure scegli qui sopra il microfono del telefono.</Text>}
+        {!!settings.headsetButton && <Text style={S.muted}>Vale durante allenamenti e corse. Il tocco del play/pausa accende o spegne il microfono, quindi non ferma più la musica. Se un secondo tocco non lo spegne, di’ “spegni microfono”.</Text>}
         <Text style={S.tiny}>Mentre il microfono degli auricolari Bluetooth è acceso, la musica può sentirsi peggio o interrompersi: è un limite del Bluetooth. Se ti alleni con la musica scegli “Del telefono” e tienilo vicino.</Text>
         <Text style={S.label}>Conferma dei comandi</Text>
         <ChipRow options={[{value:'voce', label:'A voce'}, {value:'suono', label:'Solo un suono'}]} value={settings.voiceReply || 'voce'} onChange={(v:string)=>setSettings({...settings, voiceReply:v})} />

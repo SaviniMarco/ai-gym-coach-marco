@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.27.1 — 2026-12-28
+- **Secondo tocco con il microfono Bluetooth acceso:** se gli auricolari lo mandano come "chiudi chiamata", l'app lo riconosce e spegne il microfono. Telefonate e auricolari scollegati non contano.
+- **Controllo del microfono in uso:** se con gli auricolari scelti sta registrando il telefono, l'app richiede il microfono giusto da capo; se non ci riesce lo dice a voce. La riga "Stato" mostra quale microfono è in uso.
+
 ## v0.27 — 2026-12-28
 - **Tasto degli auricolari per il microfono** (Altro → Impostazioni allenamento, spento di base): durante allenamenti e corse il tocco del play/pausa accende e spegne l'ascolto, anche a schermo spento. Finché è attivo il tocco non ferma la musica; brano avanti e indietro vengono passati all'app della musica.
 - In Comandi vocali la riga "Stato" mostra l'ultimo tasto ricevuto dagli auricolari.

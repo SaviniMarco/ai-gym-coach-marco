@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, AppState, Platform } from 'react-native';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
-import { getHeadset, isRouted, onHeadsetButton, onHeadsetChange, onTick, setHeadsetButton, setHeadsetRoute, setListening, startSession, stopSession, type Headset } from './headset';
+import { getHeadset, isRouted, micInUse, onHeadsetButton, onHeadsetChange, onTick, setHeadsetButton, setHeadsetRoute, setListening, startSession, stopSession, type Headset } from './headset';
 import { PhraseTracker, retryPlan, shouldListen } from './voicecontrol';
 import { say, speakingText } from './voice';
 
@@ -73,6 +73,7 @@ export function useVoiceControl(options:Options) {
   const level = useRef(0); const problem = useRef('');
   const offline = useRef(false);
   const greeted = useRef(false);
+  const wrongMic = useRef(0);          // volte in cui ascoltava dal telefono invece che dagli auricolari
   const armed = useRef(false);         // tasto degli auricolari in uso: il servizio resta attivo anche a microfono spento
   const lastKey = useRef('');
 
@@ -124,6 +125,16 @@ export function useVoiceControl(options:Options) {
     flush();
     if (deaf()) { nextWay(); if (running.current) return restart(); }
     if (!running.current) { if (retryAt.current && now >= retryAt.current) begin(); return; }
+    // chiesti gli auricolari ma registra il telefono (collegamento Bluetooth lento o caduto): si richiede il microfono da capo
+    if (isRouted() && now - startedAt.current > 5000) {
+      const mic = micInUse();
+      if (mic === 'auricolari') wrongMic.current = 0;
+      else if (mic === 'telefono' && wrongMic.current < 4) {
+        wrongMic.current += 1;
+        if (wrongMic.current < 4) { setHeadsetRoute(false); return restart(); }
+        setUsingHeadset(false); say('Gli auricolari non danno il microfono, ti ascolto dal telefono', true, true);
+      }
+    }
     // il microfono può morire in silenzio (cambio auricolari, telefonata): se tace troppo si riparte
     const stuck = hasLevels.current ? now - signalAt.current > SILENT_TIMEOUT : signalAt.current === startedAt.current && now - startedAt.current > START_TIMEOUT;
     if (stuck) restart();
@@ -165,7 +176,7 @@ export function useVoiceControl(options:Options) {
 
   async function turnOn() {
     if (wanted.current) return;
-    wanted.current = true; ready.current = false; heard.current = false; fails.current = 0;
+    wanted.current = true; wrongMic.current = 0; ready.current = false; heard.current = false; fails.current = 0;
     setStatus('starting');
     let granted = false;
     // prima si controlla e basta: a schermo spento la richiesta non si può mostrare
@@ -291,7 +302,7 @@ export function useVoiceControl(options:Options) {
   }, []);
 
   /** Per capire cosa succede sul telefono: servizio, modo, livello del microfono, ultimo errore. */
-  const details = () => { const w = ways[wayIndex]; return [w ? `${w.service?.split('.').pop() || 'predefinito'} · ${w.stream ? 'continuo' : 'classico'}` : 'mai acceso', wayProven ? 'parole ricevute' : 'nessuna parola finora', `livello ${Math.round(level.current)}`, `ultimo errore: ${problem.current || 'nessuno'}`, offline.current ? 'senza rete' : '', armed.current ? `tasto auricolari: ${lastKey.current || 'mai ricevuto'}` : ''].filter(Boolean).join(' · '); };
+  const details = () => { const w = ways[wayIndex]; return [w ? `${w.service?.split('.').pop() || 'predefinito'} · ${w.stream ? 'continuo' : 'classico'}` : 'mai acceso', wayProven ? 'parole ricevute' : 'nessuna parola finora', `microfono: ${micInUse() || 'non rilevato'}`, `livello ${Math.round(level.current)}`, `ultimo errore: ${problem.current || 'nessuno'}`, offline.current ? 'senza rete' : '', armed.current ? `tasto auricolari: ${lastKey.current || 'mai ricevuto'}` : ''].filter(Boolean).join(' · '); };
 
   return {details, listening: status !== 'off', status, headset, usingHeadset, partial, toggle, turnOff};
 }

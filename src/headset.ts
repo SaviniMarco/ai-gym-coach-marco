@@ -14,6 +14,8 @@ const safe = <T,>(fn:()=>T, fallback:T):T => { if (!native) return fallback; try
 export const getHeadset = ():Headset => safe(()=>native.getHeadset(), NO_HEADSET);
 /** Microfono e voce sugli auricolari (true) o audio normale (false). Torna true se gli auricolari sono in uso. */
 export function setHeadsetRoute(on:boolean):boolean { routed = safe(()=>!!native.setRoute(on), false); return routed; }
+/** Microfono che sta registrando davvero, vuoto se il telefono non lo dice. */
+export const micInUse = ():string => safe(()=>String(native.micInUse() || ''), '');
 export const isRouted = () => routed;
 export const startSession = ():boolean => safe(()=>!!native.startSession(), false);
 export const stopSession = () => { safe(()=>{ native.stopSession(); }, undefined); };

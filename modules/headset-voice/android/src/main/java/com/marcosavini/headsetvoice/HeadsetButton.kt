@@ -22,7 +22,8 @@ import android.view.KeyEvent
 class HeadsetButton(private val context: Context, private val main: Handler, private val onPress: (String) -> Unit) {
   private var session: MediaSession? = null
   private var silence: AudioTrack? = null
-  private var lastPress = 0L
+  var lastPress = 0L
+    private set
   private var forwardingUntil = 0L
   private var claimedAt = 0L
   private var players = 0

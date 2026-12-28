@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import expo.modules.kotlin.modules.Module
@@ -26,6 +27,8 @@ class HeadsetVoiceModule : Module() {
   private val main = Handler(Looper.getMainLooper())
   private var routed = false
   private var button: HeadsetButton? = null
+  private var link: HeadsetLink? = null
+  private var keyWhileLinked = false // questi auricolari mandano un tasto vero anche con il microfono acceso
   private var tts: TextToSpeech? = null
   private var ttsReady = false
   private val waiting = mutableListOf<Triple<String, String, Float>>()
@@ -48,6 +51,11 @@ class HeadsetVoiceModule : Module() {
 
     OnCreate {
       audio?.registerAudioDeviceCallback(deviceCallback, main)
+      try {
+        link = context?.let { HeadsetLink(it, main) { dropped() }.also { l -> l.start() } }
+      } catch (e: Exception) {
+        link = null
+      }
       ListenService.onTick = { sendEvent("onTick", Bundle()) }
     }
 
@@ -55,6 +63,8 @@ class HeadsetVoiceModule : Module() {
       ListenService.onTick = null
       audio?.unregisterAudioDeviceCallback(deviceCallback)
       route(false)
+      link?.stop()
+      link = null
       main.post { setButton(false) }
       stopService()
       tts?.shutdown()
@@ -65,6 +75,9 @@ class HeadsetVoiceModule : Module() {
 
     /** true: microfono e voce sugli auricolari. false: torna tutto normale (musica in alta qualità). */
     Function("setRoute") { on: Boolean -> route(on) }
+
+    /** Microfono che sta registrando davvero: "auricolari", "telefono" o vuoto se non si sa. */
+    Function("micInUse") { micInUse() }
 
     /** Servizio in primo piano: tiene il microfono a schermo spento. Va avviato con l'app aperta. */
     Function("startSession") {
@@ -127,13 +140,38 @@ class HeadsetVoiceModule : Module() {
       val ctx = context ?: return
       try {
         button = HeadsetButton(ctx, main) { key ->
-          sendEvent("onHeadsetButton", Bundle().apply { putString("key", key) })
+          if (routed) keyWhileLinked = true
+          pressed(key)
         }.also { it.start() }
       } catch (e: Exception) {
         // il telefono non concede la sessione multimediale: resta il pulsante sullo schermo
         button = null
       }
     }
+  }
+
+  private fun pressed(key: String) {
+    sendEvent("onHeadsetButton", Bundle().apply { putString("key", key) })
+  }
+
+  /** Collegamento caduto senza che l'app lo chiedesse: con il tasto attivo è il tocco per spegnere. Telefonate e distacco non contano. */
+  private fun dropped() {
+    if (!routed || button == null || keyWhileLinked || inCall()) return
+    main.postDelayed({
+      val recent = SystemClock.elapsedRealtime() - (button?.lastPress ?: 0L) < 2000
+      if (routed && button != null && link?.lost == true && !recent && !inCall() && findHeadset() != null) pressed("CHIUDI_CHIAMATA")
+    }, 700)
+  }
+
+  private fun inCall(): Boolean = audio?.mode != AudioManager.MODE_NORMAL
+
+  private fun micInUse(): String {
+    val types = audio?.activeRecordingConfigurations?.mapNotNull { it.audioDevice?.type } ?: return ""
+    val headset = listOf(
+      AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_BLE_HEADSET,
+      AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET
+    )
+    return if (types.any { it in headset }) "auricolari" else if (AudioDeviceInfo.TYPE_BUILTIN_MIC in types) "telefono" else ""
   }
 
   private fun notifyHeadset() {
@@ -177,6 +215,7 @@ class HeadsetVoiceModule : Module() {
       if (device == null) {
         if (!routed) return false
         routed = false
+        link?.released()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
           manager.clearCommunicationDevice()
         } else {
@@ -184,6 +223,10 @@ class HeadsetVoiceModule : Module() {
           manager.stopBluetoothSco()
         }
       } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (link?.lost == true) {
+          link?.released()
+          manager.clearCommunicationDevice()
+        }
         routed = manager.setCommunicationDevice(device)
       } else {
         // auricolari a filo: Android 11 e precedenti li usa già da solo

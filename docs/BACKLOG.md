@@ -163,6 +163,7 @@ Legenda: ✅ fatto · 🟡 parziale · ⬜ da fare · 📱 da verificare sul tel
 
 ## v0.27 — Tasto degli auricolari (28/12)
 - [x] Play/pausa degli auricolari accende e spegne il microfono (opzione)
+- [x] v0.27.1: "chiudi chiamata" letto come secondo tocco; controllo del microfono che registra davvero
 - [ ] Sul telefono: accensione con musica e a schermo spento, spegnimento con il microfono Bluetooth in uso (alcuni auricolari lì mandano "chiudi chiamata"), brano avanti e indietro
 
 ## v0.26.2 e v0.26.3 — "Fatto" a voce e serie a tempo in automatico (26/12)
