@@ -51,6 +51,7 @@ class ListenService : Service() {
         acquire(MAX_SESSION_MS)
       }
     }
+    current = this
     handler.removeCallbacks(ticker)
     handler.post(ticker)
     return START_NOT_STICKY
@@ -62,6 +63,7 @@ class ListenService : Service() {
   }
 
   override fun onDestroy() {
+    if (current === this) current = null
     handler.removeCallbacks(ticker)
     wakeLock?.let { if (it.isHeld) it.release() }
     wakeLock = null
@@ -84,7 +86,7 @@ class ListenService : Service() {
     }
     return builder
       .setContentTitle("Allenamento in corso")
-      .setContentText("Ti ascolto: di' \"fatto\", \"avanti\", \"quanto manca\"")
+      .setContentText(if (listening) "Ti ascolto: di' \"fatto\", \"avanti\", \"quanto manca\"" else "Microfono spento: tocca il tasto degli auricolari per parlare")
       .setSmallIcon(android.R.drawable.ic_btn_speak_now)
       .setOngoing(true)
       .build()
@@ -94,6 +96,18 @@ class ListenService : Service() {
     private const val CHANNEL_ID = "voice-listen"
     private const val NOTIFICATION_ID = 7423
     private const val MAX_SESSION_MS = 4 * 60 * 60 * 1000L
+
+    private var current: ListenService? = null
+    private var listening = true
+
+    /** Solo il testo: riavviare il servizio a schermo spento farebbe togliere il microfono all'app. */
+    fun setListening(on: Boolean) {
+      if (listening == on) return
+      listening = on
+      current?.let {
+        (it.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(NOTIFICATION_ID, it.buildNotification())
+      }
+    }
 
     @Volatile
     var onTick: (() -> Unit)? = null

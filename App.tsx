@@ -373,7 +373,7 @@ function Main() {
   useEffect(() => { if (!voiceLog.length) return; setVoiceFresh(true); const t = setTimeout(()=>setVoiceFresh(false), 6000); return () => clearTimeout(t); }, [voiceLog[0]?.at]);
   const voice = useVoiceControl({
     active: (!!activeWorkout && !activeWorkout.manualEntry && !editingWorkoutId) || (!!activeRun && !activeWorkout),
-    mode: settings.voiceListen || 'auricolari', mic: settings.voiceMic || 'auricolari',
+    mode: settings.voiceListen || 'auricolari', mic: settings.voiceMic || 'auricolari', button: !!settings.headsetButton,
     onHeard: (alternatives, info) => heardRef.current(alternatives, info),
     onBackgroundTick: () => backgroundTickRef.current()
   });

@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.27 — 2026-12-28
+- **Tasto degli auricolari per il microfono** (Altro → Impostazioni allenamento, spento di base): durante allenamenti e corse il tocco del play/pausa accende e spegne l'ascolto, anche a schermo spento. Finché è attivo il tocco non ferma la musica; brano avanti e indietro vengono passati all'app della musica.
+- In Comandi vocali la riga "Stato" mostra l'ultimo tasto ricevuto dagli auricolari.
+
 ## v0.26.3 — 2026-12-26
 - **Serie a tempo in automatico:** si preme ▶ solo sulla prima serie. Finito il tempo parte il recupero, finito il recupero parte la serie dopo, fino all'ultima dell'esercizio. "Salta" fa partire subito la serie, "Annulla" sul cronometro ferma la sequenza.
 - Nei superset con due esercizi a tempo ci sono 10 secondi per cambiare posizione, poi parte il secondo.

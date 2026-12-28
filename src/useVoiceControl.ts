@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, AppState, Platform } from 'react-native';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
-import { getHeadset, isRouted, onHeadsetChange, onTick, setHeadsetRoute, startSession, stopSession, type Headset } from './headset';
+import { getHeadset, isRouted, onHeadsetButton, onHeadsetChange, onTick, setHeadsetButton, setHeadsetRoute, setListening, startSession, stopSession, type Headset } from './headset';
 import { PhraseTracker, retryPlan, shouldListen } from './voicecontrol';
 import { say, speakingText } from './voice';
 
@@ -41,6 +41,7 @@ type Options = {
   active:boolean;                 // allenamento o corsa in corso
   mode:string;                    // 'auricolari' | 'sempre' | 'mai'
   mic:string;                     // 'auricolari' | 'telefono'
+  button?:boolean;                // il tasto degli auricolari accende e spegne il microfono
   onHeard:(alternatives:string[], info:{always:boolean, speaking:string, headset:boolean})=>void;
   onBackgroundTick:()=>void;      // un colpo al secondo a schermo spento
 };
@@ -72,6 +73,8 @@ export function useVoiceControl(options:Options) {
   const level = useRef(0); const problem = useRef('');
   const offline = useRef(false);
   const greeted = useRef(false);
+  const armed = useRef(false);         // tasto degli auricolari in uso: il servizio resta attivo anche a microfono spento
+  const lastKey = useRef('');
 
   function begin() {
     retryAt.current = 0;
@@ -165,7 +168,8 @@ export function useVoiceControl(options:Options) {
     wanted.current = true; ready.current = false; heard.current = false; fails.current = 0;
     setStatus('starting');
     let granted = false;
-    try { granted = (await ExpoSpeechRecognitionModule.requestPermissionsAsync()).granted; } catch {}
+    // prima si controlla e basta: a schermo spento la richiesta non si può mostrare
+    try { granted = (await ExpoSpeechRecognitionModule.getPermissionsAsync()).granted || (await ExpoSpeechRecognitionModule.requestPermissionsAsync()).granted; } catch {}
     if (!wanted.current) return; // spento mentre il telefono chiedeva il permesso
     if (!granted) {
       mutedByUser.current = true; release();
@@ -177,11 +181,25 @@ export function useVoiceControl(options:Options) {
   }
 
   function endSession() { if (session.current) { session.current = false; stopSession(); } }
-  function turnOff() { mutedByUser.current = true; release(); endSession(); }
+  /** Android concede il microfono a schermo spento solo se il servizio è partito con l'app aperta: con il tasto attivo si avvia prima. */
+  async function arm() {
+    let granted = false;
+    try { granted = (await ExpoSpeechRecognitionModule.requestPermissionsAsync()).granted; } catch {}
+    if (granted && armed.current && !session.current && AppState.currentState === 'active') session.current = startSession();
+  }
+  function turnOff() { mutedByUser.current = true; release(); if (!armed.current) endSession(); }
   function toggle() {
     if (wanted.current) return turnOff();
     mutedByUser.current = false; turnOn();
   }
+
+  useEffect(() => onHeadsetButton(key => {
+    if (!armed.current) return;
+    lastKey.current = `${key} ${new Date().toTimeString().slice(0, 5)}`;
+    greeted.current = false; // "ti ascolto" a ogni tocco: lo schermo può essere spento
+    const off = wanted.current; toggle();
+    if (off) say('Microfono spento', true);
+  }), []);
 
   useSpeechRecognitionEvent('start', () => {
     signalAt.current = Date.now() + 1;
@@ -248,6 +266,13 @@ export function useVoiceControl(options:Options) {
     restart(); // si riparte dal microfono giusto
   }, [options.active, options.mode, auto, audioKey]);
 
+  const useButton = !!options.button && options.active && headset.connected;
+  useEffect(() => {
+    armed.current = useButton; setHeadsetButton(useButton);
+    if (useButton) arm(); else if (!wanted.current) endSession();
+  }, [useButton]);
+  useEffect(() => { setListening(status !== 'off'); }, [status]);
+
   // con l'app aperta il controllo usa un timer normale, a schermo spento il servizio nativo
   const watching = options.active || status !== 'off';
   useEffect(() => { if (!watching) return; const id = setInterval(check, 2000); return () => clearInterval(id); }, [watching]);
@@ -255,6 +280,7 @@ export function useVoiceControl(options:Options) {
   // tornati nell'app: se Android aveva negato l'ascolto a schermo spento, si riavvia il servizio
   useEffect(() => {
     const sub = AppState.addEventListener('change', st => {
+      if (st === 'active' && armed.current && !session.current) arm();
       if (!wanted.current || !ready.current) return;
       if (st === 'background' && !session.current) return suspend();
       if (st !== 'active') return;
@@ -265,7 +291,7 @@ export function useVoiceControl(options:Options) {
   }, []);
 
   /** Per capire cosa succede sul telefono: servizio, modo, livello del microfono, ultimo errore. */
-  const details = () => { const w = ways[wayIndex]; return [w ? `${w.service?.split('.').pop() || 'predefinito'} · ${w.stream ? 'continuo' : 'classico'}` : 'mai acceso', wayProven ? 'parole ricevute' : 'nessuna parola finora', `livello ${Math.round(level.current)}`, `ultimo errore: ${problem.current || 'nessuno'}`, offline.current ? 'senza rete' : ''].filter(Boolean).join(' · '); };
+  const details = () => { const w = ways[wayIndex]; return [w ? `${w.service?.split('.').pop() || 'predefinito'} · ${w.stream ? 'continuo' : 'classico'}` : 'mai acceso', wayProven ? 'parole ricevute' : 'nessuna parola finora', `livello ${Math.round(level.current)}`, `ultimo errore: ${problem.current || 'nessuno'}`, offline.current ? 'senza rete' : '', armed.current ? `tasto auricolari: ${lastKey.current || 'mai ricevuto'}` : ''].filter(Boolean).join(' · '); };
 
   return {details, listening: status !== 'off', status, headset, usingHeadset, partial, toggle, turnOff};
 }

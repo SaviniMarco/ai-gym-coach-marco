@@ -161,6 +161,10 @@ Legenda: ✅ fatto · 🟡 parziale · ⬜ da fare · 📱 da verificare sul tel
 | WOD di riferimento e timer senza scheda | ✅ 📱 | `src/wod.ts`, `src/screens/wod.tsx` |
 | Mappa stradale sotto il percorso, battito da fascia o orologio | ⬜ | |
 
+## v0.27 — Tasto degli auricolari (28/12)
+- [x] Play/pausa degli auricolari accende e spegne il microfono (opzione)
+- [ ] Sul telefono: accensione con musica e a schermo spento, spegnimento con il microfono Bluetooth in uso (alcuni auricolari lì mandano "chiudi chiamata"), brano avanti e indietro
+
 ## v0.26.2 e v0.26.3 — "Fatto" a voce e serie a tempo in automatico (26/12)
 - [x] "Fatto" riconosciuto da testo provvisorio e con una lettera sbagliata (da confermare sul telefono)
 - [x] Serie a tempo: dopo il primo ▶ recupero e serie successiva partono da soli

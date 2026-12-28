@@ -25,6 +25,7 @@ import java.util.Locale
 class HeadsetVoiceModule : Module() {
   private val main = Handler(Looper.getMainLooper())
   private var routed = false
+  private var button: HeadsetButton? = null
   private var tts: TextToSpeech? = null
   private var ttsReady = false
   private val waiting = mutableListOf<Triple<String, String, Float>>()
@@ -43,7 +44,7 @@ class HeadsetVoiceModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("HeadsetVoice")
 
-    Events("onHeadsetChange", "onTick", "onSpeechEnd")
+    Events("onHeadsetChange", "onTick", "onSpeechEnd", "onHeadsetButton")
 
     OnCreate {
       audio?.registerAudioDeviceCallback(deviceCallback, main)
@@ -54,6 +55,7 @@ class HeadsetVoiceModule : Module() {
       ListenService.onTick = null
       audio?.unregisterAudioDeviceCallback(deviceCallback)
       route(false)
+      main.post { setButton(false) }
       stopService()
       tts?.shutdown()
       tts = null
@@ -76,6 +78,18 @@ class HeadsetVoiceModule : Module() {
     }
 
     Function("stopSession") { stopService() }
+
+    /** Testo della notifica: microfono acceso, oppure in attesa del tasto degli auricolari. */
+    Function("setListening") { on: Boolean ->
+      main.post { ListenService.setListening(on) }
+      Unit
+    }
+
+    /** true: il tasto play/pausa degli auricolari arriva all'app (onHeadsetButton) e non alla musica. */
+    Function("setButton") { on: Boolean ->
+      main.post { setButton(on) }
+      Unit
+    }
 
     Function("speak") { id: String, text: String, rate: Float ->
       main.post { speak(id, text, rate) }
@@ -102,6 +116,23 @@ class HeadsetVoiceModule : Module() {
         }
       }
       Unit
+    }
+  }
+
+  private fun setButton(on: Boolean) {
+    if (!on) {
+      button?.stop()
+      button = null
+    } else if (button == null) {
+      val ctx = context ?: return
+      try {
+        button = HeadsetButton(ctx, main) { key ->
+          sendEvent("onHeadsetButton", Bundle().apply { putString("key", key) })
+        }.also { it.start() }
+      } catch (e: Exception) {
+        // il telefono non concede la sessione multimediale: resta il pulsante sullo schermo
+        button = null
+      }
     }
   }
 
